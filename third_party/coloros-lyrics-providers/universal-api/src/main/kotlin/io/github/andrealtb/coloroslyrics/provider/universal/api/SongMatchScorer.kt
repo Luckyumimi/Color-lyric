@@ -232,6 +232,14 @@ object SongMatchScorer {
     private fun isPureMusicLine(lower: String): Boolean =
         lower.length <= 24 && PURE_MUSIC_PATTERNS.any { lower.contains(it) }
 
+    internal fun hasExplicitNoLyricNotice(lrcText: String): Boolean =
+        isInstrumentalOrCreditsOnly(lrcText) && lrcText.lineSequence().any { line ->
+            val message = line.replace(TIMESTAMP, "").replace(WORD_STAMP, "").trim().lowercase()
+            message.trimEnd('.', '!', '\u3002') in setOf("instrumental", "no lyrics", "\u7eaf\u97f3\u4e50") ||
+                (message.startsWith("\u6b64\u6b4c\u66f2\u4e3a") &&
+                    ("\u7eaf\u97f3\u4e50" in message || "\u6ca1\u6709\u586b\u8bcd" in message))
+        }
+
     private fun isCreditLine(lower: String): Boolean {
         val normalized = lower.replace("：", ":")
         if (SHORT_CREDIT_LABEL.containsMatchIn(normalized)) return true

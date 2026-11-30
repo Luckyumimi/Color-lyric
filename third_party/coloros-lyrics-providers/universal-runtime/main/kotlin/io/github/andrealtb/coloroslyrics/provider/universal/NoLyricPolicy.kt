@@ -2,6 +2,7 @@ package io.github.andrealtb.coloroslyrics.provider.universal
 
 object NoLyricPolicy {
     const val REASON_USER = "userConfirmed"
+    const val USER_SOURCE = "user-no-lyrics"
     const val REASON_MISS = "confirmedMiss"
     const val REASON_CREDITS = "creditsOnly"
 

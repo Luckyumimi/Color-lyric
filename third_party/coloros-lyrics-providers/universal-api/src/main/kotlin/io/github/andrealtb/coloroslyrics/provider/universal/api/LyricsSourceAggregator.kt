@@ -39,9 +39,9 @@ class LyricsSourceAggregator(
     companion object {
         private val lookupBudget = ThreadLocal<LyricLookupBudget>()
 
-        private inline fun <T> bounded(block: () -> T): T {
+        private inline fun <T> bounded(sourceNanos: Long = LyricLookupBudget.SOURCE_NANOS, block: () -> T): T {
             if (lookupBudget.get() != null) return block()
-            lookupBudget.set(LyricLookupBudget(System.nanoTime()))
+            lookupBudget.set(LyricLookupBudget(System.nanoTime(), sourceNanos))
             return try { block() } finally { lookupBudget.remove() }
         }
         // Accessed by app IO jobs, so entering a screen never initializes the network stack.
@@ -77,15 +77,37 @@ class LyricsSourceAggregator(
         SourceId.values().firstOrNull { it.label == label }?.let(::source)
 
     /** Manual search for one source; a failing source yields no rows instead of throwing. */
-    fun searchCandidates(id: SourceId, query: String): List<SearchCandidate> = bounded {
-        runCatching { source(id).searchCandidates(query) }.getOrDefault(emptyList()).distinctBy { it.source + it.id }
+    fun searchCandidates(id: SourceId, query: String, titleHint: String? = null): List<SearchCandidate> =
+        bounded(if (id == SourceId.LYRICSPLUS || id == SourceId.LUNABEAT) TimeUnit.SECONDS.toNanos(12) else LyricLookupBudget.SOURCE_NANOS) {
+        runCatching {
+            val provider = source(id)
+            if (id in titleFirstSources && !titleHint.isNullOrBlank()) provider.searchCandidates(titleHint)
+            else provider.searchCandidates(query).ifEmpty {
+                if (id in titleFallbackSources && !titleHint.isNullOrBlank() && titleHint != query) {
+                    provider.searchCandidates(titleHint)
+                } else emptyList()
+            }
+        }.getOrDefault(emptyList()).distinctBy { it.source to it.id }
     }
 
+    private val titleFirstSources = setOf(SourceId.AMLL, SourceId.LYRICSPLUS)
+    private val titleFallbackSources = setOf(SourceId.KARALYR, SourceId.LUNABEAT, SourceId.UNISON)
+
     /** Manual binding for one user-picked row; the row's own label selects the source. */
-    fun fetchByCandidate(candidate: SearchCandidate, preferTtml: Boolean = false): LyricResult? = bounded {
-        sourceOf(candidate.source)?.let { source ->
-            runCatching { source.fetchLyricByCandidate(candidate) }.getOrNull()
-        }?.let { if (preferTtml) TtmlLyricWriter.withConvertedTtml(it) else it }
+    fun fetchByCandidate(candidate: SearchCandidate, preferTtml: Boolean = false): LyricResult? =
+        (inspectCandidate(candidate, preferTtml) as? CandidateLyricsResult.Found)?.lyric
+
+    fun inspectCandidate(candidate: SearchCandidate, preferTtml: Boolean = false): CandidateLyricsResult = bounded {
+        if (CandidateLyricsResult.hasNoLyricHint(candidate.formatHint)) return@bounded CandidateLyricsResult.NoLyrics
+        val result = try {
+            sourceOf(candidate.source)?.fetchLyricByCandidate(candidate)
+                ?.let { if (preferTtml) TtmlLyricWriter.withConvertedTtml(it) else it }
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        CandidateLyricsResult.classify(candidate.formatHint, result)
     }
 
     /**

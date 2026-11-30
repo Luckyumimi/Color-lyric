@@ -15,6 +15,7 @@ internal class LrclibSource(private val client: OkHttpClient) : LyricsSource {
         return rows.mapIndexedNotNull { rank, row ->
             val song = candidate(row) ?: return@mapIndexedNotNull null
             val lyric = result(row) ?: return@mapIndexedNotNull null
+            if (lyric.lyric.isBlank()) return@mapIndexedNotNull null
             val score = SongMatchScorer.calculate(query.title, query.artist, query.durationMs,
                 song.title, song.artist, song.durationMs.takeIf { it > 0 }, rank)
             (score to lyric).takeIf { score >= 0.65 }
@@ -48,16 +49,22 @@ internal class LrclibSource(private val client: OkHttpClient) : LyricsSource {
     }
 
     private fun candidate(row: JSONObject): SearchCandidate? {
-        if (row.optBoolean("instrumental") || row.isNull("syncedLyrics") || row.optString("syncedLyrics").isBlank()) return null
+        val instrumental = row.optBoolean("instrumental")
+        if (!instrumental && (row.isNull("syncedLyrics") || row.optString("syncedLyrics").isBlank())) return null
         val id = row.optLong("id").takeIf { it > 0 } ?: return null
         val title = row.optString("trackName").takeIf(String::isNotBlank) ?: return null
         val duration = row.optDouble("duration").takeIf { it in 0.0..86_400.0 } ?: 0.0
         return SearchCandidate(id.toString(), title, row.optString("artistName"), row.optString("albumName"),
-            "LRCLIB", durationMs = (duration * 1000).toLong(), formatHint = LyricFormats.LRC)
+            "LRCLIB", durationMs = (duration * 1000).toLong(),
+            formatHint = if (instrumental) "INSTRUMENTAL" else LyricFormats.LRC)
     }
 
     private fun result(row: JSONObject): LyricResult? {
         val song = candidate(row) ?: return null
+        if (row.optBoolean("instrumental")) {
+            return LyricResult(song.title, song.artist, "", source = "universal/lrclib",
+                sourceTrackId = song.id, format = "INSTRUMENTAL")
+        }
         val lrc = row.getString("syncedLyrics")
         return LyricResult(song.title, song.artist, lrc, rawLyric = lrc,
             source = "universal/lrclib", sourceTrackId = song.id, format = LyricFormats.LRC)

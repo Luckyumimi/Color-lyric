@@ -15,7 +15,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.json.JSONObject
-import shop.terramoor.github.io.settings.floatingSelectedTabHit
+import shop.terramoor.github.io.settings.SettingsTab
 import java.util.concurrent.TimeUnit
 
 class BuiltinLyricsIsolationTest {
@@ -89,12 +89,11 @@ class BuiltinLyricsIsolationTest {
     }
 
     @Test
-    fun selectedTabHitRespectsGapsAndRtl() {
-        // Three 52dp items in a centered 196dp menu, total bar width 364dp.
-        assertTrue(floatingSelectedTabHit(115f, 40f, 364f, 196f, 0f, 0f, 0, 3, false, 1f))
-        assertFalse(floatingSelectedTabHit(152f, 40f, 364f, 196f, 0f, 0f, 0, 3, false, 1f))
-        assertTrue(floatingSelectedTabHit(249f, 40f, 364f, 196f, 0f, 0f, 0, 3, true, 1f))
-        assertFalse(floatingSelectedTabHit(249f, 10f, 364f, 196f, 0f, 0f, 0, 3, true, 1f))
+    fun floatingTabsPreserveTheFourSectionOrder() {
+        assertEquals(
+            listOf(R.string.tab_home, R.string.tab_tuning, R.string.lyrics_tab_settings, R.string.tab_about),
+            SettingsTab.entries.map { it.title },
+        )
     }
 
     @Test

@@ -2,6 +2,12 @@
 
 ## Project Structure
 
+The user-facing name is Color lyric; this checkout is TerraMoor. The public application ID is `io.github.luckyumimi.terramoor`. It is a Kotlin Android/LSPosed module for the ColorOS media capsule. The settings UI has four tabs: Home, Tuning, Lyrics, and About.
+
+## UI Upstream
+
+Use only `suqi8/coui` (branch `coui17`, Maven group `io.github.suqi8.coui.kmp`) for COUI components. Do not add ItosEO COUI-Kit (`io.github.itoseo`, `com.itos.coui`) or another look-alike UI kit. Follow `.claude/skills/coui-app/SKILL.md` and its `references/` before changing UI. Keep the official component defaults and wire progressive top-bar blur through the page backdrop. Update the installed skill alongside COUI upgrades.
+
 TerraMoor is a single-module Android app for ColorOS 17. Under `app/src/main/java/shop/terramoor/github/io/`, `settings/` owns COUI, provider discovery, preview, and backup. `lyrics/` parses playback metadata and schedules line changes. `systemui/` resolves and draws into the native media capsule. `app/src/main/java/io/github/libxposed/service/` verifies the API 102 service caller. Xposed metadata lives in `app/src/main/resources/META-INF/xposed/`, and Android strings and drawables live in `app/src/main/res/`.
 
 ## Built-in Lyrics Development

@@ -13,7 +13,27 @@ import org.json.JSONObject
  * Musixmatch word-sync, and Spotify).
  */
 internal class LyricsPlusSource(private val client: OkHttpClient) : LyricsSource {
-    override val name = "lyricsplus"
+    override val name = LyricsSourceAggregator.SourceId.LYRICSPLUS.label
+
+    override fun searchCandidates(query: String): List<SearchCandidate> {
+        if (query.isBlank()) return emptyList()
+        val body = get(SEARCH_URL.newBuilder().addQueryParameter("q", query).build().toString()) ?: return emptyList()
+        val rows = JSONObject(body).optJSONArray("results") ?: return emptyList()
+        return (0 until minOf(rows.length(), 50)).mapNotNull { i ->
+            val row = rows.optJSONObject(i) ?: return@mapNotNull null
+            val title = row.optString("title")
+            val artist = row.optString("artist")
+            if (title.isBlank() || artist.isBlank()) return@mapNotNull null
+            SearchCandidate(
+                row.optString("sourceId").takeUnless { it.isBlank() || it == "null" } ?: "$title|$artist",
+                title, artist, row.optString("album"), name,
+                coverUrl = row.optString("albumArtUrl"), durationMs = row.optLong("durationMs").coerceAtLeast(0),
+            )
+        }
+    }
+
+    override fun fetchLyricByCandidate(candidate: SearchCandidate): LyricResult? =
+        fetchLyrics(TrackQuery(candidate.title, candidate.artist, candidate.album, candidate.durationMs.takeIf { it > 0 }))
 
     override fun fetchLyrics(query: TrackQuery): LyricResult? {
         val cleanTitle = query.title.trim()
@@ -32,6 +52,7 @@ internal class LyricsPlusSource(private val client: OkHttpClient) : LyricsSource
                 .addQueryParameter("title", cleanTitle)
                 .addQueryParameter("source", "apple,lyricsplus,musixmatch-word,spotify")
             if (candArtist.isNotBlank()) urlBuilder.addQueryParameter("artist", candArtist)
+            query.album?.takeIf(String::isNotBlank)?.let { urlBuilder.addQueryParameter("album", it) }
             if (candDur != null) urlBuilder.addQueryParameter("duration", candDur.toString())
 
             val body = get(urlBuilder.build().toString()) ?: continue
@@ -138,7 +159,8 @@ internal class LyricsPlusSource(private val client: OkHttpClient) : LyricsSource
     }
 
     private companion object {
-        val BASE_URL = "https://lyricsplus.prjktla.my.id/v2/lyrics/get".toHttpUrl()
+        val BASE_URL = "https://lyricsplus.binimum.org/v2/lyrics/get".toHttpUrl()
+        val SEARCH_URL = "https://lyricsplus.binimum.org/v1/songlist/search".toHttpUrl()
         const val MAX_BODY_BYTES = 2_000_000L
         val ARTIST_SEPARATOR = Regex(
             """\s*(?:/|&|,|、|;|\bfeat\.?|\bft\.?|\bwith\b|\bx\b)\s*""",

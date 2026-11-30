@@ -35,10 +35,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.itos.coui.checkbox.Checkbox as CouiCheckbox
-import com.itos.coui.checkbox.CouiCheckboxDefaults
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.theme.CouiTheme
+import androidx.compose.ui.state.ToggleableState
+import io.github.suqi8.coui.kmp.basic.Checkbox
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -68,7 +66,7 @@ internal fun LyricsSourceOrderPage(sources: List<String>, all: List<String>, onC
     var dragStartOrder by remember { mutableStateOf(emptyList<String>()) }
     var dragStartRows by remember { mutableStateOf(emptyList<String>()) }
     var offset by remember { mutableFloatStateOf(0f) }
-    val cardColor = CouiPageDefaults.themeColors().card
+    val cardColor = COUITheme.colorScheme.cardBackground
     val density = LocalDensity.current
     val view = LocalView.current
     val rowHeight = 64.dp
@@ -182,9 +180,7 @@ internal fun LyricsSourceOrderPage(sources: List<String>, all: List<String>, onC
                                         setEnabled(it)
                                     },
                                 ), contentAlignment = Alignment.Center) {
-                                    CouiCheckbox(checked = enabled,
-                                        colors = CouiCheckboxDefaults.colors(CouiTheme.colorSchemeFor(isSystemInDarkTheme()).checkboxAccent,
-                                            isSystemInDarkTheme()))
+                                    Checkbox(state = if (enabled) ToggleableState.On else ToggleableState.Off, onClick = null)
                                 }
                             },
                             endActions = {
@@ -192,7 +188,7 @@ internal fun LyricsSourceOrderPage(sources: List<String>, all: List<String>, onC
                                     if (enabled) Icon(
                                         painter = painterResource(R.drawable.ic_lyrics_reorder),
                                         contentDescription = null, modifier = Modifier.size(22.dp),
-                                        tint = COUITheme.colorScheme.onSurfaceVariantActions,
+                                        tint = COUITheme.colorScheme.labelTertiary,
                                     )
                                 }
                             },

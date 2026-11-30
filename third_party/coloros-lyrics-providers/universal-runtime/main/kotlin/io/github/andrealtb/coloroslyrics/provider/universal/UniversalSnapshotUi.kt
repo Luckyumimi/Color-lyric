@@ -5,7 +5,7 @@ internal object UniversalSnapshotUi {
     private val fields = setOf(
         "title", "artist", "album", "package", "generation", "durationMs",
         "sourceUrl", "creditUrl", "creditName",
-        "lyricSource", "lyricStatus", "lyricClockFallback", "cachedSongs",
+        "lyricSource", "historySource", "lyricStatus", "lyricClockFallback", "cachedSongs",
         "superLyricConnection", "superLyricDelivery",
         UniversalFeatureConfig.SNAPSHOT_AM_STATUS
     ) + UniversalLyricHistory.snapshotKeys

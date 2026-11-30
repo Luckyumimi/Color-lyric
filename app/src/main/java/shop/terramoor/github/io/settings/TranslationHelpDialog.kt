@@ -21,9 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.itos.coui.dialog.CouiDialogAction
-import com.itos.coui.dialog.CouiDialogPlacement
-import com.itos.coui.dialog.Dialog as CouiDialog
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
 import io.github.suqi8.coui.kmp.basic.TextButton
@@ -42,7 +40,7 @@ internal fun TranslationHelpButton(onClick: () -> Unit) {
         minWidth = 0.dp,
         minHeight = 44.dp,
         insideMargin = PaddingValues(horizontal = 6.dp),
-        textStyle = COUITheme.textStyles.body2,
+        textStyle = COUITheme.textStyles.bodyM,
         colors = ButtonDefaults.textButtonColorsBorderless(textColor = unavailableColor()),
     )
 }
@@ -77,13 +75,11 @@ internal fun TranslationHelpDialog(onDismiss: () -> Unit, onHide: () -> Unit) {
             }
         }
     }
-    CouiDialog(
+    SettingsDialog(
         onDismissRequest = onDismiss,
-        confirmAction = CouiDialogAction(stringResource(R.string.translation_help_cancel), onClick = onDismiss),
+        confirmAction = DialogButtonBarAction(stringResource(R.string.translation_help_cancel), onClick = onDismiss),
         title = stringResource(R.string.translation_help),
         message = stringResource(R.string.translation_help_message),
-        placement = CouiDialogPlacement.Center,
-        dark = isSystemInDarkTheme(),
     ) {
         val edge = 16.dp
         LinearProgressIndicator(

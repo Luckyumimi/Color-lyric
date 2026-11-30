@@ -64,6 +64,28 @@ data class FetchReport(
     val reason: String
 )
 
+sealed interface CandidateLyricsResult {
+    data class Found(val lyric: LyricResult) : CandidateLyricsResult
+    data object NoLyrics : CandidateLyricsResult
+    data object Unconfirmed : CandidateLyricsResult
+
+    companion object {
+        fun hasNoLyricHint(format: String): Boolean = when (format.uppercase()) {
+            "NONE", "NO_LYRICS", "NO-LYRICS", "INSTRUMENTAL" -> true
+            else -> false
+        }
+
+        internal fun classify(formatHint: String, result: LyricResult?): CandidateLyricsResult = when {
+            hasNoLyricHint(formatHint) -> NoLyrics
+            result != null && hasNoLyricHint(result.format) -> NoLyrics
+            result != null && SongMatchScorer.hasExplicitNoLyricNotice(result.lyric) -> NoLyrics
+            result != null && SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric) -> Unconfirmed
+            result != null && result.lyric.isNotBlank() -> Found(result)
+            else -> Unconfirmed
+        }
+    }
+}
+
 interface LyricsSource {
     val name: String
     /** True when the source can deliver TTML itself (used by the TTML-first switch). */

@@ -14,7 +14,14 @@ class SnapshotReceiver : BroadcastReceiver() {
             action != UniversalSnapshotStore.ACTION_REQUEST_PLAYER_BINDINGS_SYNC &&
             action != UniversalSnapshotStore.ACTION_CACHE_RESPONSE) return
         if (action == UniversalSnapshotStore.ACTION_CACHE_RESPONSE) {
-            BuiltinLyricsEvents.acceptCacheResponse(intent)
+            if (intent.getStringExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION) == "cover") {
+                val pending = goAsync()
+                val appContext = context.applicationContext
+                UniversalAppIo.execute {
+                    try { BuiltinLyricsEvents.acceptCoverResponse(appContext, intent) }
+                    finally { pending.finish() }
+                }
+            } else BuiltinLyricsEvents.acceptCacheResponse(intent)
             return
         }
         val text = intent.getStringExtra(UniversalSnapshotStore.EXTRA_SNAPSHOT)

@@ -20,7 +20,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,39 +27,28 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -70,7 +58,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -80,29 +69,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.suqi8.coui.kmp.basic.COUIScrollBehavior
+import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.Scaffold
+import io.github.suqi8.coui.kmp.basic.TopAppBar
+import io.github.suqi8.coui.kmp.basic.glowScrollOffsetPx
+import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
+import io.github.suqi8.coui.kmp.blur.layerBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Back
+import io.github.suqi8.coui.kmp.utils.overScrollVertical
+import io.github.suqi8.coui.kmp.utils.scrollEndHaptic
 import androidx.lifecycle.lifecycleScope
-import com.itos.coui.dialog.CouiDialogAction
-import com.itos.coui.dialog.CouiDialogActionStyle
-import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.dialog.CouiDialogPlacement
-import com.itos.coui.dialog.Dialog as CouiDialog
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.icons.CouiIcons
-import com.itos.coui.menu.ProvideCouiMenuBackdrop
-import com.itos.coui.backdrop.rememberCouiBackdrop
-import com.itos.coui.theme.CouiTheme
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
-import com.itos.coui.topappbar.TopAppBarButton
-import com.itos.coui.topappbar.TopAppBarSurface
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Button
 import io.github.suqi8.coui.kmp.basic.ButtonColors
@@ -113,11 +101,11 @@ import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardDefaults
-import com.itos.coui.layout.Scaffold as FloatingScaffold
+import io.github.suqi8.coui.kmp.basic.CardListGroup
+import io.github.suqi8.coui.kmp.basic.CardListGroupScope
+import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.theme.COUITheme
-import io.github.suqi8.coui.kmp.theme.darkColorScheme
-import io.github.suqi8.coui.kmp.theme.lightColorScheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.CancellationException
@@ -128,8 +116,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import shop.terramoor.github.io.R
+import shop.terramoor.github.io.diagnostics.DiagnosticStore
 import shop.terramoor.github.io.settings.TerraMoorApp.Connection
-import kotlin.math.abs
 
 class SettingsActivity : ComponentActivity() {
     private val app get() = application as TerraMoorApp
@@ -160,11 +148,16 @@ class SettingsActivity : ComponentActivity() {
             val customFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) importCustomFont(uri)
             }
-            COUITheme(colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            COUITheme {
                 SettingsPage(
                     state = state,
                     app = app,
                     version = version.versionName.orEmpty(),
+                    installedSinceBoot = version.lastUpdateTime >
+                        System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime(),
+                    firstInstall = version.firstInstallTime == version.lastUpdateTime,
+                    hookEvidenceSince = maxOf(version.lastUpdateTime,
+                        System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()),
                     translationHelpHidden = translationHelpHidden,
                     onHideTranslationHelp = { saveTranslationHelpHidden(true) },
                     customFontBusy = customFontBusy,
@@ -374,6 +367,9 @@ private fun SettingsPage(
     state: TerraMoorApp.State,
     app: TerraMoorApp,
     version: String,
+    installedSinceBoot: Boolean,
+    firstInstall: Boolean,
+    hookEvidenceSince: Long,
     translationHelpHidden: Boolean,
     onHideTranslationHelp: () -> Unit,
     customFontBusy: Boolean,
@@ -402,6 +398,7 @@ private fun SettingsPage(
     var lyricStack by rememberSaveable { mutableStateOf(listOf(LyricsSection.HOME.name)) }
     val lyricSection = LyricsSection.entries.firstOrNull { it.name == lyricStack.lastOrNull() } ?: LyricsSection.HOME
     val inLyricsDetail = currentTab == SettingsTab.SETTINGS && lyricSection != LyricsSection.HOME
+    var clearLyricCachePrompt by rememberSaveable { mutableStateOf(false) }
     fun openLyricSection(section: LyricsSection) {
         if (section == lyricSection) return
         val existing = lyricStack.indexOfLast { it == section.name }
@@ -410,28 +407,23 @@ private fun SettingsPage(
     fun closeLyricSection() {
         if (lyricStack.size > 1) lyricStack = lyricStack.dropLast(1)
     }
-    if (showRestartConfirmation) {
-        val dark = isSystemInDarkTheme()
+    val restartDialog: @Composable () -> Unit = { if (showRestartConfirmation) {
         val dismiss = { showRestartConfirmation = false }
-        CouiDialog(
+        SettingsDialog(
             onDismissRequest = dismiss,
-            dark = dark,
-            placement = CouiDialogPlacement.Center,
             title = stringResource(R.string.restart_system_ui),
             message = stringResource(R.string.restart_system_ui_confirmation),
-            dismissAction = CouiDialogAction(stringResource(android.R.string.cancel), onClick = dismiss),
-            confirmAction = CouiDialogAction(
+            dismissAction = DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = dismiss),
+            confirmAction = DialogButtonBarAction(
                 text = stringResource(R.string.restart_system_ui_confirm),
                 enabled = !restartBusy,
-                style = CouiDialogActionStyle.Primary,
-                colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorSchemeFor(dark).accent),
                 onClick = {
                     dismiss()
                     onRestartSystemUi()
                 },
             ),
         )
-    }
+    } }
     fun selectTab(tab: SettingsTab): Boolean {
         scope.launch { pager.animateScrollToPage(tab.ordinal) }
         return true
@@ -439,81 +431,136 @@ private fun SettingsPage(
     BackHandler(currentTab != SettingsTab.HOME) {
         if (inLyricsDetail) closeLyricSection() else selectTab(SettingsTab.HOME)
     }
-    val background = CouiPageDefaults.themeColors().background
+    val colors = COUITheme.colorScheme
+    val background = colors.backgroundWithCard
+    val recording = rememberPageBackdrop()
+    val materialBackdrop = rememberMaterialBackdropProvider(recording)
+    val popupBlur = rememberPopupMaterialBlur(recording)
+    val barBehaviors = tabs.map { tab ->
+        androidx.compose.runtime.key(tab) { COUIScrollBehavior() }
+    }
+    val lyricsBehaviors = LyricsSection.entries.map { section ->
+        androidx.compose.runtime.key(section) { COUIScrollBehavior() }
+    }
+    val barBehavior = if (currentTab == SettingsTab.SETTINGS) lyricsBehaviors[lyricSection.ordinal]
+        else barBehaviors[currentTab.ordinal]
+    val barTitle = when (currentTab) {
+        SettingsTab.HOME -> R.string.color_lyric_app_name
+        SettingsTab.SETTINGS -> lyricSection.titleRes
+        else -> currentTab.title
+    }
     Box(Modifier.fillMaxSize().background(background)) {
-        FloatingScaffold(
+        Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = background,
             topBar = {
-                TopAppBarSurface(gradientColor = background, dark = isSystemInDarkTheme()) {
-                    if (inLyricsDetail) LyricsTopBar(::closeLyricSection) else SettingsTopBar(
-                        titleVisibility = {
-                            val offset = pager.currentPage - SettingsTab.TUNING.ordinal + pager.currentPageOffsetFraction
-                            (1f - abs(offset)).coerceIn(0f, 1f)
+                CompositionLocalProvider(LocalMaterialBackdrop provides materialBackdrop) {
+                    TopAppBar(
+                        title = stringResource(barTitle),
+                        navigationIcon = { if (inLyricsDetail) LyricsBackButton(::closeLyricSection) },
+                        actions = {
+                            if (inLyricsDetail && lyricSection == LyricsSection.CACHE) {
+                                val snapshot by BuiltinLyricsEvents.snapshot.collectAsState()
+                                val page by BuiltinLyricsEvents.cachePage.collectAsState()
+                                val count = snapshot.fields["cachedSongs"]?.toIntOrNull()
+                                    ?: page.takeIf { it.query.isEmpty() }?.total ?: 0
+                                Button(
+                                    onClick = { clearLyricCachePrompt = true }, enabled = count > 0,
+                                    pressScaleEnabled = true, minWidth = 0.dp,
+                                    minHeight = ButtonDefaults.MinHeight,
+                                    colors = ButtonDefaults.buttonColors(contentColor = COUITheme.colorScheme.error),
+                                ) {
+                                    Text(stringResource(R.string.lyrics_hub_clear_cache), style = COUITheme.textStyles.buttonL)
+                                }
+                            } else if (!inLyricsDetail) {
+                                RestartSystemUiButton(enabled = !restartBusy) { showRestartConfirmation = true }
+                            }
                         },
-                        showTitle = currentTab == SettingsTab.TUNING,
-                        showRestartReminder = currentTab == SettingsTab.TUNING && restartReminderVisible,
-                        restartAction = {
-                            RestartSystemUiButton(enabled = !restartBusy) { showRestartConfirmation = true }
+                        scrollBehavior = barBehavior,
+                        color = if (recording == null) background else Color.Transparent,
+                        glow = recording?.let { backdrop ->
+                            {
+                                TopAppBarGlow(
+                                    backdrop = backdrop,
+                                    scrollOffsetPx = barBehavior.glowScrollOffsetPx(),
+                                    isDark = colors.isDark,
+                                    baseColor = background,
+                                    enabled = true,
+                                )
+                            }
                         },
                     )
                 }
             },
             bottomBar = {
-                FloatingTabBar(currentTab, ::selectTab)
+                CompositionLocalProvider(LocalMaterialBackdrop provides materialBackdrop) {
+                    FloatingTabBar(currentTab, ::selectTab)
+                }
             },
         ) { padding ->
-            val topPadding = remember(padding) {
-                object : PaddingValues by padding {
-                    override fun calculateBottomPadding() = 0.dp
+            val content = Modifier.fillMaxSize().consumeWindowInsets(padding)
+                .nestedScroll(barBehavior.nestedScrollConnection)
+            val bottomClearance = padding.calculateBottomPadding()
+            val topClearance = remember(padding) {
+                object : PaddingValues by PaddingValues(0.dp) {
+                    override fun calculateTopPadding() = padding.calculateTopPadding()
                 }
             }
-            val content = Modifier.fillMaxSize().padding(topPadding).consumeWindowInsets(padding)
-            val bottomClearance = padding.calculateBottomPadding()
-            ProvideCouiMenuBackdrop(isolateContent = false) { backdrop ->
-                HorizontalPager(
-                    state = pager,
-                    modifier = backdrop.then(content),
-                    beyondViewportPageCount = 1,
-                    userScrollEnabled = !inLyricsDetail,
-                    key = { tabs[it].name },
-                ) { page ->
-                    val tab = tabs[page]
-                    pageState.SaveableStateProvider(tab.name) {
-                        when (tab) {
-                            SettingsTab.HOME -> HomePage(
-                                Modifier.fillMaxSize(), bottomClearance, state, app,
-                            )
-                            SettingsTab.TUNING -> {
-                                val visible by remember(pager, page) {
-                                    derivedStateOf { abs(pager.currentPage - page + pager.currentPageOffsetFraction) < 1f }
+            CompositionLocalProvider(
+                LocalPageBackdrop provides recording,
+                LocalMaterialBackdrop provides null,
+                LocalPopupMaterialBlur provides popupBlur,
+                LocalSettingsTopClearance provides topClearance,
+            ) {
+                Box(Modifier.fillMaxSize().then(if (recording != null) Modifier.layerBackdrop(recording) else Modifier)) {
+                    HorizontalPager(
+                        state = pager,
+                        modifier = content,
+                        beyondViewportPageCount = 1,
+                        userScrollEnabled = !inLyricsDetail,
+                        key = { tabs[it].name },
+                    ) { page ->
+                        val tab = tabs[page]
+                        pageState.SaveableStateProvider(tab.name) {
+                            when (tab) {
+                                SettingsTab.HOME -> HomePage(
+                                    Modifier.fillMaxSize(), bottomClearance, state, app,
+                                    installedSinceBoot, firstInstall, restartReminderVisible,
+                                    hookEvidenceSince, currentTab == tab,
+                                    updateResult, checkForUpdates, openReleases,
+                                )
+                                SettingsTab.TUNING -> {
+                                    TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
+                                        translationHelpHidden, onHideTranslationHelp, customFontBusy,
+                                        onChooseCustomFont, onClearCustomFont)
                                 }
-                                TuningPage(Modifier.fillMaxSize(), bottomClearance, background, state, app, visible,
-                                    translationHelpHidden, onHideTranslationHelp, customFontBusy,
-                                    onChooseCustomFont, onClearCustomFont)
+                                SettingsTab.SETTINGS -> BuiltinLyricsPage(
+                                    Modifier.fillMaxSize(), bottomClearance, lyricSection, lyricStack.size, ::openLyricSection,
+                                    ::closeLyricSection, clearLyricCachePrompt, { clearLyricCachePrompt = false },
+                                )
+                                SettingsTab.ABOUT -> AboutPage(
+                                    Modifier.fillMaxSize(), bottomClearance, version, canUseBackup, onExport, onImport,
+                                    openRepository, copySupportGroup,
+                                    canExportDiagnostics, onExportDiagnostics,
+                                )
                             }
-                            SettingsTab.SETTINGS -> BuiltinLyricsPage(
-                                Modifier.fillMaxSize(), bottomClearance, lyricSection, lyricStack.size, ::openLyricSection,
-                            )
-                            SettingsTab.ABOUT -> AboutPage(
-                                Modifier.fillMaxSize(), bottomClearance, version, canUseBackup, onExport, onImport,
-                                openRepository, updateResult, checkForUpdates, openReleases, copySupportGroup,
-                                canExportDiagnostics, onExportDiagnostics,
-                            )
                         }
                     }
                 }
+                restartDialog()
             }
         }
-
     }
 }
 
 @Composable
-private fun installedColor() = if (isSystemInDarkTheme()) Color(0xFF56D687) else Color(0xFF15783D)
+internal fun installedColor() = COUITheme.colorScheme.green
 
 @Composable
-internal fun unavailableColor() = if (isSystemInDarkTheme()) Color(0xFFFF797D) else Color(0xFFB72232)
+internal fun unavailableColor() = COUITheme.colorScheme.error
+
+@Composable
+internal fun statusLabelColor(tint: Color): Color = lerp(tint, COUITheme.colorScheme.labelPrimary, 0.38f)
 
 @Composable
 private fun HomePage(
@@ -521,6 +568,14 @@ private fun HomePage(
     bottomClearance: Dp,
     state: TerraMoorApp.State,
     app: TerraMoorApp,
+    installedSinceBoot: Boolean,
+    firstInstall: Boolean,
+    settingsRestartPending: Boolean,
+    hookEvidenceSince: Long,
+    active: Boolean,
+    updateResult: GitHubUpdates.Result,
+    checkForUpdates: () -> Unit,
+    openReleases: () -> Unit,
 ) {
     val (title, hint) = when (state.connection) {
         Connection.CHECKING -> R.string.status_checking to null
@@ -530,63 +585,125 @@ private fun HomePage(
         Connection.FAILED -> R.string.status_failed to R.string.status_failed_hint
     }
     SettingsList(modifier, bottomClearance) {
-        SettingsPageTitle(R.string.color_lyric_app_name)
-        SettingsGroup(stringResource(R.string.section_connection)) {
-            BasicComponent(
-                title = stringResource(title),
-                summary = hint?.let { stringResource(it) },
-                endActions = if (state.connection != Connection.CHECKING) {
-                    {
-                        val ready = state.connection == Connection.READY
-                        Icon(painterResource(if (ready) R.drawable.ic_status_check else R.drawable.ic_status_cross),
-                            contentDescription = null, tint = if (ready) installedColor() else unavailableColor())
-                    }
-                } else null,
-            )
+        val rebootSummary = when {
+            installedSinceBoot && !firstInstall -> R.string.home_reboot_after_update
+            installedSinceBoot || state.connection == Connection.NO_SCOPE || state.connection == Connection.DISCONNECTED ->
+                R.string.home_reboot_after_enable
+            else -> null
         }
-        SettingsGroup(stringResource(R.string.section_capsule)) {
-            TactileSwitchPreference(
-                checked = state.settings.enabled,
-                onCheckedChange = { app.set(CapsuleSettings.ENABLED, it) },
-                title = stringResource(R.string.enable_lyrics),
-                enabled = state.connection == Connection.READY,
-            )
+        if (rebootSummary != null || settingsRestartPending) {
+            SettingsGroup(stringResource(R.string.home_action_needed)) {
+                if (rebootSummary != null) {
+                    BasicComponent(title = stringResource(R.string.home_reboot_title), summary = stringResource(rebootSummary))
+                } else {
+                    BasicComponent(title = stringResource(R.string.restart_system_ui),
+                        summary = stringResource(R.string.home_restart_after_settings))
+                }
+            }
+        }
+        SettingsPreferenceGroup(stringResource(R.string.update_title)) {
+            item {
+                UpdatePreference(updateResult, checkForUpdates, openReleases)
+            }
+        }
+        SettingsPreferenceGroup(stringResource(R.string.section_connection)) {
+            item {
+                BasicComponent(
+                    title = stringResource(title),
+                    summary = hint?.let { stringResource(it) },
+                    endActions = if (state.connection != Connection.CHECKING) {
+                        {
+                            val ready = state.connection == Connection.READY
+                            Icon(painterResource(if (ready) R.drawable.ic_status_check else R.drawable.ic_status_cross),
+                                contentDescription = null, tint = if (ready) installedColor() else unavailableColor())
+                        }
+                    } else null,
+                )
+            }
+            if (state.connection == Connection.READY) {
+                item {
+                    SystemUiHookPreference(hookEvidenceSince, active)
+                }
+            }
+        }
+        SettingsPreferenceGroup(stringResource(R.string.section_capsule)) {
+            item {
+                TactileSwitchPreference(
+                    checked = state.settings.enabled,
+                    onCheckedChange = { app.set(CapsuleSettings.ENABLED, it) },
+                    title = stringResource(R.string.enable_lyrics),
+                    enabled = state.connection == Connection.READY,
+                )
+            }
         }
         if (ColorOsCompat.isColorOs16) {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
             val ready = state.connection == Connection.READY
-            SettingsGroup(stringResource(R.string.section_cos16_compat)) {
-                BasicComponent(
-                    title = stringResource(R.string.cos16_live_alerts_collapse_title),
-                    summary = stringResource(R.string.cos16_live_alerts_collapse_summary),
-                    onClick = {
-                        scope.launch {
-                            if (!ColorOsCompat.openLiveAlertsSettings(context)) {
-                                Toast.makeText(context, R.string.cos16_open_live_alerts_fallback, Toast.LENGTH_LONG).show()
+            SettingsPreferenceGroup(stringResource(R.string.section_cos16_compat)) {
+                item {
+                    BasicComponent(
+                        title = stringResource(R.string.cos16_live_alerts_collapse_title),
+                        summary = stringResource(R.string.cos16_live_alerts_collapse_summary),
+                        onClick = {
+                            scope.launch {
+                                if (!ColorOsCompat.openLiveAlertsSettings(context)) {
+                                    Toast.makeText(context, R.string.cos16_open_live_alerts_fallback, Toast.LENGTH_LONG).show()
+                                }
                             }
-                        }
-                    },
-                )
-                HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-                TactileSwitchPreference(
-                    checked = state.settings.cos16AodLyrics,
-                    onCheckedChange = { app.set(CapsuleSettings.COS16_AOD_LYRICS, it) },
-                    title = stringResource(R.string.cos16_aod_lyrics_title),
-                    summary = stringResource(R.string.cos16_aod_lyrics_summary),
-                    enabled = ready && state.settings.enabled,
-                )
-                HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-                TactileSwitchPreference(
-                    checked = state.settings.cos16AodUnlockWhitelist,
-                    onCheckedChange = { app.set(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST, it) },
-                    title = stringResource(R.string.cos16_aod_whitelist_title),
-                    summary = stringResource(R.string.cos16_aod_whitelist_summary),
-                    enabled = ready && state.settings.enabled && state.settings.cos16AodLyrics,
-                )
+                        },
+                    )
+                }
+                item {
+                    TactileSwitchPreference(
+                        checked = state.settings.cos16AodLyrics,
+                        onCheckedChange = { app.set(CapsuleSettings.COS16_AOD_LYRICS, it) },
+                        title = stringResource(R.string.cos16_aod_lyrics_title),
+                        summary = stringResource(R.string.cos16_aod_lyrics_summary),
+                        enabled = ready && state.settings.enabled,
+                    )
+                }
+                item {
+                    TactileSwitchPreference(
+                        checked = state.settings.cos16AodUnlockWhitelist,
+                        onCheckedChange = { app.set(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST, it) },
+                        title = stringResource(R.string.cos16_aod_whitelist_title),
+                        summary = stringResource(R.string.cos16_aod_whitelist_summary),
+                        enabled = ready && state.settings.enabled && state.settings.cos16AodLyrics,
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SystemUiHookPreference(evidenceSince: Long, active: Boolean) {
+    val context = LocalContext.current.applicationContext
+    val stage by produceState<DiagnosticStore.HookStage?>(null, context, evidenceSince, active) {
+        if (!active) return@produceState
+        DiagnosticStore.hookStatusRevision.collect {
+            value = withContext(Dispatchers.IO) {
+                runCatching { DiagnosticStore.snapshot(context) }.getOrDefault(emptyList())
+                    .asReversed().firstNotNullOfOrNull { line ->
+                        val status = DiagnosticStore.hookStage(line) ?: return@firstNotNullOfOrNull null
+                        val time = runCatching { java.time.Instant.parse(line.substringBefore(' ')).toEpochMilli() }.getOrNull()
+                        status.takeIf { time != null && time >= evidenceSince }
+                    }
+            }
+        }
+    }
+    val summary = when (stage) {
+        DiagnosticStore.HookStage.INSTALLED -> R.string.home_hook_installed
+        DiagnosticStore.HookStage.FAILED -> R.string.home_hook_failed
+        else -> R.string.home_hook_unconfirmed
+    }
+    BasicComponent(title = stringResource(R.string.home_hook_title), summary = stringResource(summary),
+        endActions = when (stage) {
+            DiagnosticStore.HookStage.INSTALLED -> ({ Icon(painterResource(R.drawable.ic_status_check), null, tint = installedColor()) })
+            DiagnosticStore.HookStage.FAILED -> ({ Icon(painterResource(R.drawable.ic_status_cross), null, tint = unavailableColor()) })
+            else -> null
+        })
 }
 
 @Composable
@@ -598,54 +715,56 @@ private fun AboutPage(
     onExport: () -> Unit,
     onImport: () -> Unit,
     openRepository: () -> Unit,
-    updateResult: GitHubUpdates.Result,
-    checkForUpdates: () -> Unit,
-    openReleases: () -> Unit,
     copySupportGroup: () -> Unit,
     canExportDiagnostics: Boolean,
     onExportDiagnostics: () -> Unit,
 ) {
     SettingsList(modifier, bottomClearance) {
-        SettingsPageTitle(R.string.tab_about)
         SettingsGroup(stringResource(R.string.section_app_info)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.color_lyric_app_name), color = COUITheme.colorScheme.onSurface)
+                Text(stringResource(R.string.color_lyric_app_name), color = COUITheme.colorScheme.labelPrimary)
                 SettingSummary(stringResource(R.string.app_version, version))
                 SettingSummary(stringResource(R.string.app_compatibility))
             }
             HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
             AppLanguagePreference()
         }
-        SettingsGroup(stringResource(R.string.section_support)) {
-            BasicComponent(title = stringResource(R.string.open_repository), summary = GitHubUpdates.REPOSITORY, onClick = openRepository)
-            HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-            UpdatePreference(updateResult, checkForUpdates, openReleases)
-            HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-            SupportGroupPreference(copySupportGroup)
-            HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-            TroubleshootingPreference(canExportDiagnostics, onExportDiagnostics)
-            HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-            BasicComponent(
-                title = stringResource(R.string.diagnostics_export),
-                summary = stringResource(R.string.diagnostics_export_hint),
-                enabled = canExportDiagnostics,
-                onClick = onExportDiagnostics,
-            )
+        SettingsPreferenceGroup(stringResource(R.string.section_support)) {
+            item {
+                BasicComponent(title = stringResource(R.string.open_repository), summary = GitHubUpdates.REPOSITORY, onClick = openRepository)
+            }
+            item {
+                SupportGroupPreference(copySupportGroup)
+            }
+            item {
+                TroubleshootingPreference(canExportDiagnostics, onExportDiagnostics)
+            }
+            item {
+                BasicComponent(
+                    title = stringResource(R.string.diagnostics_export),
+                    summary = stringResource(R.string.diagnostics_export_hint),
+                    enabled = canExportDiagnostics,
+                    onClick = onExportDiagnostics,
+                )
+            }
         }
-        SettingsGroup(stringResource(R.string.section_backup)) {
-            BasicComponent(
-                title = stringResource(R.string.backup_export),
-                summary = stringResource(R.string.backup_export_hint),
-                enabled = canUseBackup,
-                onClick = onExport,
-            )
-            HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-            BasicComponent(
-                title = stringResource(R.string.backup_import),
-                summary = stringResource(R.string.backup_import_hint),
-                enabled = canUseBackup,
-                onClick = onImport,
-            )
+        SettingsPreferenceGroup(stringResource(R.string.section_backup)) {
+            item {
+                BasicComponent(
+                    title = stringResource(R.string.backup_export),
+                    summary = stringResource(R.string.backup_export_hint),
+                    enabled = canUseBackup,
+                    onClick = onExport,
+                )
+            }
+            item {
+                BasicComponent(
+                    title = stringResource(R.string.backup_import),
+                    summary = stringResource(R.string.backup_import_hint),
+                    enabled = canUseBackup,
+                    onClick = onImport,
+                )
+            }
         }
     }
 }
@@ -665,23 +784,16 @@ private fun TroubleshootingPreference(canExportDiagnostics: Boolean, onExportDia
     })
 
     val installed = astraFlowInstalled ?: return
-    val dark = isSystemInDarkTheme()
     val dismiss = { astraFlowInstalled = null }
-    val dialogColors = CouiDialogDefaults.themeColors(dark)
-    CouiDialog(
+    SettingsDialog(
         onDismissRequest = dismiss,
-        dark = dark,
-        placement = CouiDialogPlacement.Center,
         title = title,
         message = if (installed) stringResource(R.string.troubleshoot_astraflow_installed)
             else stringResource(R.string.troubleshoot_send_log, SUPPORT_GROUP),
-        colors = if (installed) dialogColors.copy(message = unavailableColor()) else dialogColors,
-        dismissAction = if (installed) null else CouiDialogAction(stringResource(android.R.string.cancel), onClick = dismiss),
-        confirmAction = CouiDialogAction(
+        dismissAction = if (installed) null else DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = dismiss),
+        confirmAction = DialogButtonBarAction(
             text = stringResource(if (installed) android.R.string.ok else R.string.diagnostics_export),
             enabled = installed || canExportDiagnostics,
-            style = CouiDialogActionStyle.Primary,
-            colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorSchemeFor(dark).accent),
             onClick = {
                 dismiss()
                 if (!installed) onExportDiagnostics()
@@ -691,86 +803,18 @@ private fun TroubleshootingPreference(canExportDiagnostics: Boolean, onExportDia
 }
 
 @Composable
-private fun LyricsTopBar(onBack: () -> Unit) {
+private fun LyricsBackButton(onBack: () -> Unit) {
     val haptic = rememberCouiHaptic()
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top))
-            .padding(horizontal = 16.dp).heightIn(min = 52.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    IconButton(
+        onClick = { haptic(CouiHapticEffect.Strength); onBack() },
     ) {
-        TopAppBarButton(
-            onClick = { haptic(CouiHapticEffect.Strength); onBack() },
-            style = CouiTopAppBarButtonDefaults.style(dark = isSystemInDarkTheme()),
-        ) {
-            Icon(
-                imageVector = CouiIcons.Outlined.Back,
-                contentDescription = stringResource(R.string.lyrics_hub_back),
-                tint = COUITheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+        Icon(
+            imageVector = COUIIcons.Back,
+            contentDescription = stringResource(R.string.lyrics_hub_back),
+            tint = COUITheme.colorScheme.labelPrimary,
+            modifier = Modifier.size(22.dp),
+        )
     }
-}
-
-@Composable
-private fun SettingsTopBar(
-    titleVisibility: () -> Float,
-    showTitle: Boolean,
-    showRestartReminder: Boolean,
-    restartAction: @Composable () -> Unit,
-) {
-    Box(
-        modifier = Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top))
-            .padding(horizontal = 16.dp),
-    ) {
-        Box(
-            modifier = Modifier.fillMaxWidth().animateContentSize(tween(220), alignment = Alignment.TopCenter),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showRestartReminder) {
-                    Text(
-                        text = stringResource(R.string.restart_system_ui_recommended),
-                        modifier = Modifier.weight(1f).padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
-                        color = unavailableColor(),
-                        style = COUITheme.textStyles.body2,
-                    )
-                    Spacer(Modifier.size(48.dp))
-                }
-            }
-            if (!showRestartReminder) {
-                Text(
-                    text = stringResource(R.string.tab_tuning),
-                    modifier = Modifier.graphicsLayer { alpha = titleVisibility() }
-                        .then(if (showTitle) Modifier.semantics { heading() } else Modifier.clearAndSetSemantics {}),
-                    color = COUITheme.colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-        // animateContentSize clips its children; keep the COUI shadow outside it.
-        Box(Modifier.align(Alignment.TopEnd).heightIn(min = 52.dp), contentAlignment = Alignment.CenterEnd) {
-            restartAction()
-        }
-    }
-}
-
-@Composable
-private fun SettingsPageTitle(@StringRes title: Int) {
-    Text(
-        text = stringResource(title),
-        modifier = Modifier.semantics { heading() },
-        color = COUITheme.colorScheme.onSurface,
-        fontSize = 32.sp,
-        fontWeight = FontWeight.SemiBold,
-    )
 }
 
 @Composable
@@ -799,7 +843,9 @@ private fun UpdatePreference(result: GitHubUpdates.Result, onCheck: () -> Unit, 
         },
     )
     if (hasNewVersion) {
-        BasicComponent(title = stringResource(R.string.update_view_release), onClick = onOpenReleases)
+        HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
+        BasicComponent(title = stringResource(R.string.update_view_release),
+            summary = stringResource(R.string.home_reboot_after_update), onClick = onOpenReleases)
     }
 }
 
@@ -856,7 +902,7 @@ private fun CopySupportGroupButton(copied: Boolean, onClick: () -> Unit) {
             Text(
                 text = if (isCopied) copiedLabel else copyLabel,
                 color = if (isCopied) success else normalColors.textColor,
-                style = COUITheme.textStyles.button.copy(fontSize = 14.sp),
+                style = ButtonDefaults.textStyleSmall(),
             )
         }
     }
@@ -872,7 +918,7 @@ private fun AboutActionButton(label: String, onClick: () -> Unit, enabled: Boole
         minHeight = ButtonDefaults.MinHeightSmall,
         cornerRadius = ButtonDefaults.CornerRadiusSmall,
         insideMargin = ButtonDefaults.InsideMarginSmall,
-        textStyle = COUITheme.textStyles.button.copy(fontSize = 14.sp),
+        textStyle = ButtonDefaults.textStyleSmall(),
     )
 }
 
@@ -880,22 +926,23 @@ private fun AboutActionButton(label: String, onClick: () -> Unit, enabled: Boole
 private fun RestartSystemUiButton(enabled: Boolean, onClick: () -> Unit) {
     val colors = COUITheme.colorScheme
     val haptic = rememberCouiHaptic()
-    TopAppBarButton(
+    IconButton(
         onClick = {
             haptic(CouiHapticEffect.Strength)
             onClick()
         },
         enabled = enabled,
-        style = CouiTopAppBarButtonDefaults.style(dark = isSystemInDarkTheme()),
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_restart_rounded),
             contentDescription = stringResource(R.string.restart_system_ui),
-            tint = if (enabled) colors.onSurface else colors.disabledOnSecondaryVariant,
+            tint = if (enabled) colors.labelPrimary else colors.disabledNeutral,
             modifier = Modifier.size(22.dp),
         )
     }
 }
+
+internal val LocalSettingsTopClearance = androidx.compose.runtime.staticCompositionLocalOf { PaddingValues(0.dp) }
 
 @Composable
 internal fun SettingsList(
@@ -906,10 +953,21 @@ internal fun SettingsList(
     content: @Composable () -> Unit,
 ) {
     Column(
-        modifier.verticalScroll(rememberScrollState())
+        modifier.scrollEndHaptic().overScrollVertical().verticalScroll(rememberScrollState())
+            .padding(LocalSettingsTopClearance.current)
             .padding(start = horizontalPadding, end = horizontalPadding, top = topPadding, bottom = 12.dp + bottomClearance),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) { content() }
+}
+
+@Composable
+internal fun SettingsPreferenceGroup(title: String?, content: CardListGroupScope.() -> Unit) {
+    Column {
+        if (title != null) PreferenceCategory(title = title)
+        Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+            CardListGroup(content = content)
+        }
+    }
 }
 
 @Composable
@@ -918,19 +976,19 @@ internal fun SettingsGroup(title: String?, notice: String? = null, content: @Com
         if (title != null) {
             Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingSummary(title)
-                if (notice != null) Text(notice, color = unavailableColor(), style = COUITheme.textStyles.body2)
+                if (notice != null) Text(notice, color = unavailableColor(), style = COUITheme.textStyles.bodyM)
             }
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
             cornerRadius = 24.dp,
             insideMargin = PaddingValues(0.dp),
-            colors = CardDefaults.defaultColors(color = CouiPageDefaults.themeColors().card),
+            colors = CardDefaults.defaultColors(color = COUITheme.colorScheme.cardBackground),
         ) { content() }
     }
 }
 
 @Composable
 internal fun SettingSummary(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = COUITheme.colorScheme.onSurfaceVariantSummary, style = COUITheme.textStyles.body2)
+    Text(text, modifier, color = COUITheme.colorScheme.labelSecondaryVariant, style = COUITheme.textStyles.bodyM)
 }

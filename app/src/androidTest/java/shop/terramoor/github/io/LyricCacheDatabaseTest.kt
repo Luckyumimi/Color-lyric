@@ -2,6 +2,7 @@ package shop.terramoor.github.io
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.andrealtb.coloroslyrics.provider.universal.NoLyricPolicy
 import io.github.andrealtb.coloroslyrics.provider.universal.cache.LyricCacheDatabase
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -41,6 +42,67 @@ class LyricCacheDatabaseTest {
             assertEquals(1, cache.clear().songs)
         }
         LyricCacheDatabase(db, legacy).use { cache -> assertEquals(0, cache.page(0).total) }
+    }
+
+    @Test
+    fun automaticCacheSeparatesVersionsAndRejectsWritesStartedBeforeClear() = withDatabase { db, legacy ->
+        LyricCacheDatabase(db, legacy).use { cache ->
+            val studio = lyric("Song", "studio").put("album", "Studio").put("durationMs", 180_000L).toString()
+            val live = lyric("Song", "live").put("album", "Live").put("durationMs", 240_000L).toString()
+            val oldGeneration = cache.writeGeneration()
+            cache.put("Song", "Artist", studio, versioned = true, generation = oldGeneration)
+            cache.put("Song", "Artist", live, versioned = true, generation = oldGeneration)
+            assertEquals(2, cache.page(0).total)
+            assertNotNull(cache.findVersion("Song", "Artist", "Studio", 180_500L, "auto"))
+            assertNull(cache.findVersion("Song", "Artist", "Studio", 240_000L, "auto"))
+            assertNull(cache.findVersion("Song", "Artist", "Studio", 180_000L, "auto") { false })
+            assertEquals(2, cache.clear().songs)
+            cache.put("Song", "Artist", live, versioned = true, generation = oldGeneration)
+            assertEquals(0, cache.page(0).total)
+            cache.put("Song", "Artist", studio, versioned = true, generation = cache.writeGeneration())
+            assertEquals(1, cache.page(0).total)
+        }
+    }
+
+    @Test
+    fun searchFindsUnloadedSongsAndUsesFilteredOffsets() = withDatabase { db, legacy ->
+        LyricCacheDatabase(db, legacy).use { cache ->
+            repeat(102) { index ->
+                val title = "Song ${index.toString().padStart(3, '0')}"
+                cache.put(title, "Artist", lyric(title).toString())
+            }
+            cache.put("Solo 100%_", "Another Artist", lyric("Solo 100%_").put("artist", "Another Artist").toString())
+            assertEquals(100, cache.page(0).rows.size)
+            assertEquals(listOf("Song 101"), cache.page(0, "song 101").rows.map { it.title })
+            assertEquals(102, cache.page(0, "song").total)
+            assertEquals(listOf("Song 100", "Song 101"), cache.page(100, "song").rows.map { it.title })
+            assertEquals(listOf("Solo 100%_"), cache.page(0, "%_").rows.map { it.title })
+            assertEquals(1, cache.page(0, "another artist").total)
+            assertEquals(0, cache.page(0, "missing").total)
+        }
+    }
+
+    @Test
+    fun userConfirmedNoLyricsReplacesOnlyItsRecordingAndSurvivesReopen() = withDatabase { db, legacy ->
+        var now = 1L
+        val markerKey = LyricCacheDatabase(db, legacy) { now }.use { cache ->
+            cache.put("Song", "Artist", lyric("Song").put("durationMs", 180_000L).toString(), versioned = true)
+            cache.put("Song", "Artist", lyric("Song").put("durationMs", 240_000L).toString(), versioned = true)
+            val replaced = checkNotNull(cache.findVersion("Song", "Artist", null, 180_000L, "auto")).first
+            val marked = cache.markNoLyrics("Song", "Artist", null, 180_000L, replaced)
+            assertNull(cache.getByKey(replaced))
+            assertEquals(2, cache.page(0).total)
+            assertEquals(NoLyricPolicy.USER_SOURCE, cache.page(0).rows.first { it.key == marked.first }.source)
+            marked.first
+        }
+        now += TimeUnit.DAYS.toMillis(365)
+        LyricCacheDatabase(db, legacy) { now }.use { cache ->
+            assertTrue(NoLyricPolicy.isUserConfirmed(cache.getByKey(markerKey)))
+            assertNull(cache.findVersion("Song", "Artist", null, 240_000L, "manual"))
+            assertNotNull(cache.findVersion("Song", "Artist", null, 240_000L, "auto"))
+            assertTrue(cache.removeByKey(markerKey))
+            assertNull(cache.getByKey(markerKey))
+        }
     }
 
     @Test

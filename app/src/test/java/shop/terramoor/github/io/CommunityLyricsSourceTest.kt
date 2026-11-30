@@ -16,6 +16,21 @@ import org.junit.Test
 
 class CommunityLyricsSourceTest {
     @Test
+    fun lyricsPlusCatalogRowsCanFetchLyricsThroughAggregator() {
+        val aggregator = aggregator { path ->
+            when (path) {
+                "/v1/songlist/search" -> 200 to """{"results":[{"sourceId":"lemon","title":"Lemon","artist":"Kenshi Yonezu","album":"Lemon","durationMs":255000}]}"""
+                "/v2/lyrics/get" -> 200 to """{"type":"Line","lyrics":[{"time":1000,"duration":2000,"text":"First line"}]}"""
+                else -> error(path)
+            }
+        }
+        val row = aggregator.searchCandidates(SourceId.LYRICSPLUS, "Lemon").single()
+        assertEquals("LyricsPlus", row.source)
+        assertEquals(255_000L, row.durationMs)
+        assertEquals("universal/lyricsplus", aggregator.fetchByCandidate(row)?.source)
+    }
+
+    @Test
     fun communitySourcesAreOptInAndSurvivePreferenceReload() {
         val sources = listOf("UNISON", "LRC_RED", "KARALYR", "AMLL", "LUNABEAT")
         assertEquals(sources, LyricsSourceConfigStore.decode(LyricsSourceConfigStore.encode(sources)))

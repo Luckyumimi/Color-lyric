@@ -2,7 +2,6 @@ package shop.terramoor.github.io.settings
 
 import io.github.andrealtb.coloroslyrics.provider.universal.LyricsSourceConfigStore
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -17,22 +16,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
@@ -44,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -53,43 +51,33 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.suqi8.coui.kmp.blur.layerBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.itos.coui.dialog.CouiDialogAction
-import com.itos.coui.dialog.CouiDialogActionStyle
-import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.dialog.CouiDialogPlacement
-import com.itos.coui.dialog.Dialog as CouiDialog
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.icons.CouiIcons
-import com.itos.coui.backdrop.couiBackdrop
-import com.itos.coui.backdrop.rememberCouiBackdrop
-import com.itos.coui.search.CouiSearchBarDefaults
-import com.itos.coui.search.SearchBar
-import com.itos.coui.search.rememberCouiSearchBarState
-import com.itos.coui.theme.CouiTheme
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalAppNetwork
+import io.github.andrealtb.coloroslyrics.provider.universal.NoLyricPolicy
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalLyricHistory
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSettingsConstants as Keys
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AppleMusicAuth
+import io.github.andrealtb.coloroslyrics.provider.universal.api.CandidateLyricsResult
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
 import io.github.andrealtb.coloroslyrics.provider.universal.api.SearchCandidate
-import io.github.andrealtb.coloroslyrics.provider.universal.api.WordTimedLyricConverter
 import io.github.andrealtb.coloroslyrics.provider.universal.ui.AppleMusicLoginActivity
 import io.github.andrealtb.coloroslyrics.provider.universal.ui.AppleMusicTokenRefresher
 import io.github.andrealtb.coloroslyrics.provider.universal.ui.AppleMusicWebToken
 import io.github.suqi8.coui.kmp.basic.Button
+import io.github.suqi8.coui.kmp.basic.Card
+import io.github.suqi8.coui.kmp.basic.CardDefaults
 import io.github.suqi8.coui.kmp.basic.InputView
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import io.github.suqi8.coui.kmp.basic.TextButton
@@ -97,28 +85,48 @@ import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.DividerDefaults
 import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Text
-import shop.terramoor.github.io.settings.coui.SwipeAction
-import shop.terramoor.github.io.settings.coui.SwipeActionItem
-import shop.terramoor.github.io.settings.coui.TagView
-import shop.terramoor.github.io.settings.coui.TagViewColors
-import shop.terramoor.github.io.settings.coui.TagViewDefaults
+import io.github.suqi8.coui.kmp.basic.CancelButton
+import io.github.suqi8.coui.kmp.basic.ChipTab
+import io.github.suqi8.coui.kmp.basic.InputField as SearchInputField
+import io.github.suqi8.coui.kmp.basic.SearchBar
+import io.github.suqi8.coui.kmp.basic.SearchBarDefaults
+import io.github.suqi8.coui.kmp.basic.SwipeAction
+import io.github.suqi8.coui.kmp.basic.SwipeActionItem
+import io.github.suqi8.coui.kmp.basic.TagView
+import io.github.suqi8.coui.kmp.basic.TagViewColors
+import io.github.suqi8.coui.kmp.basic.TagViewDefaults
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Album
+import io.github.suqi8.coui.kmp.icon.extended.ChevronForward
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
+import io.github.suqi8.coui.kmp.utils.overScrollVertical
+import io.github.suqi8.coui.kmp.utils.scrollEndHaptic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import org.json.JSONObject
 import shop.terramoor.github.io.R
 
-internal enum class LyricsSection {
-    HOME, LYRICON, LYRICON_CATALOG, PLAYERS, SOURCES, PROCESSING, APPLE, SEARCH, CACHE, RECENT, DETAIL,
+internal enum class LyricsSection(@androidx.annotation.StringRes val titleRes: Int) {
+    HOME(R.string.lyrics_hub_title),
+    LYRICON(R.string.lyricon_config),
+    LYRICON_CATALOG(R.string.hle_pack_catalog),
+    PLAYERS(R.string.lyrics_hub_players),
+    SOURCES(R.string.lyrics_hub_sources),
+    PROCESSING(R.string.lyrics_hub_processing),
+    APPLE(R.string.lyrics_hub_apple),
+    SEARCH(R.string.lyrics_hub_search),
+    CACHE(R.string.lyrics_hub_cache),
+    RECENT(R.string.lyrics_hub_recent),
+    DETAIL(R.string.lyrics_hub_preview),
 }
 private data class LyricsRoute(val section: LyricsSection, val depth: Int)
 
@@ -161,6 +169,9 @@ internal fun BuiltinLyricsPage(
     section: LyricsSection,
     navigationDepth: Int,
     navigate: (LyricsSection) -> Unit,
+    navigateBack: () -> Unit,
+    confirmClearCache: Boolean,
+    dismissClearCache: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -168,30 +179,29 @@ internal fun BuiltinLyricsPage(
     val snapshot = snapshotState.fields
     val currentDuration = snapshot["durationMs"]?.toLongOrNull()
     val cache by BuiltinLyricsEvents.cache.collectAsState()
+    val cachePage by BuiltinLyricsEvents.cachePage.collectAsState()
     var settings by remember { mutableStateOf(BuiltinLyricsConfig.read(context)) }
     var query by rememberSaveable { mutableStateOf("") }
     var autoSearch by rememberSaveable { mutableStateOf(false) }
+    var resumeSongSearch by rememberSaveable { mutableStateOf(false) }
     var cacheQuery by rememberSaveable { mutableStateOf("") }
-    var confirmClearCache by rememberSaveable { mutableStateOf(false) }
+    val cacheTerm = cacheQuery.trim().take(200)
     var targetTitle by rememberSaveable { mutableStateOf("") }
     var targetArtist by rememberSaveable { mutableStateOf("") }
+    var filterSearchDuration by rememberSaveable { mutableStateOf(false) }
     var targetDuration by rememberSaveable { mutableStateOf<Long?>(null) }
     val searchTargetDuration = targetDuration ?: currentDuration?.takeIf {
         snapshot["title"] == targetTitle && snapshot["artist"].orEmpty() == targetArtist
     }
     var searchBusy by remember { mutableStateOf(false) }
-    var searched by remember { mutableStateOf(false) }
-    var results by remember { mutableStateOf<List<SearchCandidate>>(emptyList()) }
+    var searchSession by remember { mutableStateOf<LyricsSearchSession?>(null) }
     var selectedResultSource by rememberSaveable { mutableStateOf("") }
-    var noLyricResultKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var recognizedLyrics by remember { mutableStateOf<Map<String, io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult>>(emptyMap()) }
-    var wordTimedResultKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var recognitionBusy by remember { mutableStateOf(false) }
     var visibleResultCount by rememberSaveable { mutableStateOf(20) }
-    var searchJob by remember { mutableStateOf<Job?>(null) }
     var searchGeneration by remember { mutableStateOf(0) }
-    var installed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var apiPlayers by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var players by remember { mutableStateOf(InstalledLyricsPlayers.snapshot) }
+    val playerRevision by InstalledLyricsPlayers.changes.collectAsState()
+    val installed = players.labels
+    val apiPlayers = players.apiPlayers
     var extraPackage by rememberSaveable { mutableStateOf("") }
     var customStorefront by rememberSaveable { mutableStateOf("") }
     var playerQuery by rememberSaveable { mutableStateOf("") }
@@ -205,6 +215,8 @@ internal fun BuiltinLyricsPage(
     var detailTranslation by rememberSaveable { mutableStateOf("") }
     var detailTtml by rememberSaveable { mutableStateOf("") }
     var detailBase by remember { mutableStateOf("{}") }
+    var searchOriginKey by rememberSaveable { mutableStateOf("") }
+    var markPending by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var requestGeneration by remember { mutableStateOf(0) }
     var handledRevision by remember { mutableStateOf(cache.revision) }
@@ -215,32 +227,32 @@ internal fun BuiltinLyricsPage(
     fun notify(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     fun reloadSettings() { settings = BuiltinLyricsConfig.read(context) }
     fun request(operation: String, key: String = "", payload: String? = null, offset: Int = 0,
-                title: String = "", artist: String = "") {
+                title: String = "", artist: String = "", durationMs: Long? = null) {
         pending = true
         requestGeneration++
-        BuiltinLyricsEvents.cacheRequest(context, operation, key, payload, offset, title, artist)
+        BuiltinLyricsEvents.cacheRequest(context, operation, key, payload, offset, title, artist, durationMs)
     }
-    fun openSearch(title: String, artist: String, durationMs: Long? = null, submitImmediately: Boolean = false) {
+    fun openSearch(title: String, artist: String, durationMs: Long? = null, submitImmediately: Boolean = false,
+                   filterDuration: Boolean = false, originKey: String = "") {
         searchGeneration++
-        searchJob?.cancel()
+        markPending = false
+        if (!resumeSongSearch) searchSession?.cancel()
+        searchSession = null
         searchBusy = false
         targetTitle = title
         targetArtist = artist
         targetDuration = durationMs
+        searchOriginKey = originKey
+        filterSearchDuration = filterDuration
         query = listOf(title, artist).filter(String::isNotBlank).joinToString(" ")
-        results = emptyList()
         selectedResultSource = ""
-        noLyricResultKeys = emptySet()
-        recognizedLyrics = emptyMap()
-        wordTimedResultKeys = emptySet()
-        recognitionBusy = false
         visibleResultCount = 20
-        searched = false
+        resumeSongSearch = submitImmediately
         autoSearch = submitImmediately
         navigate(LyricsSection.SEARCH)
     }
     fun searchRecentTrack(row: UniversalLyricHistory.Entry) =
-        openSearch(row.title, row.artist, row.durationMs, submitImmediately = true)
+        openSearch(row.title, row.artist, row.durationMs, submitImmediately = true, filterDuration = true)
 
     LaunchedEffect(Unit) {
         BuiltinLyricsEvents.requestSnapshot(context)
@@ -254,28 +266,33 @@ internal fun BuiltinLyricsPage(
         onDispose { lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(section) {
-        if (section != LyricsSection.SEARCH && searchJob?.isActive == true) {
+        if (section != LyricsSection.SEARCH) {
             searchGeneration++
-            searchJob?.cancel()
+            if (!resumeSongSearch) searchSession?.cancel()
+            searchSession = null
             searchBusy = false
         }
-        if (section == LyricsSection.CACHE) request("list")
-        if (section == LyricsSection.PLAYERS) {
-            val available = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-                val applications = pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
-                applications.associate {
-                    it.packageName to runCatching { pm.getApplicationLabel(it).toString() }.getOrDefault(it.packageName)
-                } to applications.filter { it.metaData?.getBoolean("superlyricapi") == true }.mapTo(mutableSetOf()) { it.packageName }
-            }
-            installed = available.first
-            apiPlayers = available.second
+    }
+    LaunchedEffect(section, playerRevision) {
+        if (section == LyricsSection.PLAYERS) players = InstalledLyricsPlayers.load(context)
+    }
+    LaunchedEffect(section, cacheTerm) {
+        if (section == LyricsSection.CACHE) {
+            if (cacheTerm.isNotEmpty()) delay(250)
+            BuiltinLyricsEvents.requestCachePage(context, cacheTerm)
+        }
+    }
+    LaunchedEffect(cachePage.requestId, cachePage.loading) {
+        if (cachePage.loading) {
+            val id = cachePage.requestId
+            delay(8_000)
+            BuiltinLyricsEvents.expireCachePage(id)
         }
     }
     LaunchedEffect(requestGeneration, pending) {
         if (pending) {
             delay(8_000)
-            if (pending) { pending = false; notify(failedMessage) }
+            if (pending) { pending = false; markPending = false; notify(failedMessage) }
         }
     }
     LaunchedEffect(cache.revision) {
@@ -283,10 +300,27 @@ internal fun BuiltinLyricsPage(
         handledRevision = cache.revision
         pending = false
         when (cache.operation) {
+            "mark-no-lyrics" -> {
+                val shouldReturn = markPending && section == LyricsSection.SEARCH
+                markPending = false
+                if (!cache.success) notify(failedMessage)
+                else {
+                    if (shouldReturn && searchOriginKey.isNotEmpty()) {
+                        detailBase = cache.payload.orEmpty()
+                        detailKey = cache.key
+                        detailOriginal = ""
+                        detailRaw = ""
+                        detailTranslation = ""
+                        detailTtml = ""
+                        editing = false
+                    }
+                    if (shouldReturn) navigateBack()
+                }
+            }
             "get", "find" -> {
                 val value = cache.payload?.let { runCatching { JSONObject(it) }.getOrNull() }
                 if ((!cache.success || value == null) && cache.operation == "find" && targetTitle.isNotBlank()) {
-                    openSearch(targetTitle, targetArtist, searchTargetDuration)
+                    openSearch(targetTitle, targetArtist, searchTargetDuration, filterDuration = filterSearchDuration)
                 } else if (!cache.success || value == null) notify(failedMessage) else {
                     detailBase = value.toString()
                     detailKey = cache.key
@@ -305,7 +339,7 @@ internal fun BuiltinLyricsPage(
                 notify(if (cache.success) doneMessage else failedMessage)
                 if (cache.success) {
                     if (section != LyricsSection.CACHE) navigate(LyricsSection.CACHE)
-                    else request("list")
+                    else BuiltinLyricsEvents.requestCachePage(context, cacheTerm)
                 }
             }
             "bind" -> notify(if (cache.success) doneMessage else failedMessage)
@@ -322,41 +356,74 @@ internal fun BuiltinLyricsPage(
         label = "Lyrics subpages",
     ) { route ->
     pageState.SaveableStateProvider(route.section.name) {
-    SettingsList(Modifier.fillMaxSize(), bottomClearance) {
-        val pageTitle = when (route.section) {
-            LyricsSection.HOME -> R.string.lyrics_hub_title
-            LyricsSection.LYRICON -> R.string.lyricon_config
-            LyricsSection.LYRICON_CATALOG -> R.string.hle_pack_catalog
-            LyricsSection.PLAYERS -> R.string.lyrics_hub_players
-            LyricsSection.SOURCES -> R.string.lyrics_hub_sources
-            LyricsSection.PROCESSING -> R.string.lyrics_hub_processing
-            LyricsSection.APPLE -> R.string.lyrics_hub_apple
-            LyricsSection.SEARCH -> R.string.lyrics_hub_search
-            LyricsSection.CACHE -> R.string.lyrics_hub_cache
-            LyricsSection.RECENT -> R.string.lyrics_hub_recent
-            LyricsSection.DETAIL -> R.string.lyrics_hub_preview
+    if (route.section == LyricsSection.CACHE) {
+        val page = cachePage.takeIf { it.query == cacheTerm }
+        val totalCached = snapshot["cachedSongs"]?.toIntOrNull()
+            ?: page?.takeIf { it.query.isEmpty() }?.total ?: 0
+        if (confirmClearCache) {
+            val dismiss = dismissClearCache
+            SettingsDialog(
+                onDismissRequest = dismiss, destructive = true,
+                title = stringResource(R.string.lyrics_hub_clear_cache),
+                message = stringResource(R.string.lyrics_hub_clear_cache_message),
+                dismissAction = DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = dismiss),
+                confirmAction = DialogButtonBarAction(stringResource(R.string.lyrics_hub_delete), enabled = !pending, onClick = {
+                    dismiss()
+                    request("clear")
+                }),
+            )
         }
-        if (route.section == LyricsSection.CACHE) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(pageTitle), Modifier.weight(1f).semantics { heading() },
-                    color = COUITheme.colorScheme.onSurface,
-                    fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
-                Button(
-                    onClick = { confirmClearCache = true },
-                    enabled = !pending && cache.total > 0,
-                    pressScaleEnabled = true,
-                    minWidth = 0.dp,
-                    minHeight = ButtonDefaults.MinHeight,
-                    colors = ButtonDefaults.buttonColors(contentColor = COUITheme.colorScheme.error),
-                ) {
-                    Text(stringResource(R.string.lyrics_hub_clear_cache), style = COUITheme.textStyles.button)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().scrollEndHaptic().overScrollVertical(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp,
+                top = LocalSettingsTopClearance.current.calculateTopPadding() + 12.dp,
+                bottom = 12.dp + bottomClearance),
+        ) {
+            item(key = "cache-tools") {
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                HubSearchField(cacheQuery, { cacheQuery = it }, stringResource(R.string.lyrics_cache_search))
+                SettingSummary(stringResource(R.string.lyrics_cache_count, totalCached), Modifier.padding(horizontal = 12.dp))
+            }
+            }
+            if (page != null) {
+                itemsIndexed(page.rows, key = { _, row -> "cache-row:${row.key}" }) { index, row ->
+                    val top = if (index == 0) 24.dp else 0.dp
+                    val bottom = if (index == page.rows.lastIndex) 24.dp else 0.dp
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)),
+                        cornerRadius = 0.dp, insideMargin = PaddingValues(0.dp),
+                        colors = CardDefaults.defaultColors(color = COUITheme.colorScheme.cardBackground),
+                    ) {
+                        if (index > 0) HubDivider()
+                        SwipeActionItem(
+                            actions = listOf(SwipeAction(label = stringResource(R.string.lyrics_hub_delete))),
+                            enabled = !pending,
+                            onActionClick = { if (!pending) request("delete", row.key) },
+                        ) {
+                            HubNavigation(row.title, row.artist.takeIf(String::isNotBlank), enabled = !pending,
+                                startAction = { HubTrackCover(row.title, row.artist) },
+                                trailingContent = { LyricSourceTags(row.source) }) { request("get", row.key) }
+                        }
+                    }
+                }
+                item(key = "cache-footer") {
+                    Column(Modifier.padding(top = 8.dp)) {
+                        when {
+                            page.failed -> HubRow(stringResource(R.string.lyrics_cache_retry), enabled = !pending) {
+                                BuiltinLyricsEvents.requestCachePage(context, cacheTerm, append = page.rows.isNotEmpty())
+                            }
+                            page.requestId != 0L && !page.loading && page.rows.isEmpty() ->
+                                SettingSummary(stringResource(if (page.query.isEmpty()) R.string.lyrics_hub_empty else R.string.lyrics_cache_no_matches))
+                            page.rows.size < page.total -> HubRow(stringResource(R.string.lyrics_hub_load_more),
+                                enabled = !pending && !page.loading) {
+                                BuiltinLyricsEvents.requestCachePage(context, cacheTerm, append = true)
+                            }
+                        }
+                    }
                 }
             }
-        } else {
-            Text(stringResource(pageTitle), Modifier.semantics { heading() }, color = COUITheme.colorScheme.onSurface,
-                fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
         }
+    } else SettingsList(Modifier.fillMaxSize(), bottomClearance) {
         when (route.section) {
             LyricsSection.HOME -> {
                 SettingsGroup(stringResource(R.string.lyrics_hub_current)) {
@@ -364,7 +431,7 @@ internal fun BuiltinLyricsPage(
                     val artist = snapshot["artist"].orEmpty().takeUnless { it.isBlank() || it == "(missing)" }
                     BasicComponent(
                         title = title ?: stringResource(R.string.lyrics_hub_no_track), summary = artist,
-                        startAction = { HubCover(snapshotState.artwork, 56.dp) },
+                        startAction = { HubTrackCover(title.orEmpty(), artist.orEmpty(), 56.dp) },
                         endActions = { if (title != null) SongDurationTag(currentDuration) },
                     )
                     HubDivider()
@@ -398,8 +465,9 @@ internal fun BuiltinLyricsPage(
                         if (history.isEmpty()) BasicComponent(title = stringResource(R.string.lyrics_hub_empty))
                         history.forEachIndexed { index, row ->
                             if (index > 0) HubDivider()
-                            HubNavigation(row.title, historySummary(row.artist, row.source),
-                                startAction = { HubTrackCover(row.title, row.artist) }) {
+                            HubNavigation(row.title, row.artist.takeIf(String::isNotBlank),
+                                startAction = { HubTrackCover(row.title, row.artist) },
+                                trailingContent = { LyricSourceTags(row.source) }) {
                                 searchRecentTrack(row)
                             }
                         }
@@ -488,19 +556,21 @@ internal fun BuiltinLyricsPage(
                     BuiltinLyricsConfig.setSources(context, next)
                 }
             }
-            LyricsSection.PROCESSING -> SettingsGroup(null) {
-                TactileSwitchPreference(settings.translation, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_TRANSLATION, it); reloadSettings() }, stringResource(R.string.lyrics_hub_translation), true,
-                    summary = stringResource(R.string.lyrics_hub_translation_description))
-                HubDivider()
-                TactileSwitchPreference(
-                    checked = settings.autoTranslate,
-                    onCheckedChange = { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_AUTO_TRANSLATE, it); reloadSettings() },
-                    title = stringResource(R.string.lyrics_hub_auto_translate),
-                    enabled = settings.translation,
-                    summary = stringResource(R.string.lyrics_hub_auto_translate_description),
-                )
+            LyricsSection.PROCESSING -> SettingsPreferenceGroup(null) {
+                item(Keys.KEY_TRANSLATION) {
+                    TactileSwitchPreference(settings.translation, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_TRANSLATION, it); reloadSettings() }, stringResource(R.string.lyrics_hub_translation), true,
+                        summary = stringResource(R.string.lyrics_hub_translation_description))
+                }
+                item(Keys.KEY_AUTO_TRANSLATE) {
+                    TactileSwitchPreference(
+                        checked = settings.autoTranslate,
+                        onCheckedChange = { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_AUTO_TRANSLATE, it); reloadSettings() },
+                        title = stringResource(R.string.lyrics_hub_auto_translate),
+                        enabled = settings.translation,
+                        summary = stringResource(R.string.lyrics_hub_auto_translate_description),
+                    )
+                }
                 if (settings.translation && settings.autoTranslate) {
-                    HubDivider()
                     val langCodes = listOf(
                         "auto",
                         "en",
@@ -524,7 +594,6 @@ internal fun BuiltinLyricsPage(
                         "pl",
                     )
                     val langLabels = listOf(
-                        stringResource(R.string.lyrics_hub_auto_translate_lang_system),
                         "English",
                         "简体中文",
                         "繁體中文",
@@ -546,32 +615,39 @@ internal fun BuiltinLyricsPage(
                         "Polski",
                     )
                     val selectedIndex = langCodes.indexOf(settings.autoTranslateLang).coerceAtLeast(0)
-                    TuningDropdown(
-                        title = stringResource(R.string.lyrics_hub_auto_translate_lang),
-                        items = langLabels,
-                        selectedIndex = selectedIndex,
-                        enabled = true,
-                        onSelectedIndexChange = {
-                            BuiltinLyricsConfig.setAutoTranslateLang(context, langCodes[it])
-                            reloadSettings()
-                        },
-                    )
+                    item(R.string.lyrics_hub_auto_translate_lang) {
+                        TuningDropdown(
+                            title = stringResource(R.string.lyrics_hub_auto_translate_lang),
+                            items = listOf(stringResource(R.string.lyrics_hub_auto_translate_lang_system)) + langLabels,
+                            selectedIndex = selectedIndex,
+                            enabled = true,
+                            onSelectedIndexChange = {
+                                BuiltinLyricsConfig.setAutoTranslateLang(context, langCodes[it])
+                                reloadSettings()
+                            },
+                        )
+                    }
                 }
-                HubDivider()
-                TactileSwitchPreference(settings.wordTiming, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_WORD_TIMING, it); reloadSettings() }, stringResource(R.string.lyrics_hub_word_timing), true,
-                    summary = stringResource(R.string.lyrics_hub_word_timing_description))
-                HubDivider()
-                TactileSwitchPreference(settings.coarseClockFallback, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_CLOCK_LINE_FALLBACK, it); reloadSettings() }, stringResource(R.string.lyrics_hub_coarse_clock), true,
-                    summary = stringResource(R.string.lyrics_hub_coarse_clock_description))
-                HubDivider()
-                TactileSwitchPreference(settings.rawLyric, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_RAW_LYRIC, it); reloadSettings() }, stringResource(R.string.lyrics_hub_raw), true,
-                    summary = stringResource(R.string.lyrics_hub_raw_description))
-                HubDivider()
-                TactileSwitchPreference(settings.ttmlFirst, { BuiltinLyricsConfig.setTtmlFirst(context, it); reloadSettings() }, stringResource(R.string.lyrics_hub_ttml_first), true,
-                    summary = stringResource(R.string.lyrics_hub_ttml_first_description))
-                HubDivider()
-                TactileSwitchPreference(settings.debug, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_DEBUG, it); reloadSettings() }, stringResource(R.string.lyrics_hub_debug), true,
-                    summary = stringResource(R.string.lyrics_hub_debug_description))
+                item(Keys.KEY_WORD_TIMING) {
+                    TactileSwitchPreference(settings.wordTiming, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_WORD_TIMING, it); reloadSettings() }, stringResource(R.string.lyrics_hub_word_timing), true,
+                        summary = stringResource(R.string.lyrics_hub_word_timing_description))
+                }
+                item(Keys.KEY_CLOCK_LINE_FALLBACK) {
+                    TactileSwitchPreference(settings.coarseClockFallback, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_CLOCK_LINE_FALLBACK, it); reloadSettings() }, stringResource(R.string.lyrics_hub_coarse_clock), true,
+                        summary = stringResource(R.string.lyrics_hub_coarse_clock_description))
+                }
+                item(Keys.KEY_RAW_LYRIC) {
+                    TactileSwitchPreference(settings.rawLyric, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_RAW_LYRIC, it); reloadSettings() }, stringResource(R.string.lyrics_hub_raw), true,
+                        summary = stringResource(R.string.lyrics_hub_raw_description))
+                }
+                item(R.string.lyrics_hub_ttml_first) {
+                    TactileSwitchPreference(settings.ttmlFirst, { BuiltinLyricsConfig.setTtmlFirst(context, it); reloadSettings() }, stringResource(R.string.lyrics_hub_ttml_first), true,
+                        summary = stringResource(R.string.lyrics_hub_ttml_first_description))
+                }
+                item(Keys.KEY_DEBUG) {
+                    TactileSwitchPreference(settings.debug, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_DEBUG, it); reloadSettings() }, stringResource(R.string.lyrics_hub_debug), true,
+                        summary = stringResource(R.string.lyrics_hub_debug_description))
+                }
             }
             LyricsSection.APPLE -> SettingsGroup(null) {
                 TactileSwitchPreference(settings.officialAppleMusic, { BuiltinLyricsConfig.setOfficialAppleMusic(context, it); reloadSettings() }, stringResource(R.string.lyrics_hub_official), true,
@@ -622,83 +698,58 @@ internal fun BuiltinLyricsPage(
             LyricsSection.SEARCH -> {
                 val focus = LocalFocusManager.current
                 val selectedSources = manualSearchSources(settings.sources)
-                val startSearch: () -> Unit = {
-                    if (!searchBusy && query.isNotBlank() && selectedSources.isNotEmpty()) {
+                val session = searchSession
+                val progress = session?.progress?.collectAsState()?.value ?: LyricsSearchProgress()
+                val results = progress.candidates
+                fun startSearch(refresh: Boolean) {
+                    if (!searchBusy && !progress.searching && query.isNotBlank() && selectedSources.isNotEmpty()) {
                         focus.clearFocus()
-                        searchBusy = true
                         val term = query.trim()
-                        val selected = selectedSources
-                        val generation = ++searchGeneration
-                        searchJob?.cancel()
-                        results = emptyList()
-                        recognizedLyrics = emptyMap()
-                        noLyricResultKeys = emptySet()
-                        wordTimedResultKeys = emptySet()
-                        recognitionBusy = false
+                        searchGeneration++
+                        selectedResultSource = ""
                         visibleResultCount = 20
-                        searched = false
-                        searchJob = scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) { UniversalAppNetwork.initialize(context) }
-                                collectManualCandidates(selected, search = { source ->
+                        val durationFilter = searchTargetDuration.takeIf { filterSearchDuration }
+                        val songQuery = listOf(targetTitle, targetArtist).filter(String::isNotBlank).joinToString(" ")
+                        val titleHint = targetTitle.takeIf { it.isNotBlank() && term.equals(songQuery, ignoreCase = true) }
+                        val target = LyricsSearchTarget(targetTitle.trim(), targetArtist.trim(),
+                            durationFilter?.takeIf { it > 0L }, selectedSources, settings.ttmlFirst)
+                        val application = context.applicationContext
+                        fun newSession(owner: CoroutineScope) = LyricsSearchSession(term, owner,
+                            search = { publish ->
+                                withContext(Dispatchers.IO) { UniversalAppNetwork.initialize(application) }
+                                collectManualCandidates(target.sources, search = { source ->
                                     withContext(Dispatchers.IO) {
-                                        LyricsSourceAggregator.shared.searchCandidates(source, term)
+                                        LyricsSourceAggregator.shared.searchCandidates(source, term, titleHint).filter {
+                                            keepCandidateForDuration(target.durationMs, it.durationMs)
+                                        }
                                     }
-                                }) { rows ->
-                                    if (generation == searchGeneration) results = rows
+                                }, onUpdate = publish)
+                            },
+                            inspect = { row ->
+                                withContext(SongLyricsSearches.inspectionDispatcher) {
+                                    LyricsSourceAggregator.shared.inspectCandidate(row, target.ttmlFirst)
                                 }
-                                if (generation == searchGeneration) searched = true
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                if (generation == searchGeneration) {
-                                    results = emptyList()
-                                    searched = true
-                                    notify(failedMessage)
-                                }
-                            } finally {
-                                if (generation == searchGeneration) searchBusy = false
-                            }
+                            },
+                        )
+                        searchSession = if (resumeSongSearch) {
+                            SongLyricsSearches.cache.open(target, refresh) { newSession(SongLyricsSearches.scope) }
+                        } else {
+                            session?.cancel()
+                            newSession(scope)
                         }
+                        query = checkNotNull(searchSession).query
                     }
                 }
-                LaunchedEffect(section, autoSearch, query) {
-                    if (section == LyricsSection.SEARCH && autoSearch && query.isNotBlank()) {
+                LaunchedEffect(section, autoSearch, session, selectedSources) {
+                    val reconnect = resumeSongSearch && session == null
+                    if (section == LyricsSection.SEARCH && (autoSearch || reconnect) &&
+                        query.isNotBlank() && selectedSources.isNotEmpty()) {
                         autoSearch = false
-                        startSearch()
+                        startSearch(refresh = false)
                     }
                 }
-                LaunchedEffect(section, searched, searchGeneration) {
-                    if (section != LyricsSection.SEARCH || !searched || results.isEmpty()) return@LaunchedEffect
-                    val generation = searchGeneration
-                    val candidates = results.take(20)
-                    recognitionBusy = true
-                    try {
-                        val io = Dispatchers.IO.limitedParallelism(4)
-                        val recognized = coroutineScope {
-                            candidates.map { row ->
-                                async(io) {
-                                    val key = row.source + "|" + row.id
-                                    key to runCatching {
-                                        LyricsSourceAggregator.shared.fetchByCandidate(row, settings.ttmlFirst)
-                                    }.getOrNull()
-                                }
-                            }.awaitAll()
-                        }
-                        if (generation == searchGeneration) {
-                            val successes = recognized.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
-                            val failures = recognized.filter { it.second == null }.mapTo(mutableSetOf()) { it.first }
-                            recognizedLyrics = recognizedLyrics + successes
-                            noLyricResultKeys = noLyricResultKeys + failures
-                            wordTimedResultKeys = wordTimedResultKeys + successes
-                                .filterValues { result ->
-                                    result.format.uppercase() in setOf("QRC", "YRC", "KRC", "ELRC") ||
-                                        WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)
-                                }.keys
-                        }
-                    } finally {
-                        if (generation == searchGeneration) recognitionBusy = false
-                    }
+                LaunchedEffect(section, session, progress.failed) {
+                    if (section == LyricsSection.SEARCH && progress.failed) notify(failedMessage)
                 }
                 if (targetTitle.isNotBlank()) SettingsGroup(stringResource(R.string.lyrics_hub_current)) {
                     BasicComponent(title = targetTitle, summary = targetArtist,
@@ -709,22 +760,23 @@ internal fun BuiltinLyricsPage(
                     value = query,
                     onChange = { query = it },
                     hint = stringResource(R.string.lyrics_hub_search_hint),
-                    onSearch = startSearch,
+                    onSearch = { if (!markPending) startSearch(refresh = true) },
                     flushEdges = true,
                 )
                 val resultSources = results.mapNotNull { it.source.trim().takeIf(String::isNotBlank) }
                     .distinct()
                 val filteredResults = results.filter { selectedResultSource.isBlank() || it.source.trim() == selectedResultSource }
-                if (results.isNotEmpty()) {
+                if (results.isNotEmpty() || (progress.searched && targetTitle.isNotBlank())) {
                     SearchRecognitionBar(
                         count = filteredResults.size,
-                        recognizing = recognitionBusy,
-                        enabled = !recognitionBusy,
+                        recognizing = progress.recognizing,
+                        enabled = !pending && !searchBusy && !progress.searching && targetTitle.isNotBlank(),
                         onConfirmNoLyrics = {
-                            val confirmed = filteredResults.map { it.source + "|" + it.id }
-                                .filter { it !in recognizedLyrics }
-                                .toSet()
-                            noLyricResultKeys = noLyricResultKeys + confirmed
+                            if (!pending && targetTitle.isNotBlank()) {
+                                markPending = true
+                                request("mark-no-lyrics", key = searchOriginKey, title = targetTitle,
+                                    artist = targetArtist, durationMs = searchTargetDuration)
+                            }
                         },
                     )
                 }
@@ -738,7 +790,7 @@ internal fun BuiltinLyricsPage(
                         },
                     )
                 }
-                if (searchBusy) SettingSummary(stringResource(R.string.lyrics_hub_searching))
+                if (searchBusy || progress.searching) SettingSummary(stringResource(R.string.lyrics_hub_searching))
                 if (selectedSources.isEmpty()) {
                     SettingsGroup(null) {
                         HubNavigation(stringResource(R.string.lyrics_hub_no_sources),
@@ -752,112 +804,73 @@ internal fun BuiltinLyricsPage(
                             title = row.title,
                             summary = listOf(row.artist, row.album, row.formatHint)
                                 .filter(String::isNotBlank).joinToString(" · "),
-                            enabled = !searchBusy,
+                            enabled = !pending && !searchBusy && !progress.searching,
                             endActions = {
                                 SearchResultTags(
                                     row,
                                     searchTargetDuration,
-                                    noLyric = row.source + "|" + row.id in noLyricResultKeys,
-                                    wordTimed = row.source + "|" + row.id in wordTimedResultKeys,
+                                    noLyric = progress.inspections[row.inspectionKey()] == CandidateLyricsResult.NoLyrics,
+                                    wordTimed = row.inspectionKey() in progress.wordTimed,
                                 )
                             },
                             startAction = {
-                                val cover = androidx.compose.runtime.key(row.coverUrl) {
+                                val cover = androidx.compose.runtime.key(row.source, row.id, row.coverUrl) {
                                     produceState<android.graphics.Bitmap?>(null) {
-                                        value = SearchResultArtwork.load(row.coverUrl)
+                                        value = withContext(Dispatchers.IO) { BuiltinLyricsEvents.cover(context, row.title, row.artist) }
+                                            ?: SearchResultArtwork.load(row.coverUrl)?.also { bitmap ->
+                                                withContext(Dispatchers.IO) {
+                                                    runCatching { BuiltinLyricsEvents.saveSearchCover(context, row.title, row.artist, bitmap) }
+                                                }
+                                            }
                                     }.value
                                 }
                                 HubCover(cover)
                             },
                         ) {
+                            if (session == null || searchBusy) return@HubRow
                             searchBusy = true
                             val title = targetTitle.ifBlank { row.title }
                             val artist = targetArtist.ifBlank { row.artist }
                             val preferTtml = settings.ttmlFirst
+                            val generation = searchGeneration
+                            val duration = if (targetTitle.isBlank()) row.durationMs else searchTargetDuration
                             scope.launch {
                                 try {
-                                    val key = row.source + "|" + row.id
-                                    val result = recognizedLyrics[key] ?: withContext(Dispatchers.IO) {
-                                        LyricsSourceAggregator.shared.fetchByCandidate(row, preferTtml)
-                                    }
-                                    if (result == null) {
-                                        noLyricResultKeys = noLyricResultKeys + (row.source + "|" + row.id)
+                                    val key = row.inspectionKey()
+                                    val previous = session.progress.first { state ->
+                                        !state.recognizing || key in state.inspections ||
+                                            state.candidates.take(20).none { it.inspectionKey() == key }
+                                    }.inspections[key]
+                                    if (generation != searchGeneration) return@launch
+                                    val inspection = previous?.takeUnless { it == CandidateLyricsResult.Unconfirmed }
+                                        ?: withContext(SongLyricsSearches.inspectionDispatcher) {
+                                            LyricsSourceAggregator.shared.inspectCandidate(row, preferTtml)
+                                        }
+                                    if (generation != searchGeneration) return@launch
+                                    session.record(row, inspection)
+                                    if (inspection !is CandidateLyricsResult.Found) {
                                         notify(failedMessage)
                                     } else {
                                         pending = true
                                         requestGeneration++
-                                        BuiltinLyricsEvents.bindManual(context, title, artist, result,
-                                            if (targetTitle.isBlank()) row.durationMs else searchTargetDuration)
+                                        BuiltinLyricsEvents.bindManual(context, title, artist, inspection.lyric, duration)
                                     }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
-                                    notify(failedMessage)
+                                    if (generation == searchGeneration) notify(failedMessage)
                                 } finally {
-                                    searchBusy = false
+                                    if (generation == searchGeneration) searchBusy = false
                                 }
                             }
                         }
                     }
                     if (filteredResults.size > visibleResultCount) {
-                        HubDivider()
                         HubRow(stringResource(R.string.lyrics_hub_load_more)) { visibleResultCount += 20 }
                     }
-                } else if (searched && !searchBusy) SettingSummary(stringResource(R.string.lyrics_hub_search_no_results))
+                } else if (progress.searched && !searchBusy) SettingSummary(stringResource(R.string.lyrics_hub_search_no_results))
             }
-            LyricsSection.CACHE -> {
-                if (confirmClearCache) {
-                    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-                    val dismiss = { confirmClearCache = false }
-                    CouiDialog(
-                        onDismissRequest = dismiss,
-                        dark = dark,
-                        placement = CouiDialogPlacement.Center,
-                        title = stringResource(R.string.lyrics_hub_clear_cache),
-                        message = stringResource(R.string.lyrics_hub_clear_cache_message),
-                        dismissAction = CouiDialogAction(stringResource(android.R.string.cancel), onClick = dismiss),
-                        confirmAction = CouiDialogAction(
-                            text = stringResource(R.string.lyrics_hub_delete),
-                            style = CouiDialogActionStyle.Primary,
-                            colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorSchemeFor(dark).accent),
-                            onClick = {
-                                dismiss()
-                                request("clear")
-                            },
-                        ),
-                    )
-                }
-                if (cache.rows.isEmpty()) SettingSummary(stringResource(R.string.lyrics_hub_empty))
-                else {
-                    HubSearchField(cacheQuery, { cacheQuery = it }, stringResource(R.string.lyrics_cache_search))
-                    val rows = cache.rows.filter { it.title.contains(cacheQuery.trim(), ignoreCase = true) ||
-                        it.artist.contains(cacheQuery.trim(), ignoreCase = true) }
-                    SettingsGroup(stringResource(R.string.lyrics_cache_count, cache.total)) {
-                        rows.forEachIndexed { index, row ->
-                            if (index > 0) HubDivider()
-                            key(row.key) {
-                                SwipeActionItem(
-                                    actions = listOf(SwipeAction(label = stringResource(R.string.lyrics_hub_delete))),
-                                    enabled = !pending,
-                                    onActionClick = { if (!pending) request("delete", row.key) },
-                                ) {
-                                    HubNavigation(
-                                        title = row.title,
-                                        summary = row.artist.takeIf(String::isNotBlank),
-                                        enabled = !pending,
-                                        startAction = { HubTrackCover(row.title, row.artist) },
-                                        trailingContent = { CacheSourceTags(row.source) },
-                                    ) { request("get", row.key) }
-                                }
-                            }
-                        }
-                        if (cache.rows.size < cache.total) {
-                            if (rows.isNotEmpty()) HubDivider()
-                            HubRow(stringResource(R.string.lyrics_hub_load_more), enabled = !pending) { request("list", offset = cache.rows.size) }
-                        }
-                    }
-                }
-            }
+            LyricsSection.CACHE -> Unit
             LyricsSection.RECENT -> {
                 val history = remember(snapshot) { UniversalLyricHistory.load(context) }
                 if (history.isEmpty()) SettingSummary(stringResource(R.string.lyrics_hub_empty))
@@ -866,7 +879,8 @@ internal fun BuiltinLyricsPage(
                         if (index > 0) HubDivider()
                         HubNavigation(
                             title = row.title,
-                            summary = historySummary(row.artist, row.source),
+                            summary = row.artist.takeIf(String::isNotBlank),
+                            trailingContent = { LyricSourceTags(row.source) },
                             enabled = !pending,
                             startAction = { HubTrackCover(row.title, row.artist) },
                         ) { searchRecentTrack(row) }
@@ -875,8 +889,14 @@ internal fun BuiltinLyricsPage(
             }
             LyricsSection.DETAIL -> {
                 SettingsGroup(null) {
+                    val noLyrics = remember(detailBase) { NoLyricPolicy.isUserConfirmed(detailBase) }
                     BasicComponent(title = detailTitle, summary = detailArtist,
-                        endActions = { SongDurationTag(detailDuration) })
+                        endActions = {
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                SongDurationTag(detailDuration)
+                                if (noLyrics) NoLyricsTag()
+                            }
+                        })
                     HubDivider()
                     if (editing) {
                         HubField(detailOriginal, { detailOriginal = it }, stringResource(R.string.lyrics_hub_original), multiline = true)
@@ -890,11 +910,14 @@ internal fun BuiltinLyricsPage(
                         }
                     } else {
                         Text(detailOriginal.ifBlank { stringResource(R.string.lyrics_hub_empty) },
-                            Modifier.padding(16.dp), color = COUITheme.colorScheme.onSurface, style = COUITheme.textStyles.body2)
+                            Modifier.padding(16.dp), color = COUITheme.colorScheme.labelPrimary, style = COUITheme.textStyles.bodyM)
                         val credits = remember(detailBase) { runCatching { JSONObject(detailBase) }.getOrNull() }
                         UnisonCredits(credits?.optString("sourceUrl"), credits?.optString("creditName"),
                             credits?.optString("creditUrl"))
-                        HubNavigation(stringResource(R.string.lyrics_hub_replace)) { openSearch(detailTitle, detailArtist, detailDuration) }
+                        HubNavigation(stringResource(R.string.lyrics_hub_replace)) {
+                            openSearch(detailTitle, detailArtist, detailDuration, submitImmediately = true,
+                                filterDuration = true, originKey = detailKey)
+                        }
                         if (detailKey.isNotBlank()) {
                             HubDivider()
                             HubRow(stringResource(R.string.lyrics_hub_edit)) { editing = true }
@@ -943,8 +966,8 @@ internal fun HubNavigation(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 trailingContent?.invoke()
                 io.github.suqi8.coui.kmp.basic.Icon(
-                    imageVector = CouiIcons.Outlined.Next, contentDescription = null,
-                    tint = COUITheme.colorScheme.onSurfaceVariantActions, modifier = Modifier.size(18.dp),
+                    imageVector = COUIIcons.ChevronForward, contentDescription = null,
+                    tint = COUITheme.colorScheme.labelTertiary, modifier = Modifier.size(18.dp),
                 )
             }
         },
@@ -953,23 +976,14 @@ internal fun HubNavigation(
 
 @Composable
 internal fun HubField(value: String, onValueChange: (String) -> Unit, hint: String, multiline: Boolean = false) {
-    val color = COUITheme.colorScheme.onSurface
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        SettingSummary(hint, Modifier.padding(bottom = 6.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().background(CouiPageDefaults.themeColors().background, RoundedCornerShape(16.dp)).padding(12.dp),
-            textStyle = COUITheme.textStyles.body1.copy(color = color),
-            cursorBrush = SolidColor(color),
-            minLines = if (multiline) 4 else 1,
-            maxLines = if (multiline) 16 else 1,
-            singleLine = !multiline,
-            decorationBox = { inner ->
-                Box { if (value.isEmpty()) Text(hint, color = COUITheme.colorScheme.onSurfaceVariantSummary); inner() }
-            },
-        )
-    }
+    InputView(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        title = hint,
+        singleLine = !multiline,
+        maxLines = if (multiline) 16 else 1,
+    )
 }
 
 @Composable
@@ -982,35 +996,36 @@ private fun HubSearchField(
     flushEdges: Boolean = false,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val state = rememberCouiSearchBarState(expanded)
-    val backdrop = rememberCouiBackdrop()
-    Box(modifier) {
-        Box(Modifier.matchParentSize().couiBackdrop(backdrop).background(CouiPageDefaults.themeColors().background))
-        val searchLayout = if (flushEdges) Modifier.layout { measurable, constraints ->
-            // COUI applies its own page margins. This row is already inset by the page.
-            val inset = CouiSearchBarDefaults.horizontalMargin.roundToPx()
-            val width = constraints.maxWidth
-            val child = measurable.measure(constraints.copy(minWidth = width + 2 * inset, maxWidth = width + 2 * inset))
-            layout(width, child.height) { child.placeRelative(-inset, 0) }
-        } else Modifier
-        fun submit() {
-            expanded = false
-            onSearch?.invoke()
-        }
-        SearchBar(
-            modifier = Modifier.fillMaxWidth().then(searchLayout).onPreviewKeyEvent { event ->
-                if (onSearch == null || !expanded || (event.key != Key.Enter && event.key != Key.NumPadEnter)) {
-                    return@onPreviewKeyEvent false
-                }
-                if (event.type == KeyEventType.KeyUp) submit()
-                true
-            }, state = state, query = value, onQueryChange = onChange,
-            onExpandedChange = { expanded = it }, placeholder = hint, cancelText = stringResource(android.R.string.cancel),
-            clearDescription = stringResource(R.string.lyrics_hub_clear_search),
-            dark = androidx.compose.foundation.isSystemInDarkTheme(), backdrop = backdrop,
-            onSearch = ::submit,
-        )
+    val margin = SearchBarDefaults.InsideMargin
+    fun submit() {
+        expanded = false
+        onSearch?.invoke()
     }
+    SearchBar(
+        modifier = modifier.onPreviewKeyEvent { event ->
+            if (!expanded || (event.key != Key.Enter && event.key != Key.NumPadEnter)) {
+                return@onPreviewKeyEvent false
+            }
+            if (event.type == KeyEventType.KeyUp) submit()
+            true
+        },
+        insideMargin = if (flushEdges) DpSize(0.dp, margin.height) else margin,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        inputField = {
+            SearchInputField(
+                query = value,
+                onQueryChange = onChange,
+                onSearch = { submit() },
+                expanded = expanded,
+                onExpandedChange = { expanded = it },
+                label = hint,
+            )
+        },
+        outsideEndAction = {
+            CancelButton(onClick = { expanded = false }, text = stringResource(android.R.string.cancel))
+        },
+    ) {}
 }
 
 @Composable
@@ -1023,7 +1038,7 @@ private fun HubButton(label: String, enabled: Boolean = true, onClick: () -> Uni
         minHeight = ButtonDefaults.MinHeightSmall,
         cornerRadius = ButtonDefaults.CornerRadiusSmall,
         insideMargin = ButtonDefaults.InsideMarginSmall,
-        textStyle = COUITheme.textStyles.button.copy(fontSize = 14.sp),
+        textStyle = ButtonDefaults.textStyleSmall(),
     )
 }
 
@@ -1046,7 +1061,7 @@ internal fun HubPrimaryButton(
         insideMargin = if (small) ButtonDefaults.InsideMarginSmall else ButtonDefaults.InsideMargin,
         colors = ButtonDefaults.buttonColorsPrimary(),
     ) {
-        Text(label, style = if (small) COUITheme.textStyles.button.copy(fontSize = 14.sp) else COUITheme.textStyles.button)
+        Text(label, style = if (small) ButtonDefaults.textStyleSmall() else COUITheme.textStyles.buttonL)
     }
 }
 
@@ -1056,9 +1071,9 @@ private fun HubCover(cover: android.graphics.Bitmap?, size: Dp = 44.dp) {
     if (cover != null && !cover.isRecycled) {
         Image(cover.asImageBitmap(), null, Modifier.size(size).clip(shape), contentScale = ContentScale.Crop)
     } else {
-        Box(Modifier.size(size).background(CouiPageDefaults.themeColors().background, shape), contentAlignment = Alignment.Center) {
-            io.github.suqi8.coui.kmp.basic.Icon(CouiIcons.Outlined.Album, null, Modifier.size(22.dp),
-                tint = COUITheme.colorScheme.onSurfaceVariantActions)
+        Box(Modifier.size(size).background(COUITheme.colorScheme.backgroundWithCard, shape), contentAlignment = Alignment.Center) {
+            io.github.suqi8.coui.kmp.basic.Icon(COUIIcons.Album, null, Modifier.size(22.dp),
+                tint = COUITheme.colorScheme.labelTertiary)
         }
     }
 }
@@ -1071,6 +1086,15 @@ private fun HubTrackCover(title: String, artist: String, size: Dp = 44.dp) {
     val cover = androidx.compose.runtime.key(title, artist) {
         produceState<android.graphics.Bitmap?>(null, artwork) {
             value = artwork ?: withContext(Dispatchers.IO) { BuiltinLyricsEvents.cover(context, title, artist) }
+            if (value == null && title.isNotBlank()) {
+                val key = BuiltinLyricsEvents.artworkKey(title, artist)
+                BuiltinLyricsEvents.coverUpdates.onSubscription {
+                    value = withContext(Dispatchers.IO) { BuiltinLyricsEvents.cover(context, title, artist) }
+                    if (value == null) BuiltinLyricsEvents.cacheRequest(context, "cover", title = title, artist = artist)
+                }.filter { it == key }.collect {
+                    value = withContext(Dispatchers.IO) { BuiltinLyricsEvents.cover(context, title, artist) }
+                }
+            }
         }.value
     }
     HubCover(cover, size)
@@ -1092,19 +1116,8 @@ private fun UnisonCredits(songUrl: String?, name: String?, curatorUrl: String?) 
     }
 }
 
-private fun matchesDurationSecondsDigit(targetMs: Long?, candidateMs: Long): Boolean {
-    if (targetMs == null || targetMs <= 0L || candidateMs <= 0L) return false
-    if (targetMs == candidateMs) return true
-    return (targetMs / 1000L) % 10L == (candidateMs / 1000L) % 10L
-}
-
 private fun isWordTimedHint(format: String): Boolean = when (format.uppercase()) {
     "QRC", "YRC", "KRC", "ELRC", "WORD", "WORD_TIMED", "WORD-TIMED" -> true
-    else -> false
-}
-
-private fun isNoLyricHint(format: String): Boolean = when (format.uppercase()) {
-    "NONE", "NO_LYRICS", "NO-LYRICS", "INSTRUMENTAL" -> true
     else -> false
 }
 
@@ -1127,12 +1140,12 @@ private fun SearchResultTags(
     wordTimed: Boolean,
 ) {
     val green = TagViewDefaults.tagViewColors(
-        containerColor = Color(0xFF2E7D32).copy(alpha = 0.16f),
-        contentColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF81C784) else Color(0xFF206527),
+        containerColor = installedColor().copy(alpha = 0.16f),
+        contentColor = statusLabelColor(installedColor()),
     )
     val red = TagViewDefaults.tagViewColors(
-        containerColor = Color(0xFFC62828).copy(alpha = 0.16f),
-        contentColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFFEF9A9A) else Color(0xFFB71C1C),
+        containerColor = unavailableColor().copy(alpha = 0.16f),
+        contentColor = statusLabelColor(unavailableColor()),
     )
     Column(
         modifier = Modifier.widthIn(max = 108.dp),
@@ -1140,13 +1153,13 @@ private fun SearchResultTags(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         TagView(sourceName(row.source), colors = lyricTagColors())
-        SongDurationTag(row.durationMs, if (matchesDurationSecondsDigit(targetDuration, row.durationMs)) green else lyricTagColors())
+        SongDurationTag(row.durationMs, if (matchesDurationWithinSecond(targetDuration, row.durationMs)) green else lyricTagColors())
         when {
             wordTimed || isWordTimedHint(row.formatHint) -> TagView(
                 stringResource(R.string.lyrics_hub_word_timed_tag),
                 colors = green,
             )
-            noLyric || isNoLyricHint(row.formatHint) -> TagView(
+            noLyric || CandidateLyricsResult.hasNoLyricHint(row.formatHint) -> TagView(
                 stringResource(R.string.lyrics_hub_no_lyrics_tag),
                 colors = red,
             )
@@ -1161,7 +1174,6 @@ private fun SearchRecognitionBar(
     enabled: Boolean,
     onConfirmNoLyrics: () -> Unit,
 ) {
-    val backdrop = rememberCouiBackdrop()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1174,23 +1186,24 @@ private fun SearchRecognitionBar(
                 count,
             ),
             modifier = Modifier.weight(1f),
-            color = COUITheme.colorScheme.onSurface,
-            style = COUITheme.textStyles.body2,
+            color = COUITheme.colorScheme.labelPrimary,
+            style = COUITheme.textStyles.bodyM,
         )
-        Box(Modifier.couiBackdrop(backdrop)) {
-            Button(
-                onClick = onConfirmNoLyrics,
-                enabled = enabled,
-                pressScaleEnabled = true,
-                minWidth = ButtonDefaults.MinWidthSmall,
-                minHeight = ButtonDefaults.MinHeightSmall,
-                cornerRadius = ButtonDefaults.CornerRadiusSmall,
-                insideMargin = ButtonDefaults.InsideMarginSmall,
-                colors = ButtonDefaults.buttonColors(),
-            ) {
-                Text(
-                    stringResource(R.string.lyrics_hub_confirm_no_lyrics),
-                    style = COUITheme.textStyles.button.copy(fontSize = 13.sp),
+        val backdrop = rememberPageBackdrop()
+        val material = rememberMaterialBackdropProvider(backdrop)
+        Box {
+            if (backdrop != null) Box(Modifier.matchParentSize().layerBackdrop(backdrop))
+            CompositionLocalProvider(LocalMaterialBackdrop provides material) {
+                TextButton(
+                    text = stringResource(R.string.lyrics_hub_confirm_no_lyrics),
+                    onClick = onConfirmNoLyrics,
+                    enabled = enabled,
+                    pressScaleEnabled = true,
+                    minWidth = ButtonDefaults.MinWidthSmall,
+                    minHeight = ButtonDefaults.MinHeightSmall,
+                    cornerRadius = ButtonDefaults.CornerRadiusSmall,
+                    insideMargin = ButtonDefaults.InsideMarginSmall,
+                    textStyle = ButtonDefaults.textStyleSmall(),
                 )
             }
         }
@@ -1199,8 +1212,6 @@ private fun SearchRecognitionBar(
 
 @Composable
 private fun SearchSourceChipTabs(sources: List<String>, selected: String, onSelected: (String) -> Unit) {
-    val haptic = rememberCouiHaptic()
-    val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1210,23 +1221,10 @@ private fun SearchSourceChipTabs(sources: List<String>, selected: String, onSele
     ) {
         for (source in listOf("") + sources) {
             val active = source == selected
-            TagView(
-                text = if (source.isEmpty()) stringResource(R.string.lyrics_hub_all_results) else sourceName(source),
-                modifier = Modifier
-                    .clip(shape)
-                    .clickable {
-                        if (!active) {
-                            haptic(CouiHapticEffect.Strength)
-                            onSelected(source)
-                        }
-                    },
-                shape = shape,
-                colors = if (active) TagViewDefaults.tagViewColors(
-                    containerColor = COUITheme.colorScheme.primary,
-                    contentColor = COUITheme.colorScheme.onPrimary,
-                ) else lyricTagColors(),
-                textSize = 12.dp,
-                insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+            ChipTab(
+                label = if (source.isEmpty()) stringResource(R.string.lyrics_hub_all_results) else sourceName(source),
+                selected = active,
+                onClick = { if (!active) onSelected(source) },
             )
         }
     }
@@ -1234,34 +1232,45 @@ private fun SearchSourceChipTabs(sources: List<String>, selected: String, onSele
 
 @Composable
 private fun lyricTagColors() = TagViewDefaults.tagViewColors(
-    containerColor = COUITheme.colorScheme.onSurface.copy(alpha = 0.08f),
-    contentColor = COUITheme.colorScheme.onSurface,
+    containerColor = COUITheme.colorScheme.labelPrimary.copy(alpha = 0.08f),
+    contentColor = COUITheme.colorScheme.labelPrimary,
 )
 
 @Composable
-private fun CacheSourceTags(rawSource: String) {
-    val (hook, label) = lyricAttribution(rawSource) ?: return
+private fun LyricSourceTags(rawSource: String) {
+    if (rawSource == NoLyricPolicy.USER_SOURCE) {
+        NoLyricsTag()
+        return
+    }
+    val parts = rawSource.split("|", limit = 2)
+    val label = lyricSourceLabel(parts.first()) ?: return
+    val wordTimed = parts.getOrNull(1)?.substringBefore('\u2192')?.let(::isWordTimedHint) == true
     val colors = lyricTagColors()
     Column(
         modifier = Modifier.widthIn(max = 92.dp),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TagView(stringResource(if (hook) R.string.lyrics_cache_hook else R.string.lyrics_cache_online), colors = colors)
         TagView(label, colors = colors)
+        if (wordTimed) {
+            val green = installedColor()
+            TagView(stringResource(R.string.lyrics_hub_word_timed_tag), colors = TagViewDefaults.tagViewColors(
+                containerColor = green.copy(alpha = 0.16f), contentColor = statusLabelColor(green),
+            ))
+        }
     }
 }
 
 @Composable
-private fun historySummary(artist: String, rawSource: String): String {
-    val attribution = lyricAttribution(rawSource)?.let { (hook, label) ->
-        stringResource(if (hook) R.string.lyrics_hub_hook_attribution else R.string.lyrics_hub_network_attribution, label)
-    }
-    return listOfNotNull(artist.takeIf(String::isNotBlank), attribution).joinToString(" · ")
+private fun NoLyricsTag() {
+    val error = COUITheme.colorScheme.error
+    TagView(stringResource(R.string.lyrics_hub_no_lyrics_tag), colors = TagViewDefaults.tagViewColors(
+        containerColor = error.copy(alpha = 0.16f), contentColor = statusLabelColor(error),
+    ))
 }
 
 @Composable
-private fun lyricAttribution(rawSource: String): Pair<Boolean, String>? {
+private fun lyricSourceLabel(rawSource: String): String? {
     val source = rawSource.substringBefore('|')
     val packageId = when (source) {
         "qqmusic-internal" -> "com.tencent.qqmusic"
@@ -1281,6 +1290,8 @@ private fun lyricAttribution(rawSource: String): Pair<Boolean, String>? {
     else when (val id = source.removePrefix("universal/").lowercase()) {
         "qq", "netease", "kugou" -> sourceName(id.uppercase())
         "apple", "apple_music", "applemusic", "apple-music", "apple-music/official" -> sourceName("APPLE_MUSIC")
+        "lyricon" -> stringResource(R.string.lyrics_provider_lyricon)
+        "superlyric" -> "SuperLyric"
         "lrclib" -> "LRCLIB"
         "lyricsplus" -> "LyricsPlus"
         "unison", "lrc_red", "karalyr", "amll", "lunabeat" -> sourceName(id.uppercase())
@@ -1292,5 +1303,5 @@ private fun lyricAttribution(rawSource: String): Pair<Boolean, String>? {
             else -> null
         }
     }
-    return label?.let { hook to it }
+    return label
 }

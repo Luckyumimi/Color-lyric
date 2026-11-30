@@ -107,6 +107,15 @@
     <string name="color_lyric_app_name" translatable="false">Color lyric</string>
     <string name="section_capsule">Live Alert lyrics</string>
     <string name="section_connection">Module status</string>
+    <string name="home_action_needed">Action needed</string>
+    <string name="home_reboot_title">Restart your phone</string>
+    <string name="home_reboot_after_enable">After enabling the module and selecting System UI in LSPosed, restart your phone to load the module.</string>
+    <string name="home_reboot_after_update">Restart your phone after installing a module update to load the new version.</string>
+    <string name="home_restart_after_settings">Use the button in the top bar to restart System UI and apply your changes.</string>
+    <string name="home_hook_title">System UI hooks</string>
+    <string name="home_hook_installed">Installed in this boot</string>
+    <string name="home_hook_failed">Installation failed. Check diagnostics.</string>
+    <string name="home_hook_unconfirmed">Waiting for System UI to report initialization</string>
     <string name="enable_lyrics">Enable Live Alert lyrics</string>
     <string name="section_cos16_compat">ColorOS 16 compatibility</string>
     <string name="cos16_live_alerts_collapse_title">Prevent capsule auto-collapse (5 min)</string>
@@ -281,13 +290,15 @@
     <string name="lyrics_hub_ttml_first_description" tools:ignore="MissingTranslation">Try native TTML first. Converted lyrics may lack singer and duet layout information.</string>
     <string name="lyrics_hub_debug_description" tools:ignore="MissingTranslation">Write detailed diagnostics to the LSPosed log.</string>
     <string name="lyrics_hub_official_description" tools:ignore="MissingTranslation">Requires an active Apple Music subscription. Falls back to other enabled sources when unavailable.</string>
-    <string name="lyrics_tab_settings" tools:ignore="MissingTranslation">Settings</string>
+    <string name="lyrics_tab_settings" tools:ignore="MissingTranslation">Lyrics</string>
     <string name="lyricon_config" tools:ignore="MissingTranslation">Lyricon configuration</string>
     <string name="lyricon_installed" tools:ignore="MissingTranslation">Installed providers</string>
     <string name="lyricon_no_plugins" tools:ignore="MissingTranslation">No Lyricon providers found</string>
     <string name="lyricon_discover" tools:ignore="MissingTranslation">Find providers</string>
     <string name="lyricon_discover_summary" tools:ignore="MissingTranslation">Open the upstream provider repository. Lyricon Central handles provider connections.</string>
-    <string name="lyrics_cache_search" tools:ignore="MissingTranslation">Search loaded songs or artists</string>
+    <string name="lyrics_cache_search" tools:ignore="MissingTranslation">Search cached songs or artists</string>
+    <string name="lyrics_cache_retry">Retry loading cache</string>
+    <string name="lyrics_cache_no_matches">No matching cached songs</string>
     <string name="lyrics_cache_count" tools:ignore="MissingTranslation">%1$d cached songs</string>
     <string name="lyricon_catalog" tools:ignore="MissingTranslation">Available providers</string>
     <string name="lyricon_central_summary" tools:ignore="MissingTranslation">Install Lyricon Central and enable its required LSPosed scope.</string>

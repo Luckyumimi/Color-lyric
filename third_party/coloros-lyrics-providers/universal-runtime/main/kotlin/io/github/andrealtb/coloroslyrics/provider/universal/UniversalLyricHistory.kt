@@ -12,6 +12,10 @@ internal object UniversalLyricHistory {
     private const val PREFS_NAME = "universal_ui_history"
     private const val KEY_ORDERED = "ordered"
     const val MAX_ROWS = 5
+    private val debugSize = Regex("(?i)size\\s*=\\s*\\d+")
+
+    private fun validTitle(title: String) = title.isNotBlank() && !debugSize.matches(title.trim())
+    private fun validRow(row: String) = validTitle(row.substringBefore('\t'))
 
     /** Snapshot keys that carry system_server's rows, newest first. */
     val snapshotKeys: List<String> = List(MAX_ROWS) { "history$it" }
@@ -40,7 +44,7 @@ internal object UniversalLyricHistory {
      */
     internal fun update(previous: String, snapshot: Map<String, String>): String? {
         val serverRows = snapshotKeys.mapNotNull { key ->
-            snapshot[key]?.takeIf { it.substringBefore('\t').isNotBlank() }
+            snapshot[key]?.takeIf(::validRow)
         }
         var rows: String? = null
         if (serverRows.isNotEmpty()) {
@@ -54,7 +58,7 @@ internal object UniversalLyricHistory {
         val current = row(
             field(snapshot, "title", "(missing)"),
             field(snapshot, "artist", "(missing)"),
-            snapshot["lyricSource"],
+            snapshot["historySource"] ?: snapshot["lyricSource"],
             snapshot["lyricStatus"],
             snapshot["durationMs"]?.toLongOrNull(),
         ) ?: return rows
@@ -66,10 +70,10 @@ internal object UniversalLyricHistory {
         title: String?, artist: String?, source: String?, status: String?, durationMs: Long? = null,
     ): String? {
         val cleanTitle = clean(title)
-        if (cleanTitle.isEmpty()) return null
+        if (!validTitle(cleanTitle)) return null
         val fields = listOf(
             cleanTitle,
-            clean(artist),
+            clean(artist).takeUnless(debugSize::matches).orEmpty(),
             clean(source),
             clean(status).ifEmpty { "fetching" }
         )
@@ -78,14 +82,14 @@ internal object UniversalLyricHistory {
 
     /** Puts [row] first, replacing the same song without conflating different artists. */
     internal fun moveToTop(previous: String, row: String): String {
-        val rows = previous.lines().filter { it.isNotBlank() }
+        val rows = previous.lines().filter(::validRow)
         val replacement = keepDuration(row, rows.firstOrNull { sameTrack(it, row) })
         return (listOf(replacement) + rows.filterNot { sameTrack(it, row) }).take(MAX_ROWS).joinToString("\n")
     }
 
     /** Replaces the row of the same song where it stands; a new song goes first. */
     internal fun replaceInPlace(previous: String, row: String): String {
-        val rows = previous.lines().filter { it.isNotBlank() }
+        val rows = previous.lines().filter(::validRow)
         val index = rows.indexOfFirst { sameTrack(it, row) }
         if (index < 0) return moveToTop(previous, row)
         return rows.toMutableList().apply { set(index, keepDuration(row, rows[index])) }.joinToString("\n")
@@ -98,10 +102,10 @@ internal object UniversalLyricHistory {
         .mapIndexed { index, row -> "${snapshotKeys[index]}=$row\n" }
         .joinToString("")
 
-    internal fun parse(raw: String): List<Entry> = raw.lines().filter { it.isNotBlank() }.map { line ->
+    internal fun parse(raw: String): List<Entry> = raw.lines().filter(::validRow).map { line ->
         val parts = line.split('\t')
         if (parts.size >= 4) {
-            Entry(parts[0], parts[1], parts[2], parts[3], parts.getOrNull(4)?.toLongOrNull())
+            Entry(parts[0], parts[1].takeUnless(debugSize::matches).orEmpty(), parts[2], parts[3], parts.getOrNull(4)?.toLongOrNull())
         } else {
             Entry(
                 title = parts.getOrElse(0) { "" },

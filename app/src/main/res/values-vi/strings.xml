@@ -149,7 +149,7 @@
     <string name="troubleshoot">Khắc phục sự cố</string>
     <string name="troubleshoot_astraflow_installed">AstraFlow đã được cài đặt. Hãy tắt mô-đun AstraFlow trong LSPosed rồi thử lại.</string>
     <string name="troubleshoot_send_log">Không tìm thấy AstraFlow. Hãy xuất nhật ký chẩn đoán và gửi vào nhóm QQ %1$s để được hỗ trợ.</string>
-    <string name="lyrics_tab_settings">Cài đặt</string>
+    <string name="lyrics_tab_settings">Lời bài hát</string>
     <string name="lyrics_hub_title">Cài đặt lời bài hát</string>
     <string name="lyrics_provider_page_title">Nguồn cung cấp lời</string>
     <string name="lyrics_provider_selection_summary">Sử dụng khi phương thức lấy lời được đặt là Nguồn cung cấp lời.</string>
@@ -258,6 +258,8 @@
     <string name="lyrics_hub_clear_cache">Xóa tất cả</string>
     <string name="lyrics_hub_clear_cache_message">Xóa toàn bộ lời bài hát đã lưu đệm? Các lời bạn chọn thủ công sẽ được giữ lại.</string>
     <string name="lyrics_cache_search">Tìm bài hát hoặc nghệ sĩ đã lưu</string>
+    <string name="lyrics_cache_retry">Tải lại bộ nhớ đệm</string>
+    <string name="lyrics_cache_no_matches">Không có bài hát đã lưu phù hợp</string>
     <string name="lyrics_cache_count">%1$d bài hát đã lưu đệm</string>
     <string name="am_login_hint">Đăng nhập trên trang Apple; màn hình này sẽ tự đóng khi hoàn tất.</string>
     <string name="am_login_close">Đóng</string>

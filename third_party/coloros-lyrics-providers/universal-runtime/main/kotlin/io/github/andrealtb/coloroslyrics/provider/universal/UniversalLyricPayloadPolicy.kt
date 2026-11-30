@@ -38,6 +38,19 @@ internal object UniversalLyricPayloadPolicy {
         return source + "|" + io.github.andrealtb.coloroslyrics.provider.universal.api.LyricFormats.label(format, converted)
     }
 
+    fun sourceWithTiming(payload: JSONObject?): String {
+        if (payload?.optBoolean("noLyric") == true &&
+            payload.optString("noLyricReason") == NoLyricPolicy.REASON_USER) return NoLyricPolicy.USER_SOURCE
+        val source = payload?.optString("source").orEmpty().ifBlank { "none" }
+        if (payload == null || payload.optBoolean("noLyric")) return source
+        val format = payload.optString(FORMAT_KEY)
+        val wordTimed = format in setOf("QRC", "YRC", "KRC", "ELRC") ||
+            io.github.andrealtb.coloroslyrics.provider.universal.api.WordTimedLyricConverter.hasRealWordTiming(
+                payload.optString("rawLyric"),
+            )
+        return if (wordTimed) "$source|WORD" else source
+    }
+
     private val WORD_STAMP = Regex("<\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?>")
     private val LINE_STAMP = Regex("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?]")
     private val TRANSLATION_KEYS = listOf(

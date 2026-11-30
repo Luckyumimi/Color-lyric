@@ -16,7 +16,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,12 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
-import com.itos.coui.layout.CouiPageDefaults
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.theme.COUITheme
-import io.github.suqi8.coui.kmp.theme.darkColorScheme
-import io.github.suqi8.coui.kmp.theme.lightColorScheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import shop.terramoor.github.io.R
@@ -150,9 +146,9 @@ class AppleMusicLoginActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         statusText = getString(R.string.am_login_hint)
         setContent {
-            COUITheme(colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            COUITheme {
                 val haptic = rememberCouiHaptic()
-                Column(Modifier.fillMaxSize().background(CouiPageDefaults.themeColors().background)) {
+                Column(Modifier.fillMaxSize().background(COUITheme.colorScheme.backgroundWithCard)) {
                     BasicComponent(
                         title = "Apple Music",
                         summary = statusText,

@@ -9,6 +9,8 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
+import io.github.andrealtb.coloroslyrics.provider.universal.CachedTrackVersion
+import io.github.andrealtb.coloroslyrics.provider.universal.NoLyricPolicy
 
 internal object UniversalLyricCache : LyricCacheDatabase(
     File("/data/system/colorlyric_universal_lyric_cache.db"),
@@ -25,6 +27,24 @@ internal open class LyricCacheDatabase(
     data class Page(val rows: List<Entry>, val total: Int)
 
     private var connection: SQLiteDatabase? = null
+    private var clearGeneration = 0L
+
+    @Synchronized
+    fun markNoLyrics(title: String, artist: String, album: String?, durationMs: Long?, replacedKey: String): Pair<String, String> {
+        val payload = JSONObject(NoLyricPolicy.payloadJson(title, artist, NoLyricPolicy.REASON_USER))
+            .put("album", album.orEmpty()).put("durationMs", durationMs ?: 0L)
+        val values = checkNotNull(values(title, artist, payload, now()))
+        val key = "manual|${versionPrefix(title, artist)}${CachedTrackVersion.key(album, durationMs)}"
+        values.put("cache_key", key)
+        transaction(database()) { db ->
+            if (replacedKey.isNotEmpty() && replacedKey != key) db.delete(TABLE, "cache_key = ?", arrayOf(replacedKey))
+            db.replaceOrThrow(TABLE, null, values)
+        }
+        return key to checkNotNull(values.getAsString("payload"))
+    }
+
+    @Synchronized
+    fun writeGeneration(): Long = clearGeneration
 
     @Synchronized
     fun get(title: String, artist: String): String? = runCatching {
@@ -41,16 +61,53 @@ internal open class LyricCacheDatabase(
     fun getByKey(key: String): String? = read(key, positiveOnly = true)
 
     @Synchronized
-    fun put(title: String, artist: String, raw: String) {
+    fun put(title: String, artist: String, raw: String, versioned: Boolean = false, generation: Long? = null) {
+        if (generation != null && generation != clearGeneration) return
         val payload = decode(raw) ?: return
         val timestamp = now()
         val values = values(title, artist, payload, timestamp) ?: return
+        if (versioned) {
+            val lane = if (generation == null) "manual" else "auto"
+            val version = CachedTrackVersion.key(payload.optString("album"), payload.optLong("durationMs"))
+            values.put("cache_key", "$lane|${versionPrefix(title, artist)}$version")
+        }
         runCatching {
             val database = database()
             if (values.getAsLong("expires_at") == null || read(values.getAsString("cache_key"), true) == null) {
                 database.replaceOrThrow(TABLE, null, values)
             }
         }.onFailure { Log.w(TAG, "Couldn't cache lyrics", it) }
+    }
+
+    @Synchronized
+    fun findVersion(
+        title: String, artist: String, album: String?, durationMs: Long?, lane: String,
+        eligible: (String) -> Boolean = { true },
+    ): Pair<String, String>? {
+        if (durationMs == null || durationMs <= 0L) return null
+        val prefix = "$lane|${versionPrefix(title, artist)}"
+        val matches = mutableListOf<Triple<String, String, JSONObject>>()
+        database().rawQuery(
+            "SELECT cache_key, payload FROM $TABLE WHERE cache_key >= ? AND cache_key < ? AND expires_at IS NULL " +
+                "ORDER BY saved_at DESC, cache_key",
+            arrayOf(prefix, prefix + '\uffff'),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val raw = cursor.getString(1)
+                val payload = decode(raw) ?: continue
+                if (CachedTrackVersion.matches(payload, album, durationMs) && eligible(raw)) {
+                    matches += Triple(cursor.getString(0), raw, payload)
+                }
+            }
+        }
+        val exact = matches.filter { it.third.optLong("durationMs") == durationMs }
+        val candidates = exact.ifEmpty { matches }
+        // When the player omits album metadata, do not choose between different releases.
+        if (candidates.map { it.third.optString("album").trim().lowercase() }.filter { it.isNotEmpty() }.distinct().size > 1) {
+            return null
+        }
+        return candidates.minByOrNull { kotlin.math.abs(it.third.optLong("durationMs") - durationMs) }
+            ?.let { it.first to it.second }
     }
 
     @Synchronized
@@ -74,25 +131,35 @@ internal open class LyricCacheDatabase(
         val songs = countSongs(database)
         database.delete(TABLE, null, null)
         Cleared(songs)
-    }
+    }.also { clearGeneration++ }
 
     @Synchronized
     fun getCacheCount(): Int = runCatching { countSongs(database()) }.getOrDefault(0)
 
     @Synchronized
-    fun page(offset: Int): Page {
+    fun page(offset: Int, query: String = ""): Page {
         val database = database()
+        val term = query.trim().take(200)
+        val needle = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        val matching = if (term.isEmpty()) "expires_at IS NULL" else
+            "expires_at IS NULL AND (title LIKE ? ESCAPE '\' OR artist LIKE ? ESCAPE '\')"
+        val args = if (term.isEmpty()) emptyArray() else arrayOf(needle, needle)
         val rows = mutableListOf<Entry>()
         database.rawQuery(
-            "SELECT cache_key, title, artist, source FROM $TABLE WHERE expires_at IS NULL " +
+            "SELECT cache_key, title, artist, source, payload FROM $TABLE WHERE $matching " +
                 "ORDER BY title COLLATE NOCASE, cache_key LIMIT 100 OFFSET ?",
-            arrayOf(offset.coerceAtLeast(0).toString()),
+            args + offset.coerceAtLeast(0).toString(),
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                rows += Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3))
+                val source = runCatching {
+                    io.github.andrealtb.coloroslyrics.provider.universal.UniversalLyricPayloadPolicy
+                        .sourceWithTiming(JSONObject(cursor.getString(4)))
+                }.getOrDefault(cursor.getString(3))
+                rows += Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2), source)
             }
         }
-        return Page(rows, countSongs(database))
+        val total = DatabaseUtils.longForQuery(database, "SELECT COUNT(*) FROM $TABLE WHERE $matching", args)
+        return Page(rows, total.toInt())
     }
 
     @Synchronized
@@ -203,7 +270,8 @@ internal open class LyricCacheDatabase(
             put("source", payload.optString("source"))
             put("payload", payload.toString())
             put("saved_at", saved)
-            if (miss) put("expires_at", saved + MISS_TTL) else putNull("expires_at")
+            if (miss && !NoLyricPolicy.isUserConfirmed(payload.toString())) put("expires_at", saved + MISS_TTL)
+            else putNull("expires_at")
         }
     }
 
@@ -230,6 +298,8 @@ internal open class LyricCacheDatabase(
     }
 
     private fun normalize(value: String): String = value.trim().lowercase()
+
+    private fun versionPrefix(title: String, artist: String): String = CachedTrackVersion.keyPart(trackKey(title, artist)) + "|"
 
     private companion object {
         const val TABLE = "lyrics"

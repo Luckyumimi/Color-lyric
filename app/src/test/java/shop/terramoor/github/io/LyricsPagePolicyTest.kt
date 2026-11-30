@@ -1,6 +1,8 @@
 package shop.terramoor.github.io
 
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalLyricHistory
+import shop.terramoor.github.io.settings.keepCandidateForDuration
+import shop.terramoor.github.io.settings.matchesDurationWithinSecond
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
 import io.github.andrealtb.coloroslyrics.provider.universal.api.SearchCandidate
 import kotlinx.coroutines.CompletableDeferred
@@ -14,6 +16,23 @@ import shop.terramoor.github.io.settings.reorderEnabledLyricSources
 import shop.terramoor.github.io.settings.collectManualCandidates
 
 class LyricsPagePolicyTest {
+    @Test
+    fun durationUsesWholeTrackAndAllowsUnknownResults() {
+        assertEquals(true, keepCandidateForDuration(180_000L, 170_000L))
+        assertEquals(false, keepCandidateForDuration(180_000L, 190_001L))
+        assertEquals(true, keepCandidateForDuration(null, 300_000L))
+        assertEquals(true, keepCandidateForDuration(180_000L, 0L))
+        assertEquals(true, matchesDurationWithinSecond(180_000L, 179_000L))
+        assertEquals(false, matchesDurationWithinSecond(180_000L, 190_000L))
+    }
+
+    @Test
+    fun recentHistoryIgnoresDebugTitlesInSnapshotsAndOldStorage() {
+        assertEquals(null, UniversalLyricHistory.row("size=3", "", "", "ready"))
+        assertEquals(listOf("Lemon"), UniversalLyricHistory.parse("size=3\nLemon\tArtist\tuniversal/amll|WORD\tready")
+            .map { it.title })
+    }
+
     @Test
     fun searchRunsAllSourcesConcurrentlyAndKeepsResultsWhenOneFails() = runBlocking {
         val order = LyricsSourceAggregator.SourceId.entries.toList()

@@ -3,7 +3,7 @@ package io.github.andrealtb.coloroslyrics.provider.universal.api
 import java.util.concurrent.TimeUnit
 
 /** Bounded automatic search, with an independent allowance for every selected source. */
-internal class LyricLookupBudget(startNanos: Long) {
+internal class LyricLookupBudget(startNanos: Long, private val sourceNanos: Long = SOURCE_NANOS) {
     companion object {
         const val MAX_CALLS_PER_SOURCE = 6
         const val MAX_TOTAL_CALLS = 24
@@ -12,13 +12,13 @@ internal class LyricLookupBudget(startNanos: Long) {
     }
 
     private val deadline = startNanos + TOTAL_NANOS
-    private var sourceDeadline = minOf(deadline, startNanos + SOURCE_NANOS)
+    private var sourceDeadline = minOf(deadline, startNanos + sourceNanos)
     private var sourceCalls = 0
     private var totalCalls = 0
 
     fun beginSource(nowNanos: Long) {
         sourceCalls = 0
-        sourceDeadline = minOf(deadline, nowNanos + SOURCE_NANOS)
+        sourceDeadline = minOf(deadline, nowNanos + sourceNanos)
     }
 
     fun acquire(nowNanos: Long): Long? {

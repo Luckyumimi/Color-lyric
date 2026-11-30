@@ -5,6 +5,13 @@ import io.github.andrealtb.coloroslyrics.provider.universal.api.SearchCandidate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlin.math.abs
+
+internal fun keepCandidateForDuration(targetMs: Long?, candidateMs: Long): Boolean =
+    targetMs == null || targetMs <= 0L || candidateMs <= 0L || abs(targetMs - candidateMs) <= 10_000L
+
+internal fun matchesDurationWithinSecond(targetMs: Long?, candidateMs: Long): Boolean =
+    targetMs != null && targetMs > 0L && candidateMs > 0L && abs(targetMs - candidateMs) <= 1_000L
 
 /** Only the enabled sources participate, in the user's configured priority order. */
 internal fun manualSearchSources(enabled: List<String>): List<SourceId> =

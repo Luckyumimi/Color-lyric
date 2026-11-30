@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
@@ -23,8 +22,8 @@ import io.github.suqi8.coui.kmp.basic.Text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import shop.terramoor.github.io.R
-import shop.terramoor.github.io.settings.coui.TagView
-import shop.terramoor.github.io.settings.coui.TagViewDefaults
+import io.github.suqi8.coui.kmp.basic.TagView
+import io.github.suqi8.coui.kmp.basic.TagViewDefaults
 
 @Composable
 internal fun SuperLyricStatus(connection: String?, onError: () -> Unit) {
@@ -74,7 +73,7 @@ internal fun SuperLyricStatus(connection: String?, onError: () -> Unit) {
         val label = stringResource(status)
         if (active) {
             TagView(label, colors = TagViewDefaults.tagViewColors(
-                contentColor = Color(0xFF007D47), containerColor = Color(0xFFD9F8E8),
+                contentColor = statusLabelColor(installedColor()), containerColor = installedColor().copy(alpha = 0.16f),
             ))
         } else TagView(label)
     })

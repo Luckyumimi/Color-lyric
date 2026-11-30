@@ -11,6 +11,8 @@ import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSnapshotSto
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSnapshotUi
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,47 +21,74 @@ internal object BuiltinLyricsEvents {
     data class Snapshot(val fields: Map<String, String> = emptyMap(), val artwork: Bitmap? = null)
     data class CacheRow(val key: String, val title: String, val artist: String, val source: String)
     data class CacheState(
-        val rows: List<CacheRow> = emptyList(),
-        val total: Int = 0,
         val operation: String = "",
         val key: String = "",
         val payload: String? = null,
         val success: Boolean = false,
         val revision: Long = 0,
     )
+    data class CachePage(
+        val query: String = "",
+        val requestId: Long = 0,
+        val loading: Boolean = false,
+        val failed: Boolean = false,
+        val rows: List<CacheRow> = emptyList(),
+        val total: Int = 0,
+    )
 
     private val mutableSnapshot = MutableStateFlow(Snapshot())
     val snapshot = mutableSnapshot.asStateFlow()
     private val mutableCache = MutableStateFlow(CacheState())
     val cache = mutableCache.asStateFlow()
+    private val mutableCachePage = MutableStateFlow(CachePage())
+    val cachePage = mutableCachePage.asStateFlow()
+    private var cachePageRequestId = 0L
+    private val mutableCoverUpdates = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 16)
+    val coverUpdates = mutableCoverUpdates.asSharedFlow()
 
     private val covers = object : android.util.LruCache<Pair<String, String>, Bitmap>(4 * 1024 * 1024) {
         override fun sizeOf(key: Pair<String, String>, value: Bitmap): Int = value.allocationByteCount
     }
 
-    private fun artworkKey(title: String, artist: String) =
+    fun artworkKey(title: String, artist: String) =
         title.trim().lowercase() to artist.trim().lowercase()
 
-    private fun coverFile(context: Context, key: Pair<String, String>): File {
+    val systemCoverDirectory = File("/data/system/colorlyric_artwork")
+
+    private fun coverFile(directory: File, key: Pair<String, String>): File {
         val hash = MessageDigest.getInstance("SHA-256")
             .digest("${key.first.length}:${key.first}${key.second}".toByteArray())
             .joinToString("") { "%02x".format(it) }
-        return File(File(context.cacheDir, "lyric_covers"), "$hash.webp")
+        return File(directory, "$hash.webp")
     }
+
+    fun readCover(directory: File, key: Pair<String, String>): Bitmap? = runCatching {
+        AtomicFile(coverFile(directory, key)).openRead().use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
 
     fun cover(context: Context, title: String, artist: String): Bitmap? {
         val key = artworkKey(title, artist)
-        return covers.get(key) ?: runCatching {
-            AtomicFile(coverFile(context, key)).openRead().use { BitmapFactory.decodeStream(it) }
-                ?.also { covers.put(key, it) }
-        }.getOrNull()
+        return covers.get(key) ?: (readCover(File(context.filesDir, "lyric_covers"), key)
+            ?: readCover(File(context.cacheDir, "lyric_covers"), key)?.also {
+                runCatching { saveCover(context, key, it) }
+            })?.also { covers.put(key, it) }
     }
 
     private fun saveCover(context: Context, key: Pair<String, String>, artwork: Bitmap) {
-        if (covers.put(key, artwork) === artwork) return
-        val file = coverFile(context, key)
+        writeCover(File(context.filesDir, "lyric_covers"), key, artwork)
+        covers.put(key, artwork)
+    }
+
+    fun saveSearchCover(context: Context, title: String, artist: String, artwork: Bitmap) {
+        val key = artworkKey(title, artist)
+        saveCover(context, key, artwork)
+        mutableCoverUpdates.tryEmit(key)
+    }
+
+    @Synchronized
+    fun writeCover(directory: File, key: Pair<String, String>, artwork: Bitmap) {
+        val file = coverFile(directory, key)
         if (file.isFile) return
-        val directory = file.parentFile ?: return
         directory.mkdirs()
         val target = AtomicFile(file)
         val stream = target.startWrite()
@@ -70,8 +99,14 @@ internal object BuiltinLyricsEvents {
             target.failWrite(stream)
             throw failure
         }
-        directory.listFiles { candidate -> candidate.extension == "webp" }
-            ?.sortedByDescending(File::lastModified)?.drop(120)?.forEach { it.delete() }
+    }
+
+    fun acceptCoverResponse(context: Context, intent: Intent) {
+        val artwork = intent.getParcelableExtra(UniversalSnapshotStore.EXTRA_ARTWORK, Bitmap::class.java) ?: return
+        val title = intent.getStringExtra("title").orEmpty()
+        if (title.isNotBlank()) {
+            runCatching { saveSearchCover(context, title, intent.getStringExtra("artist").orEmpty(), artwork) }
+        }
     }
 
     fun acceptSnapshot(context: Context, value: String, artwork: Bitmap?) {
@@ -92,26 +127,55 @@ internal object BuiltinLyricsEvents {
         val success = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_CACHE_OK, false)
         val previous = mutableCache.value
         val offset = intent.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, 0)
-        val rows = if (operation == "list" && success && payload != null) {
+        if (operation == "list") {
+            val page = mutableCachePage.value
+            if (!page.loading || intent.getLongExtra("cache_list_request_id", 0L) != page.requestId) return
             val items = runCatching {
-                val array = JSONArray(payload)
+                check(success)
+                val array = JSONArray(checkNotNull(payload))
                 (0 until array.length()).mapNotNull { index ->
                     array.optJSONObject(index)?.let {
                         CacheRow(it.optString("key"), it.optString("title"), it.optString("artist"), it.optString("source"))
                     }
                 }
-            }.getOrDefault(emptyList())
-            (if (offset == 0) items else previous.rows + items).distinctBy { it.key }
-        } else previous.rows
+            }.getOrNull()
+            mutableCachePage.value = if (items == null || (offset > 0 && offset != page.rows.size)) {
+                page.copy(loading = false, failed = true)
+            } else page.copy(
+                loading = false, failed = false,
+                rows = (if (offset == 0) items else page.rows + items).distinctBy { it.key },
+                total = intent.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_TOTAL, items.size),
+            )
+            return
+        }
         mutableCache.value = previous.copy(
-            rows = rows,
-            total = if (operation == "list") intent.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_TOTAL, rows.size) else previous.total,
             operation = operation,
             key = key,
-            payload = if (operation == "get" || operation == "find") payload else null,
+            payload = if (operation in setOf("get", "find", "mark-no-lyrics")) payload else null,
             success = success,
             revision = previous.revision + 1,
         )
+    }
+
+    // All list requests and responses are handled on the app main thread.
+    fun requestCachePage(context: Context, query: String, append: Boolean = false) {
+        val previous = mutableCachePage.value
+        if (append && (previous.loading || previous.query != query || previous.rows.size >= previous.total)) return
+        val id = ++cachePageRequestId
+        val page = if (append) previous else CachePage(query = query)
+        mutableCachePage.value = page.copy(requestId = id, loading = true, failed = false)
+        context.sendBroadcast(Intent(UniversalSnapshotStore.ACTION_CACHE_REQUEST).apply {
+            setPackage("android")
+            putExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION, "list")
+            putExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, page.rows.size)
+            putExtra("cache_list_request_id", id)
+            putExtra("cache_list_query", query)
+        })
+    }
+
+    fun expireCachePage(id: Long) {
+        val page = mutableCachePage.value
+        if (page.requestId == id && page.loading) mutableCachePage.value = page.copy(loading = false, failed = true)
     }
 
     fun requestSnapshot(context: Context) {
@@ -119,7 +183,7 @@ internal object BuiltinLyricsEvents {
     }
 
     fun cacheRequest(context: Context, operation: String, key: String = "", payload: String? = null,
-                     offset: Int = 0, title: String = "", artist: String = "") {
+                     offset: Int = 0, title: String = "", artist: String = "", durationMs: Long? = null) {
         context.sendBroadcast(Intent(UniversalSnapshotStore.ACTION_CACHE_REQUEST).apply {
             setPackage("android")
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION, operation)
@@ -128,6 +192,7 @@ internal object BuiltinLyricsEvents {
             if (payload != null) putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, payload)
             if (title.isNotEmpty()) putExtra("title", title)
             if (artist.isNotEmpty()) putExtra("artist", artist)
+            if (durationMs != null) putExtra("durationMs", durationMs)
         })
     }
 
