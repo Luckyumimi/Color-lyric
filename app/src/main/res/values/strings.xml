@@ -17,6 +17,9 @@
     <string name="lyrics_hub_mode" tools:ignore="MissingTranslation">Lyrics source</string>
     <string name="lyrics_hub_direct" tools:ignore="MissingTranslation">From player</string>
     <string name="lyrics_hub_network" tools:ignore="MissingTranslation">Online search</string>
+    <string name="lyrics_source_qq" tools:ignore="MissingTranslation">QQ Music</string>
+    <string name="lyrics_source_netease" tools:ignore="MissingTranslation">NetEase Cloud Music</string>
+    <string name="lyrics_source_kugou" tools:ignore="MissingTranslation">Kugou Music</string>
     <string name="lyrics_hub_provider_mode" tools:ignore="MissingTranslation">Lyrics provider</string>
     <string name="lyrics_hub_direct_summary" tools:ignore="MissingTranslation">Use player lyrics first, then search online if unavailable</string>
     <string name="lyrics_hub_network_summary" tools:ignore="MissingTranslation">Search enabled sources by title, artist and duration</string>
