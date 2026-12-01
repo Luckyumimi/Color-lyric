@@ -159,7 +159,10 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
             bodyChars = json?.toString()?.length ?: 0,
             parseOk = json != null && json.optJSONObject("yrc") != null
         )
-        if (json == null || json.optJSONObject("yrc")?.optString("lyric").isNullOrBlank()) {
+        val needsMainLyrics = json == null || json.optJSONObject("yrc")?.optString("lyric").isNullOrBlank()
+        val needsRomanization = json?.optJSONObject("romalrc")?.optString("lyric").isNullOrBlank() &&
+            json?.optJSONObject("yromalrc")?.optString("lyric").isNullOrBlank()
+        if (needsMainLyrics || needsRomanization) {
         val url = "https://music.163.com/api/song/lyric/v1".toHttpUrl().newBuilder()
             .addQueryParameter("id", songId.toString())
             .addQueryParameter("cp", "false")
@@ -177,7 +180,7 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
             .addHeader("Cookie", "os=pc; appver=8.9.70")
             .build()
 
-            json = client.newCall(request).execute().use { response ->
+            val publicJson = runCatching { client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             UniversalDiagnostics.networkCall(
                 source = name,
@@ -189,8 +192,19 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
                 parseOk = response.isSuccessful && body.isNotBlank()
             )
             if (!response.isSuccessful) throw IOException("netease lyric http=" + response.code)
-            if (body.isBlank()) return null
+            if (body.isBlank()) return@use null
             JSONObject(body)
+        } }.getOrElse { error ->
+            if (needsMainLyrics) throw error
+            null
+        }
+        if (needsMainLyrics) {
+            json = publicJson
+        } else if (publicJson != null) {
+            for (key in listOf("romalrc", "yromalrc")) {
+                val reading = publicJson.optJSONObject(key)
+                if (!reading?.optString("lyric").isNullOrBlank()) json?.put(key, reading)
+            }
         }
         }
 
@@ -206,6 +220,8 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
         val isChineseSystem = Locale.getDefault().language == "zh"
         val tlyric = lyricJson.optJSONObject("tlyric")?.optString("lyric").orEmpty()
         val transLines = StructuredLyrics.parseLrc(tlyric)
+        val pronunciation = StructuredLyrics.parseLrc(lyricJson.optJSONObject("romalrc")?.optString("lyric"))
+            .ifEmpty { StructuredLyrics.parseYrc(lyricJson.optJSONObject("yromalrc")?.optString("lyric")) }
         val merged = if (isChineseSystem) StructuredLyrics.merge(original, transLines) else emptyList()
         val lineLyric = StructuredLyrics.toPlainLrc(original)
         val raw = StructuredLyrics.toEnhancedLrc(original)
@@ -226,6 +242,7 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
             lyric = lineLyric,
             rawLyric = raw,
             translationLyric = translation,
+            pronunciationLyric = StructuredLyrics.toPlainLrc(pronunciation).takeIf(String::isNotBlank),
             source = "universal/netease",
             sourceTrackId = songId.toString(),
             format = if (StructuredLyrics.hasWordTiming(original) && yrc.isNotBlank()) LyricFormats.YRC else LyricFormats.LRC

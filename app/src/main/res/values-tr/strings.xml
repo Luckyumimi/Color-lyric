@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="module_description">Şarkı sözlerini ColorOS 17’nin yerleşik Live Alert kapsülünde gösterir.</string>
     <string name="app_language">Uygulama dili</string>
     <string name="app_language_system">Sistem dilini kullan</string>
@@ -61,7 +61,7 @@
     <string name="restart_system_ui_completed">Sistem Arayüzü yeniden başlatıldı</string>
     <string name="restart_system_ui_recommended">Ayarları değiştirdiniz. Değişiklikler görünür olsa bile sağ üstteki düğmeyle Sistem Arayüzü’nü yeniden başlatmanızı öneririz.</string>
     <string name="reset_tuning">Görünüm ayarlarını sıfırla</string>
-    <string name="value_percent">%%%1$d</string>
+    <string name="value_percent">%1$d%%</string>
     <string name="camera_fade">Kamera kenarında bulanıklık</string>
     <string name="preview_title">Kapsül önizlemesi</string>
     <string name="preview_sample">Önizleme örneği</string>
@@ -96,7 +96,7 @@
     <string name="section_reset">Varsayılanlar</string>
     <string name="section_provider">Şarkı sözü sağlayıcıları</string>
     <string name="provider_both_required">İkisini de yükleyin</string>
-    <string name="provider_universal">Universal Player Provider</string>
+    <string name="provider_universal">Evrensel oynatıcı sağlayıcısı</string>
     <string name="provider_installed">Yüklü</string>
     <string name="provider_download">İndir</string>
     <string name="provider_not_checked">Kontrol edilmedi</string>
@@ -137,4 +137,242 @@
     <string name="troubleshoot">Sorun giderme</string>
     <string name="troubleshoot_astraflow_installed">AstraFlow yüklü. LSPosed içinde AstraFlow modülünü devre dışı bırakıp tekrar deneyin.</string>
     <string name="troubleshoot_send_log">AstraFlow bulunamadı. Tanılama günlüğünü dışa aktarın ve yardım almak için %1$s numaralı QQ grubuna gönderin.</string>
+
+    <string name="lyrics_hub_title" tools:ignore="MissingTranslation">Şarkı sözü ayarları</string>
+    <string name="lyrics_provider_page_title">Şarkı sözü sağlayıcıları</string>
+    <string name="lyrics_provider_selection_summary">Şarkı sözü sağlayıcısı edinme yöntemi seçildiğinde kullanılır.</string>
+    <string name="lyrics_provider_builtin">Yerleşik</string>
+    <string name="lyrics_provider_builtin_summary">Oynatıcı kancaları ve seçili çevrimiçi şarkı sözü kaynakları</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo (henüz desteklenmiyor)</string>
+    <string name="lyrics_provider_lyricinfo_summary">Etkin medya oturumunda sunulan lyricInfo bilgisini kullanır</string>
+    <string name="lyrics_provider_lyricon">Lyricon</string>
+    <string name="lyrics_provider_lyricon_summary">Sistem Arayüzü’ndeki Lyricon ana hizmetine abone olur</string>
+    <string name="lyrics_provider_superlyric">SuperLyric</string>
+    <string name="lyrics_provider_superlyric_summary">SuperLyric hizmetine abone olur (API 4, eski 3.x sürümleriyle uyumlu)</string>
+    <string name="lyrics_provider_not_available">Henüz kullanılamıyor</string>
+    <string name="lyrics_hub_current" tools:ignore="MissingTranslation">Şimdi çalıyor</string>
+    <string name="lyrics_hub_no_track" tools:ignore="MissingTranslation">Müzik bekleniyor</string>
+    <string name="lyrics_hub_mode" tools:ignore="MissingTranslation">Şarkı sözü kaynağı</string>
+    <string name="lyrics_hub_direct" tools:ignore="MissingTranslation">Oynatıcıdan</string>
+    <string name="lyrics_hub_network" tools:ignore="MissingTranslation">Çevrimiçi arama</string>
+    <string name="lyrics_hub_provider_mode" tools:ignore="MissingTranslation">Şarkı sözü sağlayıcısı</string>
+    <string name="lyrics_hub_direct_summary" tools:ignore="MissingTranslation">Önce oynatıcıdaki şarkı sözlerini kullanır, yoksa çevrimiçi arar</string>
+    <string name="lyrics_hub_network_summary" tools:ignore="MissingTranslation">Etkin kaynaklarda parça adı, sanatçı ve süreye göre arar</string>
+    <string name="lyrics_hub_manage" tools:ignore="MissingTranslation">Kitaplık</string>
+    <string name="lyrics_hub_recent" tools:ignore="MissingTranslation">Son şarkı sözleri</string>
+    <string name="lyrics_hub_search" tools:ignore="MissingTranslation">Şarkı sözü ara</string>
+    <string name="lyrics_hub_cache" tools:ignore="MissingTranslation">Şarkı sözü önbelleği</string>
+    <string name="lyrics_hub_settings" tools:ignore="MissingTranslation">Yapay zekâ çevirisi</string>
+    <string name="lyrics_hub_players" tools:ignore="MissingTranslation">Oynatıcılar</string>
+    <string name="lyrics_hub_players_summary" tools:ignore="MissingTranslation">Şarkı sözü sağlayabilecek oynatıcıları seçin</string>
+    <string name="lyrics_hub_sources" tools:ignore="MissingTranslation">Şarkı sözü önceliği</string>
+    <string name="lyrics_hub_reorder_hint" tools:ignore="MissingTranslation">Kaynakları seçin ve sıralamak için tutamacı basılı tutun. Seçilmeyen kaynaklar otomatik ve elle aramaya dahil edilmez.</string>
+    <string name="lyrics_hub_no_sources" tools:ignore="MissingTranslation">Şarkı sözü kaynağı seçilmedi</string>
+    <string name="lyrics_hub_choose_sources" tools:ignore="MissingTranslation">Şarkı sözü aramak için kaynakları seçin</string>
+    <string name="lyrics_hub_drag_handle" tools:ignore="MissingTranslation">Sıralamak için basılı tutun</string>
+    <string name="lyrics_hub_move_up" tools:ignore="MissingTranslation">Yukarı taşı</string>
+    <string name="lyrics_hub_move_down" tools:ignore="MissingTranslation">Aşağı taşı</string>
+    <string name="lyrics_hub_all_sources" tools:ignore="MissingTranslation">Tüm kaynaklar</string>
+    <string name="lyrics_hub_all_results" tools:ignore="MissingTranslation">Tümü</string>
+    <string name="lyrics_hub_bound_players" tools:ignore="MissingTranslation">Seçili oynatıcılar</string>
+    <string name="lyrics_hub_view_all" tools:ignore="MissingTranslation">Tümünü gör</string>
+    <string name="lyrics_hub_clear_search" tools:ignore="MissingTranslation">Aramayı temizle</string>
+    <string name="lyrics_hub_apple_network_notice" tools:ignore="MissingTranslation">Resmî şarkı sözleri yoksa Apple Music kaynağı Better Lyrics ve Paxsenix’i de kullanabilir.</string>
+    <string name="lyrics_hub_apple" tools:ignore="MissingTranslation">Apple Music</string>
+    <string name="lyrics_hub_auto_translate" tools:ignore="MissingTranslation">Yapay zekâyla şarkı sözü çevirisi</string>
+    <string name="lyrics_hub_auto_translate_description" tools:ignore="MissingTranslation">Kaynakta hedef dilde çeviri yoksa satır zamanlamalı çeviri oluşturur</string>
+    <string name="lyrics_hub_auto_translate_lang" tools:ignore="MissingTranslation">Hedef dil</string>
+    <string name="lyrics_hub_auto_translate_lang_system" tools:ignore="MissingTranslation">Sistem dilini kullan</string>
+    <string name="lyrics_hub_official" tools:ignore="MissingTranslation">Apple Music resmî şarkı sözleri</string>
+    <string name="lyrics_hub_storefront" tools:ignore="MissingTranslation">Katalog bölgesi</string>
+    <string name="lyrics_hub_storefront_auto" tools:ignore="MissingTranslation">Hesabı kullan</string>
+    <string name="lyrics_hub_storefront_custom" tools:ignore="MissingTranslation">Başka bir bölge kodu girin</string>
+    <string name="lyrics_hub_login" tools:ignore="MissingTranslation">Apple Music’e giriş yap</string>
+    <string name="lyrics_hub_signed_in" tools:ignore="MissingTranslation">Oturum açıldı</string>
+    <string name="lyrics_hub_sign_in_expired" tools:ignore="MissingTranslation">Oturum süresi doldu; yeniden giriş yapın</string>
+    <string name="lyrics_hub_no_subscription" tools:ignore="MissingTranslation">Apple Music aboneliği kullanılamıyor</string>
+    <string name="lyrics_hub_signed_out" tools:ignore="MissingTranslation">Oturum açılmadı</string>
+    <string name="lyrics_hub_sign_out" tools:ignore="MissingTranslation">Oturumu kapat</string>
+    <string name="lyrics_hub_disabled" tools:ignore="MissingTranslation">Devre dışı</string>
+    <string name="lyrics_hub_priority" tools:ignore="MissingTranslation">Öncelik %1$d</string>
+    <string name="lyrics_hub_back" tools:ignore="MissingTranslation">Geri</string>
+    <string name="lyrics_hub_empty" tools:ignore="MissingTranslation">Henüz bir şey yok</string>
+    <string name="lyrics_hub_duration_unknown" tools:ignore="MissingTranslation">Bilinmiyor</string>
+    <string name="lyrics_hub_word_timed_tag" tools:ignore="MissingTranslation">Kelime zamanlamalı</string>
+    <string name="lyrics_hub_no_lyrics_tag" tools:ignore="MissingTranslation">Şarkı sözü yok</string>
+    <string name="lyrics_hub_search_hint" tools:ignore="MissingTranslation">Şarkı veya sanatçı</string>
+    <string name="lyrics_hub_search_action" tools:ignore="MissingTranslation">Ara</string>
+    <string name="lyrics_hub_searching" tools:ignore="MissingTranslation">Aranıyor…</string>
+    <string name="lyrics_hub_search_no_results" tools:ignore="MissingTranslation">Şarkı sözü bulunamadı</string>
+    <string name="lyrics_hub_search_candidate_count" tools:ignore="MissingTranslation">%1$d şarkı sözü adayı bulundu</string>
+    <string name="lyrics_hub_search_recognizing" tools:ignore="MissingTranslation">%1$d şarkı sözü adayı tanınıyor…</string>
+    <string name="lyrics_hub_confirm_no_lyrics" tools:ignore="MissingTranslation">Şarkı sözü olmadığını onayla</string>
+    <string name="lyrics_hub_apply" tools:ignore="MissingTranslation">Bu şarkı sözlerini kullan</string>
+    <string name="lyrics_hub_load_more" tools:ignore="MissingTranslation">Daha fazla yükle</string>
+    <string name="lyrics_hub_preview" tools:ignore="MissingTranslation">Şarkı sözlerini görüntüle</string>
+    <string name="lyrics_hub_replace" tools:ignore="MissingTranslation">Şarkı sözlerini değiştir</string>
+    <string name="lyrics_hub_edit" tools:ignore="MissingTranslation">Şarkı sözlerini düzenle</string>
+    <string name="lyrics_hub_delete" tools:ignore="MissingTranslation">Sil</string>
+
+    <string name="lyrics_hub_save" tools:ignore="MissingTranslation">Kaydet</string>
+    <string name="lyrics_hub_original" tools:ignore="MissingTranslation">Orijinal sözler</string>
+    <string name="lyrics_hub_translation_field" tools:ignore="MissingTranslation">Çeviri</string>
+    <string name="lyrics_hub_raw_field" tools:ignore="MissingTranslation">Kelime zamanlaması</string>
+    <string name="lyrics_hub_ttml_field" tools:ignore="MissingTranslation">TTML</string>
+    <string name="lyrics_hub_done" tools:ignore="MissingTranslation">Tamam</string>
+    <string name="lyrics_hub_failed" tools:ignore="MissingTranslation">İstek tamamlanamadı. Şarkı sözlerini ve modül durumunu kontrol edin.</string>
+    <string name="lyrics_mark_no_lyrics_failed" tools:ignore="MissingTranslation">Şarkı sözü yok işareti kaydedilemedi.</string>
+    <string name="lyrics_mark_no_lyrics_module" tools:ignore="MissingTranslation">Şarkı sözü modülü yanıt vermedi. Modülü güncelledikten veya etkinleştirdikten sonra telefonu yeniden başlatın.</string>
+    <string name="lyrics_hub_add_player" tools:ignore="MissingTranslation">Başka oynatıcı ekle</string>
+    <string name="lyrics_hub_find_player" tools:ignore="MissingTranslation">Yüklü uygulama bul</string>
+    <string name="lyrics_hub_package_hint" tools:ignore="MissingTranslation">Uygulama paket adı</string>
+    <string name="lyrics_hub_add" tools:ignore="MissingTranslation">Ekle</string>
+    <string name="lyrics_hub_scope_hint" tools:ignore="MissingTranslation">LSPosed’da System Framework ve System UI’yi etkinleştirin. Oynatıcıların yalnızca medya oturumu sunması yeterlidir.</string>
+    <string name="am_login_hint" tools:ignore="MissingTranslation">Apple sayfasında oturum açın; işlem bitince bu ekran kapanır.</string>
+    <string name="am_login_close" tools:ignore="MissingTranslation">Kapat</string>
+    <string name="am_login_verifying" tools:ignore="MissingTranslation">Doğrulanıyor…</string>
+    <string name="am_login_done" tools:ignore="MissingTranslation">Apple Music oturumu açıldı (%1$s)</string>
+    <string name="am_login_rejected" tools:ignore="MissingTranslation">Apple girişi reddetti. Yeniden deneyin.</string>
+    <string name="am_login_unverified" tools:ignore="MissingTranslation">Oturum bilgileri kaydedildi; doğrulama geçici olarak kullanılamıyor.</string>
+    <string name="app_name" translatable="false">Color lyric</string>
+    <string name="color_lyric_app_name" translatable="false">Color lyric</string>
+    <string name="home_action_needed">İşlem gerekli</string>
+    <string name="home_reboot_title">Telefonu yeniden başlat</string>
+    <string name="home_reboot_after_enable">Modülü etkinleştirip LSPosed’da System UI’yi seçtikten sonra yüklemek için telefonu yeniden başlatın.</string>
+    <string name="home_reboot_after_update">Yeni sürümü yüklemek için modül güncellemesinden sonra telefonu yeniden başlatın.</string>
+    <string name="home_restart_after_settings">Değişiklikleri uygulamak için üst çubuktaki düğmeyle System UI’yi yeniden başlatın.</string>
+    <string name="home_hook_title">System UI kancaları</string>
+    <string name="home_hook_installed">Bu açılışta yüklendi</string>
+    <string name="home_hook_failed">Yüklenemedi. Tanılama kayıtlarını kontrol edin.</string>
+    <string name="home_hook_unconfirmed">System UI başlatma onayı bekleniyor</string>
+    <string name="section_cos16_compat">ColorOS 16 uyumluluğu</string>
+    <string name="cos16_live_alerts_collapse_title">Kapsülün otomatik küçülmesini önle (5 dk.)</string>
+    <string name="cos16_live_alerts_collapse_summary">5 dakika sonra otomatik küçültmeyi kapatmak için ColorOS Live Alerts ayarlarını açın</string>
+    <string name="cos16_open_live_alerts_fallback">Ayarlar → Bildirimler ve Hızlı Ayarlar → Live Alerts’i aç</string>
+    <string name="cos16_aod_lyrics_title">Always-On Display şarkı sözleri</string>
+    <string name="cos16_aod_lyrics_summary">Always-On Display’de kenarlıksız, çok satırlı şarkı sözleri gösterir</string>
+    <string name="cos16_aod_whitelist_title">Always-On Display oynatıcı listesini aç</string>
+    <string name="cos16_aod_whitelist_summary">Tüm müzik oynatıcılarının Always-On Display’de görünmesini sağlar</string>
+    <string name="lyric_tint_wallpaper" translatable="false">Material You</string>
+    <string name="second_row_pronunciation">Telaffuz</string>
+    <string name="reset_tuning_confirmation" tools:ignore="MissingTranslation">Görünüm ayarları varsayılana dönsün mü? Özel şarkı sözü yazı tipi dahil tüm özelleştirmeler silinir.</string>
+    <string name="reset_tuning_confirm" tools:ignore="MissingTranslation">Sıfırla</string>
+    <string name="value_dp" translatable="false">%1$d dp</string>
+    <string name="value_number" translatable="false">%1$d</string>
+    <string name="lyric_japanese_font" tools:ignore="MissingTranslation">Japonca şarkı sözlerinde Japonca karakterleri kullan</string>
+    <string name="custom_lyric_font_hint" tools:ignore="MissingTranslation">Özel yazı tipi seçmek için basılı tutun</string>
+    <string name="custom_lyric_font_active" tools:ignore="MissingTranslation">Özel yazı tipi kullanılıyor</string>
+    <string name="custom_lyric_font" tools:ignore="MissingTranslation">Özel şarkı sözü yazı tipi</string>
+    <string name="custom_lyric_font_restore" tools:ignore="MissingTranslation">Yerleşik yazı tipini geri yükle</string>
+    <string name="custom_lyric_font_change" tools:ignore="MissingTranslation">Başka yazı tipi seç</string>
+    <string name="custom_lyric_font_imported" tools:ignore="MissingTranslation">Özel yazı tipi seçildi</string>
+    <string name="custom_lyric_font_failed" tools:ignore="MissingTranslation">Bu yazı tipi kullanılamadı. Geçerli bir TTF veya OTF dosyası seçin.</string>
+    <string name="lyric_bold" tools:ignore="MissingTranslation">Kalın metin</string>
+    <string name="cos16_debug_enabled" tools:ignore="MissingTranslation">ColorOS 16 arayüz simülasyonu açık</string>
+    <string name="cos16_debug_disabled" tools:ignore="MissingTranslation">ColorOS 16 arayüz simülasyonu kapalı</string>
+    <string name="lyric_tint_texture" tools:ignore="MissingTranslation">Doku</string>
+    <string name="tune_texture_brightness" tools:ignore="MissingTranslation">Doku parlaklığı</string>
+    <string name="tune_texture_contrast" tools:ignore="MissingTranslation">Doku karşıtlığı</string>
+    <string name="tune_texture_saturation" tools:ignore="MissingTranslation">Doku doygunluğu</string>
+    <string name="tune_texture_blur" tools:ignore="MissingTranslation">Doku bulanıklığı</string>
+    <string name="lyrics_hub_apple_account" tools:ignore="MissingTranslation">Apple Music hesabı</string>
+    <string name="lyrics_hub_login_action" tools:ignore="MissingTranslation">Giriş yap</string>
+    <string name="lyrics_hub_relogin" tools:ignore="MissingTranslation">Yeniden giriş yap</string>
+    <string name="lyrics_cache_hook">Kanca</string>
+    <string name="lyrics_cache_online">Çevrimiçi</string>
+    <string name="lyrics_hub_hook_attribution" tools:ignore="MissingTranslation">Kanca | %1$s</string>
+    <string name="lyrics_hub_network_attribution" tools:ignore="MissingTranslation">Çevrimiçi | %1$s</string>
+    <string name="lyrics_hub_clear_cache" tools:ignore="MissingTranslation">Tümünü sil</string>
+    <string name="lyrics_hub_clear_cache_message" tools:ignore="MissingTranslation">Önbellekteki tüm şarkı sözleri silinsin mi? Elle seçilenler korunur.</string>
+    <string name="lyrics_hub_official_description" tools:ignore="MissingTranslation">Etkin bir Apple Music aboneliği gerekir. Kullanılamadığında etkin diğer kaynaklara geçer.</string>
+    <string name="lyrics_tab_settings" tools:ignore="MissingTranslation">Şarkı sözleri</string>
+    <string name="lyricon_config" tools:ignore="MissingTranslation">Lyricon yapılandırması</string>
+    <string name="lyricon_installed" tools:ignore="MissingTranslation">Yüklü sağlayıcılar</string>
+    <string name="lyricon_no_plugins" tools:ignore="MissingTranslation">Lyricon sağlayıcısı bulunamadı</string>
+
+    <string name="lyricon_discover" tools:ignore="MissingTranslation">Sağlayıcıları bul</string>
+    <string name="lyricon_discover_summary" tools:ignore="MissingTranslation">Üst kaynak sağlayıcı deposunu açar. Sağlayıcı bağlantılarını Lyricon Central yönetir.</string>
+    <string name="lyrics_cache_search" tools:ignore="MissingTranslation">Önbellekteki şarkı veya sanatçıları ara</string>
+    <string name="lyrics_cache_retry">Önbelleği yeniden yükle</string>
+    <string name="lyrics_cache_no_matches">Eşleşen şarkı önbellekte yok</string>
+    <string name="lyrics_cache_count" tools:ignore="MissingTranslation">Önbellekte %1$d şarkı</string>
+    <string name="lyricon_catalog" tools:ignore="MissingTranslation">Kullanılabilir sağlayıcılar</string>
+    <string name="lyricon_central_summary" tools:ignore="MissingTranslation">Lyricon Central’ı yükleyip gerekli LSPosed kapsamını etkinleştirin.</string>
+    <string name="lyrics_hub_package_example">örn. com.example.player</string>
+    <string name="lyricon_download" tools:ignore="MissingTranslation">İndir</string>
+    <string name="lyricon_downloading" tools:ignore="MissingTranslation">İndiriliyor…</string>
+    <string name="lyricon_download_failed" tools:ignore="MissingTranslation">Eklenti eklenemedi. Yeniden deneyin.</string>
+    <string name="lyricon_catalog_empty" tools:ignore="MissingTranslation">Uyumlu eklenti yok.</string>
+    <string name="hle_pack_catalog" tools:ignore="MissingTranslation">Sağlayıcı kataloğu</string>
+    <string name="hle_pack_installed" tools:ignore="MissingTranslation">İndirilen eklentiler</string>
+    <string name="hle_pack_empty" tools:ignore="MissingTranslation">İndirilen eklenti yok</string>
+    <string name="hle_pack_added" tools:ignore="MissingTranslation">Eklendi</string>
+    <string name="hle_pack_loading" tools:ignore="MissingTranslation">Eklenti kataloğu yükleniyor…</string>
+    <string name="hle_pack_loading_failed" tools:ignore="MissingTranslation">Katalog yüklenemedi. Yeniden denemek için dokunun.</string>
+    <string name="hle_pack_lsposed_required" tools:ignore="MissingTranslation">Önce LSPosed’da Color lyric’i etkinleştirin.</string>
+    <string name="hle_pack_restart" tools:ignore="MissingTranslation">LSPosed’da oynatıcı kapsamını kontrol edip oynatıcıyı yeniden başlatın.</string>
+    <string name="superlyric_not_installed" tools:ignore="MissingTranslation">Yüklü değil</string>
+    <string name="superlyric_active" tools:ignore="MissingTranslation">Etkin</string>
+    <string name="superlyric_waiting" tools:ignore="MissingTranslation">LSPosed bekleniyor</string>
+    <string name="superlyric_downloading" tools:ignore="MissingTranslation">SuperLyric indiriliyor</string>
+    <string name="superlyric_install" tools:ignore="MissingTranslation">SuperLyric’i yükle</string>
+    <string name="superlyric_download" tools:ignore="MissingTranslation">SuperLyric’i indir</string>
+    <string name="lyrics_ai_base_url" tools:ignore="MissingTranslation">API temel URL’si (HTTPS)</string>
+    <string name="lyrics_ai_key" tools:ignore="MissingTranslation">API anahtarı</string>
+    <string name="lyrics_ai_model" tools:ignore="MissingTranslation">Model kimliği</string>
+    <string name="lyrics_ai_thinking" tools:ignore="MissingTranslation">Akıl yürütme düzeyi</string>
+    <string name="lyrics_ai_thinking_off" tools:ignore="MissingTranslation">Kapalı</string>
+    <string name="lyrics_ai_thinking_low" tools:ignore="MissingTranslation">Düşük</string>
+    <string name="lyrics_ai_thinking_high" tools:ignore="MissingTranslation">Yüksek</string>
+    <string name="lyrics_ai_thinking_max" tools:ignore="MissingTranslation">En yüksek</string>
+    <string name="lyrics_ai_connection" tools:ignore="MissingTranslation">API yapılandırması</string>
+    <string name="lyrics_ai_balance_title" tools:ignore="MissingTranslation">API bakiyesi</string>
+    <string name="lyrics_ai_token_total" tools:ignore="MissingTranslation">Bu cihazdaki toplam: %1$s jeton</string>
+    <string name="lyrics_ai_usage" tools:ignore="MissingTranslation">Kullanım ve bakiye</string>
+    <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Girdi %1$s · Çıktı %2$s</string>
+    <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Kontrol et</string>
+    <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Bakiye kontrol ediliyor…</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Bakiye ve akıl yürütme ayarları için resmî DeepSeek API’si gerekir.</string>
+    <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Bu API anahtarı reddedildi.</string>
+    <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Bakiye kontrol edilemedi. Yeniden deneyin.</string>
+    <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">API çağrıları için bakiye yetersiz</string>
+    <string name="lyrics_ai_prompt" tools:ignore="MissingTranslation">Çeviri istemi</string>
+    <string name="lyrics_ai_reset_prompt" tools:ignore="MissingTranslation">Varsayılan istemi geri yükle</string>
+    <string name="lyrics_ai_cache">Çeviri önbelleği</string>
+    <string name="lyrics_ai_cache_language_unknown" tools:ignore="MissingTranslation">Bilinmeyen dil</string>
+    <string name="lyrics_ai_cache_clear_message">Önbellekteki tüm yapay zekâ çevirileri silinsin mi?</string>
+    <string name="lyrics_ai_save" tools:ignore="MissingTranslation">Kaydet ve etkinleştir</string>
+    <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">DeepSeek’in resmî API’si önerilir. Kısa şarkı sözü çevirileri genellikle az jeton kullanır. Yazarın önerdiği ağ geçidini de kullanabilirsiniz.</string>
+    <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Kaydol</string>
+    <string name="tuning_color_background" tools:ignore="MissingTranslation">Renk ve arka plan</string>
+    <string name="tuning_capsule_layout" tools:ignore="MissingTranslation">Live Alert düzeni</string>
+    <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Ön kamera kenarı geçişi</string>
+    <string name="tuning_playback" tools:ignore="MissingTranslation">Oynatma görünümü</string>
+    <string name="tuning_restore_style" tools:ignore="MissingTranslation">Varsayılan görünümü geri yükle</string>
+    <string name="about_description" tools:ignore="MissingTranslation">ColorOS için Live Alert şarkı sözleri</string>
+    <string name="about_contributors" tools:ignore="MissingTranslation">Katkıda bulunanlar</string>
+    <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Simge tasarımı ve temel özellikler</string>
+    <string name="about_hungnopro_role" tools:ignore="MissingTranslation">ColorOS 16 uyumluluğu ve Vietnamca yerelleştirme</string>
+    <string name="about_project_license" tools:ignore="MissingTranslation">Proje lisansı</string>
+    <string name="about_acknowledgments" tools:ignore="MissingTranslation">Teşekkürler</string>
+    <string name="about_upstream_projects" tools:ignore="MissingTranslation">Üst projeler</string>
+    <string name="about_lyric_sources" tools:ignore="MissingTranslation">Çevrimiçi şarkı sözü kaynakları</string>
+    <string name="about_open_source_libraries" tools:ignore="MissingTranslation">Açık kaynak kitaplıkları</string>
+    <string name="missing_pronunciation_mode">Okunuş yoksa</string>
+    <string name="hle_pack_update">Güncelle</string>
+    <string name="hle_pack_delete">Sil</string>
+    <string name="hle_pack_up_to_date">Zaten güncel</string>
+    <string name="hle_pack_enabled">Etkin</string>
+    <string name="hle_pack_delete_message">%1$s eklentisi silinsin mi?</string>
+    <string name="hle_pack_delete_failed">Eklenti silinemedi. Tekrar deneyin.</string>
+    <string name="native_media_blacklist">Medya engelleme listesi</string>
+    <string name="native_media_blacklist_add">Uygulama paket adlarını girin</string>
+    <string name="native_media_blacklist_hint">Listedeki uygulamalar sistemin medya kapsülünü kullanmaya devam eder.</string>
+    <string name="native_media_blacklist_duplicate">Bu paket zaten listede.</string>
+    <string name="native_media_blacklist_invalid">Geçerli bir Android paket adı girin.</string>
+    <string name="native_media_blacklist_input_hint">Paket adlarını virgülle, boşlukla veya satır sonuyla ayırın.</string>
+    <string name="native_media_blacklist_limit">En fazla %1$d paket kaydedebilirsiniz.</string>
+    <string name="upgrade_provider_title">Eski şarkı sözü sağlayıcısını kapatın</string>
+    <string name="upgrade_provider_message">Güncellemeden önce %1$s açıksa LSPosed → Modüller bölümünden modülü kapatıp telefonu yeniden başlatın.</string>
+    <string name="upgrade_provider_hold">Onaylamak için basılı tutun</string>
 </resources>

@@ -34,6 +34,7 @@ internal object UniversalSnapshotStore {
     const val EXTRA_SNAPSHOT = "extra_snapshot"
     const val EXTRA_ARTWORK = "extra_artwork"
     const val EXTRA_ARTWORK_REVISION = "extra_artwork_revision"
+    const val EXTRA_CACHE_AI = "extra_cache_ai"
     const val EXTRA_CACHE_OPERATION = "extra_cache_operation"
     const val EXTRA_CACHE_KEY = "extra_cache_key"
     const val EXTRA_CACHE_PAYLOAD = "extra_cache_payload"

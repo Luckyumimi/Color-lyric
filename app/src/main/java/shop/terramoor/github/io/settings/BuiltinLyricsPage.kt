@@ -8,12 +8,12 @@ import io.github.suqi8.coui.kmp.basic.topAppBarSearchResults
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 import io.github.andrealtb.coloroslyrics.provider.universal.LyricsSourceConfigStore
+import io.github.andrealtb.coloroslyrics.provider.universal.UniversalFeatureConfig
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -47,10 +47,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -75,7 +76,6 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalAppNetwork
 import io.github.andrealtb.coloroslyrics.provider.universal.NoLyricPolicy
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalLyricHistory
-import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSettingsConstants as Keys
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AppleMusicAuth
 import io.github.andrealtb.coloroslyrics.provider.universal.api.CandidateLyricsResult
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
@@ -120,6 +120,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
+import java.util.Locale
 import org.json.JSONObject
 import shop.terramoor.github.io.R
 
@@ -129,14 +130,19 @@ internal enum class LyricsSection(@androidx.annotation.StringRes val titleRes: I
     LYRICON_CATALOG(R.string.hle_pack_catalog),
     PLAYERS(R.string.lyrics_hub_players),
     SOURCES(R.string.lyrics_hub_sources),
-    PROCESSING(R.string.lyrics_hub_processing),
     AI_TRANSLATION(R.string.lyrics_hub_auto_translate),
     APPLE(R.string.lyrics_hub_apple),
     SEARCH(R.string.lyrics_hub_search),
     CACHE(R.string.lyrics_hub_cache),
+    AI_CACHE(R.string.lyrics_ai_cache),
+    AI_CACHE_DETAIL(R.string.lyrics_hub_translation_field),
     RECENT(R.string.lyrics_hub_recent),
-    DETAIL(R.string.lyrics_hub_preview),
+    DETAIL(R.string.lyrics_hub_preview);
+
+    val isCacheList get() = this == CACHE || this == AI_CACHE
+    val isAiCache get() = this == AI_CACHE || this == AI_CACHE_DETAIL
 }
+
 private data class LyricsRoute(val section: LyricsSection, val depth: Int)
 
 private val knownPlayers = linkedMapOf(
@@ -183,6 +189,7 @@ internal fun BuiltinLyricsPage(
     dismissClearCache: () -> Unit,
     cacheQuery: String,
     cacheSearchState: TopAppBarSearchState,
+    pageFrame: @Composable (LyricsSection, @Composable () -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -208,7 +215,7 @@ internal fun BuiltinLyricsPage(
     var selectedResultSource by rememberSaveable { mutableStateOf("") }
     var visibleResultCount by rememberSaveable { mutableStateOf(20) }
     var searchGeneration by remember { mutableStateOf(0) }
-    var players by remember { mutableStateOf(InstalledLyricsPlayers.snapshot) }
+    val players by InstalledLyricsPlayers.snapshots.collectAsState()
     val playerRevision by InstalledLyricsPlayers.changes.collectAsState()
     val installed = players.labels
     val apiPlayers = players.apiPlayers
@@ -231,6 +238,7 @@ internal fun BuiltinLyricsPage(
     val markResult by BuiltinLyricsEvents.noLyricsResult.collectAsState()
     var pending by remember { mutableStateOf(false) }
     var requestGeneration by remember { mutableStateOf(0) }
+    var aiCacheRequestId by remember { mutableStateOf(0L) }
     var handledRevision by remember { mutableStateOf(cache.revision) }
     val failedMessage = stringResource(R.string.lyrics_hub_failed)
     val doneMessage = stringResource(R.string.lyrics_hub_done)
@@ -244,7 +252,10 @@ internal fun BuiltinLyricsPage(
                 title: String = "", artist: String = "", durationMs: Long? = null) {
         pending = true
         requestGeneration++
-        BuiltinLyricsEvents.cacheRequest(context, operation, key, payload, offset, title, artist, durationMs)
+        val ai = section.isAiCache
+        aiCacheRequestId = if (ai) android.os.SystemClock.elapsedRealtimeNanos() else 0L
+        BuiltinLyricsEvents.cacheRequest(context, operation, key, payload, offset, title, artist, durationMs,
+            requestId = aiCacheRequestId, ai = ai)
     }
     fun openSearch(title: String, artist: String, durationMs: Long? = null, submitImmediately: Boolean = false,
                    filterDuration: Boolean = false, originKey: String = "") {
@@ -279,21 +290,24 @@ internal fun BuiltinLyricsPage(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    val routeTransition = updateTransition(LyricsRoute(section, navigationDepth), label = "Lyrics navigation")
     LaunchedEffect(section) {
         if (section != LyricsSection.SEARCH) {
             searchGeneration++
+            // Keep the outgoing search list mounted with its results until it has slid away.
+            snapshotFlow { routeTransition.currentState == routeTransition.targetState }.first { it }
             if (!resumeSongSearch) searchSession?.cancel()
             searchSession = null
             searchBusy = false
         }
     }
     LaunchedEffect(section, playerRevision) {
-        if (section == LyricsSection.PLAYERS) players = InstalledLyricsPlayers.load(context)
+        if (section == LyricsSection.PLAYERS) InstalledLyricsPlayers.refresh(context)
     }
     LaunchedEffect(section, cacheTerm) {
-        if (section == LyricsSection.CACHE) {
+        if (section.isCacheList) {
             if (cacheTerm.isNotEmpty()) delay(250)
-            BuiltinLyricsEvents.requestCachePage(context, cacheTerm)
+            BuiltinLyricsEvents.requestCachePage(context, cacheTerm, ai = section.isAiCache)
         }
     }
     LaunchedEffect(cachePage.requestId, cachePage.loading) {
@@ -306,7 +320,11 @@ internal fun BuiltinLyricsPage(
     LaunchedEffect(requestGeneration, pending) {
         if (pending) {
             delay(8_000)
-            if (pending) { pending = false; notify(failedMessage) }
+            if (pending) {
+                pending = false
+                aiCacheRequestId = 0L
+                notify(failedMessage)
+            }
         }
     }
     LaunchedEffect(markRequestId) {
@@ -338,6 +356,16 @@ internal fun BuiltinLyricsPage(
     LaunchedEffect(cache.revision) {
         if (cache.revision <= handledRevision) return@LaunchedEffect
         handledRevision = cache.revision
+        if (cache.ai) {
+            if (aiCacheRequestId == 0L || aiCacheRequestId != cache.requestId) return@LaunchedEffect
+            aiCacheRequestId = 0L
+            if (!section.isAiCache) {
+                pending = false
+                return@LaunchedEffect
+            }
+        } else if (aiCacheRequestId != 0L) {
+            return@LaunchedEffect
+        }
         pending = false
         when (cache.operation) {
             "get", "find" -> {
@@ -355,44 +383,48 @@ internal fun BuiltinLyricsPage(
                     detailTranslation = value.optString("translationLyric").ifBlank { value.optString("transLyric") }
                     detailTtml = value.optString("ttml")
                     editing = false
-                    navigate(LyricsSection.DETAIL)
+                    navigate(if (cache.ai) LyricsSection.AI_CACHE_DETAIL else LyricsSection.DETAIL)
                 }
             }
             "save", "delete", "clear" -> {
                 notify(if (cache.success) doneMessage else failedMessage)
                 if (cache.success) {
-                    if (section != LyricsSection.CACHE) navigate(LyricsSection.CACHE)
-                    else BuiltinLyricsEvents.requestCachePage(context, cacheTerm)
+                    val listSection = if (cache.ai) LyricsSection.AI_CACHE else LyricsSection.CACHE
+                    if (cache.ai && section == LyricsSection.AI_CACHE_DETAIL) navigateBack()
+                    else if (section != listSection) navigate(listSection)
+                    else BuiltinLyricsEvents.requestCachePage(context, cacheTerm, ai = cache.ai)
                 }
             }
             "bind" -> notify(if (cache.success) doneMessage else failedMessage)
         }
     }
-    AnimatedContent(
-        targetState = LyricsRoute(section, navigationDepth),
-        modifier = modifier.fillMaxSize(),
+    routeTransition.AnimatedContent(
+        modifier = modifier.fillMaxSize().clipToBounds(),
+        contentKey = { it.section },
         transitionSpec = {
             val direction = if (targetState.depth >= initialState.depth) 1 else -1
-            (slideInHorizontally(tween(280)) { direction * it / 4 } + fadeIn(tween(220))) togetherWith
-                (slideOutHorizontally(tween(280)) { -direction * it / 4 } + fadeOut(tween(180)))
+            val incoming = slideInHorizontally(tween(280)) { direction * it }
+            val outgoing = slideOutHorizontally(tween(280)) { -direction * it }
+            (incoming togetherWith outgoing).using(null)
         },
-        label = "Lyrics subpages",
     ) { route ->
     pageState.SaveableStateProvider(route.section.name) {
-    if (route.section == LyricsSection.CACHE) {
+    pageFrame(route.section) {
+    if (route.section.isCacheList) {
+        val ai = route.section.isAiCache
         var unfilteredPage by remember { mutableStateOf<BuiltinLyricsEvents.CachePage?>(null) }
         LaunchedEffect(cachePage) {
-            if (cachePage.query.isEmpty()) unfilteredPage = cachePage
+            if (cachePage.ai == ai && cachePage.query.isEmpty()) unfilteredPage = cachePage
         }
-        val currentPage = cachePage.takeIf { it.query == cacheTerm }
-        val totalCached = snapshot["cachedSongs"]?.toIntOrNull()
+        val currentPage = cachePage.takeIf { it.ai == ai && it.query == cacheTerm }
+        val totalCached = snapshot["cachedSongs"]?.toIntOrNull()?.takeUnless { ai }
             ?: unfilteredPage?.total ?: 0
         if (confirmClearCache) {
             val dismiss = dismissClearCache
             SettingsDialog(
                 onDismissRequest = dismiss, destructive = true,
                 title = stringResource(R.string.lyrics_hub_clear_cache),
-                message = stringResource(R.string.lyrics_hub_clear_cache_message),
+                message = stringResource(if (ai) R.string.lyrics_ai_cache_clear_message else R.string.lyrics_hub_clear_cache_message),
                 dismissAction = DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = dismiss),
                 confirmAction = DialogButtonBarAction(stringResource(R.string.lyrics_hub_delete), enabled = !pending, onClick = {
                     dismiss()
@@ -425,7 +457,10 @@ internal fun BuiltinLyricsPage(
                         ) {
                             HubNavigation(row.title, row.artist.takeIf(String::isNotBlank), enabled = !pending,
                                 startAction = { HubTrackCover(row.title, row.artist) },
-                                trailingContent = { LyricSourceTags(row.source) }) { request("get", row.key) }
+                                trailingContent = {
+                                    if (ai) TranslationLanguageTag(row.translationLanguageTag)
+                                    else LyricSourceTags(row.source)
+                                }) { request("get", row.key) }
                         }
                     }
                 }
@@ -433,13 +468,13 @@ internal fun BuiltinLyricsPage(
                     Column(Modifier.padding(top = 8.dp)) {
                         when {
                             page.failed -> HubRow(stringResource(R.string.lyrics_cache_retry), enabled = !pending) {
-                                BuiltinLyricsEvents.requestCachePage(context, cacheTerm, append = page.rows.isNotEmpty())
+                                BuiltinLyricsEvents.requestCachePage(context, cacheTerm, append = page.rows.isNotEmpty(), ai = ai)
                             }
                             page.requestId != 0L && !page.loading && page.rows.isEmpty() ->
                                 SettingSummary(stringResource(if (page.query.isEmpty()) R.string.lyrics_hub_empty else R.string.lyrics_cache_no_matches))
                             page.rows.size < page.total -> HubRow(stringResource(R.string.lyrics_hub_load_more),
                                 enabled = !pending && !page.loading) {
-                                BuiltinLyricsEvents.requestCachePage(context, cacheTerm, append = true)
+                                BuiltinLyricsEvents.requestCachePage(context, cacheTerm, append = true, ai = ai)
                             }
                         }
                     }
@@ -529,7 +564,10 @@ internal fun BuiltinLyricsPage(
                     }
                 }
                 SettingsGroup(stringResource(R.string.lyrics_hub_settings)) {
-                    HubNavigation(stringResource(R.string.lyrics_hub_processing)) { navigate(LyricsSection.PROCESSING) }
+                    HubNavigation(
+                        stringResource(R.string.lyrics_hub_auto_translate),
+                        stringResource(R.string.lyrics_hub_auto_translate_description),
+                    ) { navigate(LyricsSection.AI_TRANSLATION) }
                 }
             }
             LyricsSection.LYRICON -> LyriconConfigPage(onCatalog = { navigate(LyricsSection.LYRICON_CATALOG) })
@@ -556,8 +594,8 @@ internal fun BuiltinLyricsPage(
                             enabled = true,
                             summary = pkg,
                             startAction = {
-                                val icon = remember(pkg, installed) {
-                                    runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(80, 80) }.getOrNull()
+                                val icon by produceState(players.cachedIcon(pkg), pkg, players) {
+                                    value = players.icon(context, pkg)
                                 }
                                 HubCover(icon, 36.dp)
                             },
@@ -595,39 +633,8 @@ internal fun BuiltinLyricsPage(
                     BuiltinLyricsConfig.setSources(context, next)
                 }
             }
-            LyricsSection.PROCESSING -> SettingsPreferenceGroup(null) {
-                item(Keys.KEY_TRANSLATION) {
-                    TactileSwitchPreference(settings.translation, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_TRANSLATION, it); reloadSettings() }, stringResource(R.string.lyrics_hub_translation), true,
-                        summary = stringResource(R.string.lyrics_hub_translation_description))
-                }
-                item(Keys.KEY_AUTO_TRANSLATE) {
-                    HubNavigation(stringResource(R.string.lyrics_hub_auto_translate),
-                        stringResource(R.string.lyrics_hub_auto_translate_description)) { navigate(LyricsSection.AI_TRANSLATION) }
-                }
-                item(Keys.KEY_WORD_TIMING) {
-                    TactileSwitchPreference(settings.wordTiming, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_WORD_TIMING, it); reloadSettings() }, stringResource(R.string.lyrics_hub_word_timing), true,
-                        summary = stringResource(R.string.lyrics_hub_word_timing_description))
-                }
-                item(Keys.KEY_CLOCK_LINE_FALLBACK) {
-                    TactileSwitchPreference(settings.coarseClockFallback, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_CLOCK_LINE_FALLBACK, it); reloadSettings() }, stringResource(R.string.lyrics_hub_coarse_clock), true,
-                        summary = stringResource(R.string.lyrics_hub_coarse_clock_description))
-                }
-                item(Keys.KEY_RAW_LYRIC) {
-                    TactileSwitchPreference(settings.rawLyric, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_RAW_LYRIC, it); reloadSettings() }, stringResource(R.string.lyrics_hub_raw), true,
-                        summary = stringResource(R.string.lyrics_hub_raw_description))
-                }
-                item(R.string.lyrics_hub_ttml_first) {
-                    TactileSwitchPreference(settings.ttmlFirst, { BuiltinLyricsConfig.setTtmlFirst(context, it); reloadSettings() }, stringResource(R.string.lyrics_hub_ttml_first), true,
-                        summary = stringResource(R.string.lyrics_hub_ttml_first_description))
-                }
-                item(Keys.KEY_DEBUG) {
-                    TactileSwitchPreference(settings.debug, { BuiltinLyricsConfig.setBoolean(context, Keys.KEY_DEBUG, it); reloadSettings() }, stringResource(R.string.lyrics_hub_debug), true,
-                        summary = stringResource(R.string.lyrics_hub_debug_description))
-                }
-            }
             LyricsSection.AI_TRANSLATION -> {
-                AiLyricsSettings(context) { reloadSettings() }
-                SettingsPreferenceGroup(null) {
+                AiLyricsSettings(context, onChange = ::reloadSettings, onOpenCache = { navigate(LyricsSection.AI_CACHE) }) {
                     val langCodes = listOf(
                         "auto",
                         "en",
@@ -672,18 +679,16 @@ internal fun BuiltinLyricsPage(
                         "Polski",
                     )
                     val selectedIndex = langCodes.indexOf(settings.autoTranslateLang).coerceAtLeast(0)
-                    item(R.string.lyrics_hub_auto_translate_lang) {
-                        TuningDropdown(
-                            title = stringResource(R.string.lyrics_hub_auto_translate_lang),
-                            items = listOf(stringResource(R.string.lyrics_hub_auto_translate_lang_system)) + langLabels,
-                            selectedIndex = selectedIndex,
-                            enabled = true,
-                            onSelectedIndexChange = {
-                                BuiltinLyricsConfig.setAutoTranslateLang(context, langCodes[it])
-                                reloadSettings()
-                            },
-                        )
-                    }
+                    TuningDropdown(
+                        title = stringResource(R.string.lyrics_hub_auto_translate_lang),
+                        items = listOf(stringResource(R.string.lyrics_hub_auto_translate_lang_system)) + langLabels,
+                        selectedIndex = selectedIndex,
+                        enabled = true,
+                        onSelectedIndexChange = {
+                            BuiltinLyricsConfig.setAutoTranslateLang(context, langCodes[it])
+                            reloadSettings()
+                        },
+                    )
                 }
             }
             LyricsSection.APPLE -> SettingsGroup(null) {
@@ -759,7 +764,7 @@ internal fun BuiltinLyricsPage(
                         val songQuery = listOf(targetTitle, targetArtist).filter(String::isNotBlank).joinToString(" ")
                         val titleHint = targetTitle.takeIf { it.isNotBlank() && term.equals(songQuery, ignoreCase = true) }
                         val target = LyricsSearchTarget(targetTitle.trim(), targetArtist.trim(),
-                            durationFilter?.takeIf { it > 0L }, selectedSources, settings.ttmlFirst)
+                            durationFilter?.takeIf { it > 0L }, selectedSources, UniversalFeatureConfig.TTML_FIRST)
                         val application = context.applicationContext
                         fun newSession(owner: CoroutineScope) = LyricsSearchSession(term, owner,
                             search = { publish ->
@@ -884,7 +889,7 @@ internal fun BuiltinLyricsPage(
                             searchBusy = true
                             val title = targetTitle.ifBlank { row.title }
                             val artist = targetArtist.ifBlank { row.artist }
-                            val preferTtml = settings.ttmlFirst
+                            val preferTtml = UniversalFeatureConfig.TTML_FIRST
                             val generation = searchGeneration
                             val duration = if (targetTitle.isBlank()) row.durationMs else searchTargetDuration
                             scope.launch {
@@ -923,7 +928,7 @@ internal fun BuiltinLyricsPage(
                     }
                 } else if (progress.searched && !searchBusy) SettingSummary(stringResource(R.string.lyrics_hub_search_no_results))
             }
-            LyricsSection.CACHE -> Unit
+            LyricsSection.CACHE, LyricsSection.AI_CACHE -> Unit
             LyricsSection.RECENT -> {
                 val history = remember(snapshot) { UniversalLyricHistory.load(context) }
                 if (history.isEmpty()) SettingSummary(stringResource(R.string.lyrics_hub_empty))
@@ -938,6 +943,22 @@ internal fun BuiltinLyricsPage(
                             startAction = { HubTrackCover(row.title, row.artist) },
                         ) { searchRecentTrack(row) }
                     }
+                }
+            }
+            LyricsSection.AI_CACHE_DETAIL -> {
+                SettingsGroup(null) {
+                    BasicComponent(title = detailTitle, summary = detailArtist.takeIf(String::isNotBlank),
+                        endActions = { SongDurationTag(detailDuration) })
+                    HubDivider()
+                    HubRow(stringResource(R.string.lyrics_hub_delete), enabled = !pending) { request("delete", detailKey) }
+                }
+                SettingsGroup(stringResource(R.string.lyrics_hub_translation_field)) {
+                    Text(detailTranslation, Modifier.padding(16.dp),
+                        color = COUITheme.colorScheme.labelPrimary, style = COUITheme.textStyles.bodyM)
+                }
+                if (detailOriginal.isNotBlank()) SettingsGroup(stringResource(R.string.lyrics_hub_original)) {
+                    Text(detailOriginal, Modifier.padding(16.dp),
+                        color = COUITheme.colorScheme.labelPrimary, style = COUITheme.textStyles.bodyM)
                 }
             }
             LyricsSection.DETAIL -> {
@@ -981,6 +1002,7 @@ internal fun BuiltinLyricsPage(
                 }
             }
         }
+    }
     }
     }
     }
@@ -1290,6 +1312,21 @@ private fun lyricTagColors() = TagViewDefaults.tagViewColors(
     containerColor = COUITheme.colorScheme.labelPrimary.copy(alpha = 0.08f),
     contentColor = COUITheme.colorScheme.labelPrimary,
 )
+
+@Composable
+private fun TranslationLanguageTag(languageTag: String) {
+    val locale = when (languageTag) {
+        "zh-CN" -> Locale.forLanguageTag("zh-Hans")
+        "zh-TW" -> Locale.forLanguageTag("zh-Hant")
+        else -> Locale.forLanguageTag(languageTag)
+    }
+    val displayLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val name = if (locale.language.isBlank()) stringResource(R.string.lyrics_ai_cache_language_unknown)
+        else locale.getDisplayName(displayLocale)
+    Column(modifier = Modifier.widthIn(max = 92.dp), horizontalAlignment = Alignment.End) {
+        TagView(name, colors = lyricTagColors())
+    }
+}
 
 @Composable
 private fun LyricSourceTags(rawSource: String) {

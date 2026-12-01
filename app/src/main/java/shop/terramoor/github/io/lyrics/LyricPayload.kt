@@ -1,5 +1,6 @@
 package shop.terramoor.github.io.lyrics
 
+import io.github.andrealtb.coloroslyrics.provider.universal.api.TtmlLyrics
 import org.json.JSONObject
 import java.text.Normalizer
 import java.util.Locale
@@ -43,6 +44,7 @@ internal object LyricPayload {
             TtmlWords.parse(ttml),
             titles = listOfNotNull(title, payloadTitle.takeIf(String::isNotBlank)),
             artist = artist?.takeIf(String::isNotBlank) ?: payloadArtist,
+            pronunciation = json.text("pronunciationLyric").ifBlank { TtmlLyrics.pronunciationLrc(ttml).orEmpty() },
         )
         return Result(if (timeline == null) Outcome.NO_TIMED_LINES else Outcome.PARSED,
             timeline, lyric.isNotBlank() || raw.isNotBlank(), ttml.isNotBlank())

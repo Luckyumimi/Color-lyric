@@ -3,6 +3,7 @@ package io.github.andrealtb.coloroslyrics.provider.universal.api
 import io.github.andrealtb.coloroslyrics.provider.core.publisher.TtmlPayloadNormalizer
 import io.github.andrealtb.coloroslyrics.provider.parser.ttml.TtmlParser
 import org.w3c.dom.Element
+import org.w3c.dom.Node
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -42,6 +43,7 @@ internal object TtmlLyrics {
             lyric = parsed.plainLrc,
             rawLyric = parsed.enhancedLrc,
             translationLyric = translationLrc(document!!, Locale.getDefault()),
+            pronunciationLyric = pronunciationLrc(document),
             source = source,
             sourceTrackId = sourceTrackId,
             ttml = lane(document),
@@ -93,6 +95,66 @@ internal object TtmlLyrics {
             .joinToString("\n") { "[" + WordTimedLyricConverter.formatMs(it.first) + "]" + it.second }
             .takeIf { it.isNotBlank() }
     }.getOrNull()
+
+    /** The original-language Latin reading, independent of the device language. */
+    fun pronunciationLrc(document: String): String? {
+        if (document.isBlank() || document.length > 262_144) return null
+        return runCatching {
+            val doc = secureFactory().newDocumentBuilder().parse(document.byteInputStream())
+            val starts = mutableMapOf<String, Long>()
+            val rows = sortedMapOf<Long, String>()
+            val paragraphs = doc.getElementsByTagNameNS("*", "p")
+            for (i in 0 until paragraphs.length) {
+                val p = paragraphs.item(i) as Element
+                val start = parseTime(attribute(p, "begin")) ?: continue
+                attribute(p, "key").takeIf(String::isNotEmpty)?.let { starts[it] = start }
+                val spans = p.getElementsByTagNameNS("*", "span")
+                for (j in 0 until spans.length) {
+                    val span = spans.item(j) as Element
+                    if (attribute(span, "role") != "x-roman" || !isLatinTrack(span)) continue
+                    if (generateSequence(span.parentNode) { it.parentNode }.takeWhile { it !== p }
+                            .filterIsInstance<Element>().any { attribute(it, "role") == "x-bg" }) continue
+                    val text = readingText(span)
+                    if (text.isNotBlank()) rows.putIfAbsent(start, text)
+                }
+            }
+            val tracks = doc.getElementsByTagNameNS("*", "transliteration")
+            for (i in 0 until tracks.length) {
+                val track = tracks.item(i) as Element
+                if (!isLatinTrack(track)) continue
+                val texts = track.getElementsByTagNameNS("*", "text")
+                for (j in 0 until texts.length) {
+                    val text = texts.item(j) as Element
+                    val start = starts[attribute(text, "for")] ?: continue
+                    val value = readingText(text)
+                    if (value.isNotBlank()) rows.putIfAbsent(start, value)
+                }
+            }
+            rows.entries.joinToString("\n") { (start, value) ->
+                "[${WordTimedLyricConverter.formatMs(start)}]$value"
+            }.takeIf(String::isNotBlank)
+        }.getOrNull()
+    }
+
+    private fun isLatinTrack(element: Element): Boolean {
+        val script = Locale.forLanguageTag(attribute(element, "lang")).script
+        return script.isEmpty() || script.equals("Latn", ignoreCase = true)
+    }
+
+    private fun readingText(element: Element): String = buildString {
+        fun appendReading(parent: Node) {
+            for (index in 0 until parent.childNodes.length) {
+                val child = parent.childNodes.item(index)
+                if (child is Element) {
+                    if (attribute(child, "role") != "x-bg") appendReading(child)
+                } else if (child.nodeType == Node.TEXT_NODE || child.nodeType == Node.CDATA_SECTION_NODE) {
+                    val value = child.nodeValue.orEmpty()
+                    if (value.isNotBlank() || '\n' !in value) append(value)
+                }
+            }
+        }
+        appendReading(element)
+    }.trim()
 
     private fun headTranslation(
         doc: org.w3c.dom.Document,

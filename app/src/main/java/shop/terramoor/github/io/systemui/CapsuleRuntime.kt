@@ -68,6 +68,7 @@ internal class CapsuleRuntime(
     private var mediaController = WeakReference<Any>(null)
     private var dispatched: StatusBarNotification? = null
     private var media: NativeContract.Media? = null
+    private var mediaOwnerBlocked = false
     private var mediaMissingSince: Long? = null
     private var destroyedToken: MediaSession.Token? = null
     private var session: Session? = null
@@ -154,10 +155,17 @@ internal class CapsuleRuntime(
         if (isCos16Mode && !settings.cos16AodLyrics) {
             aodOverlay.restoreNative()
         }
-        if (!previous.enabled) {
-            startObservation()
-            readMedia()
+        if (!previous.enabled) startObservation()
+        if (previous.nativeMediaPackages != next.nativeMediaPackages &&
+            session?.controller?.packageName in next.nativeMediaPackages
+        ) {
+            if (isCos16Mode) {
+                labels?.target?.capsule?.let(::restoreCapsuleMetrics)
+                aodOverlay.restoreNative()
+            }
+            releaseSession()
         }
+        if (!previous.enabled || previous.nativeMediaPackages != next.nativeMediaPackages) readMedia()
         postRefresh()
         hostView?.invalidate()
     }
@@ -259,7 +267,7 @@ internal class CapsuleRuntime(
     }
 
     private fun ensureSessionForCos16Aod() {
-        if (!isCos16Mode || !settings.enabled || session != null) return
+        if (!isCos16Mode || !settings.enabled || mediaOwnerBlocked || session != null) return
         val appCtx = resolveAppContext() ?: return
         val candidate = media?.takeUnless { it.token == destroyedToken }
         if (candidate != null) {
@@ -285,6 +293,7 @@ internal class CapsuleRuntime(
             c.sessionToken != destroyedToken &&
                 !c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
         } ?: return
+        if (chosen.packageName in settings.nativeMediaPackages) return
         val watch = Session(chosen.sessionToken, chosen)
         session = watch
         chosen.registerCallback(watch, main)
@@ -433,6 +442,7 @@ internal class CapsuleRuntime(
             mediaController.clear()
             dispatched = null
             trace("media callback", "CONTROLLER_RELEASED")
+            mediaOwnerBlocked = false
             clearMediaRetry()
             media = null
             destroyedToken = null
@@ -878,6 +888,7 @@ internal class CapsuleRuntime(
         }
         observer = null
         if (releaseMedia) {
+            mediaOwnerBlocked = false
             releaseSession()
             media = null
         }
@@ -903,6 +914,21 @@ internal class CapsuleRuntime(
             null
         } else {
             host.activeMedia(controller, dispatched) { trace("media", it) }
+        }
+        // Enumerating installed apps is expensive. Match the verified media owner's package
+        // directly so the blacklist check never has to load the application list.
+        val wasBlocked = mediaOwnerBlocked
+        mediaOwnerBlocked = candidate?.owner in settings.nativeMediaPackages
+        if (mediaOwnerBlocked) {
+            if (wasBlocked) return
+            clearMediaRetry()
+            if (isCos16Mode) {
+                labels?.target?.capsule?.let(::restoreCapsuleMetrics)
+                aodOverlay.restoreNative()
+            }
+            releaseSession()
+            media = null
+            return
         }
         val previous = media
         if (candidate == null && previous != null && labels != null) {
@@ -939,6 +965,10 @@ internal class CapsuleRuntime(
     private fun refreshTarget(forceRender: Boolean) {
         layoutChanged = false
         if (!settings.enabled) return
+        if (mediaOwnerBlocked) {
+            setStatus("Native media capsule kept for blacklisted player")
+            return
+        }
         val view = hostView?.takeIf { it.isAttachedToWindow }
         val currentRoot = if (view == null) {
             trace("root", "HOST_NOT_ATTACHED")
@@ -1428,7 +1458,7 @@ internal class CapsuleRuntime(
                         val outcome = if (lines == null) {
                             "[lyrics] ${parsed.outcome}, chars=${nextPayload.length}, LRC=${parsed.hasLrc}, TTML=${parsed.hasTtml}"
                         } else {
-                            "[lyrics] PARSED, chars=${nextPayload.length}, lines=${lines.size}, translated=${lines.count { !it.translation.isNullOrBlank() }}, LRC=${parsed.hasLrc}, TTML=${parsed.hasTtml}"
+                            "[lyrics] PARSED, chars=${nextPayload.length}, lines=${lines.size}, translated=${lines.count { !it.translation.isNullOrBlank() }}, readings=${lines.count { !it.pronunciation.isNullOrBlank() }}, LRC=${parsed.hasLrc}, TTML=${parsed.hasTtml}"
                         }
                         logLyrics(outcome)
                     }

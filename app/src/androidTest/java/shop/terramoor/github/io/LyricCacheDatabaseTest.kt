@@ -109,6 +109,37 @@ class LyricCacheDatabaseTest {
     }
 
     @Test
+    fun translationCacheMigratesAndKeepsDeletesAcrossReopen() = withDatabase { db, legacy ->
+        assertTrue(legacy.mkdir())
+        val oldKey = "a".repeat(64)
+        val newKey = "b".repeat(64)
+        val translated = "[00:01.000]译文"
+        File(legacy, oldKey).writeText(translated)
+        val payload = lyric("New Song").put("translationLyric", translated).put("translationLanguageTag", "zh-CN")
+        LyricCacheDatabase(db, legacyTranslations = legacy).use { cache ->
+            assertEquals(translated, JSONObject(checkNotNull(cache.getByKey(oldKey))).getString("translationLyric"))
+            assertNull(cache.page(0).rows.single().translationLanguageTag)
+            assertTrue(!File(legacy, oldKey).exists())
+            val generation = cache.writeGeneration()
+            assertTrue(cache.removeByKey(oldKey, invalidatePendingWrites = true))
+            cache.putTranslation(oldKey, JSONObject(payload.toString()), generation)
+            assertNull(cache.getByKey(oldKey))
+            cache.putTranslation(newKey, payload, cache.writeGeneration())
+        }
+        LyricCacheDatabase(db, legacyTranslations = legacy).use { cache ->
+            assertNull(cache.getByKey(oldKey))
+            val row = cache.page(0, "new song").rows.single()
+            assertEquals(newKey, row.key)
+            assertEquals("zh-CN", row.translationLanguageTag)
+            assertEquals(translated, JSONObject(checkNotNull(cache.getByKey(newKey))).getString("translationLyric"))
+            val generation = cache.writeGeneration()
+            assertEquals(1, cache.clear().songs)
+            cache.putTranslation(newKey, payload, generation)
+        }
+        LyricCacheDatabase(db, legacyTranslations = legacy).use { cache -> assertEquals(0, cache.page(0).total) }
+    }
+
+    @Test
     fun negativeCacheStopsSuppressingSearchAfterTenMinutes() = withDatabase { db, legacy ->
         var now = 1L
         LyricCacheDatabase(db, legacy) { now }.use { cache ->

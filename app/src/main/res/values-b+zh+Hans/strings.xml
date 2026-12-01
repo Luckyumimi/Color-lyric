@@ -23,7 +23,7 @@
     <string name="lyrics_hub_recent">最近歌词</string>
     <string name="lyrics_hub_search">手动搜索歌词</string>
     <string name="lyrics_hub_cache">歌词缓存</string>
-    <string name="lyrics_hub_settings">获取设置</string>
+    <string name="lyrics_hub_settings">AI翻译</string>
     <string name="lyrics_hub_players">播放器管理</string>
     <string name="lyrics_hub_players_summary">选择允许获取歌词的播放器</string>
     <string name="lyrics_hub_sources">歌词优先级</string>
@@ -39,18 +39,11 @@
     <string name="lyrics_hub_view_all">查看全部</string>
     <string name="lyrics_hub_clear_search">清除搜索内容</string>
     <string name="lyrics_hub_apple_network_notice">Apple Music 源在官方歌词不可用时，也可能通过 Better Lyrics 和 Paxsenix 获取歌词。</string>
-    <string name="lyrics_hub_processing">歌词处理</string>
     <string name="lyrics_hub_apple">Apple Music</string>
-    <string name="lyrics_hub_translation">注入翻译歌词</string>
     <string name="lyrics_hub_auto_translate">AI 翻译歌词</string>
     <string name="lyrics_hub_auto_translate_description">歌词源缺少目标语言译文时，使用 AI 生成逐句译文</string>
     <string name="lyrics_hub_auto_translate_lang">翻译目标语言</string>
     <string name="lyrics_hub_auto_translate_lang_system">跟随系统</string>
-    <string name="lyrics_hub_word_timing">优先使用逐字时间轴</string>
-    <string name="lyrics_hub_coarse_clock">进度粒度粗时自动逐行</string>
-    <string name="lyrics_hub_raw">允许读取 rawLyric</string>
-    <string name="lyrics_hub_ttml_first">TTML 优先</string>
-    <string name="lyrics_hub_debug">输出详细日志</string>
     <string name="lyrics_hub_official">Apple Music 官方歌词</string>
     <string name="lyrics_hub_storefront">曲库地区</string>
     <string name="lyrics_hub_storefront_auto">跟随账号</string>
@@ -104,6 +97,8 @@
     <string name="module_description">在 ColorOS 17 原生流体云内显示歌词。</string>
     <string name="app_language">应用语言</string>
     <string name="app_language_system">跟随系统</string>
+    <string name="app_name" translatable="false">Color lyric</string>
+    <string name="color_lyric_app_name" translatable="false">Color lyric</string>
     <string name="section_capsule">流体云歌词</string>
     <string name="section_connection">模块状态</string>
     <string name="enable_lyrics">启用流体云歌词</string>
@@ -135,16 +130,17 @@
     <string name="home_hook_unconfirmed">等待系统界面报告初始化状态</string>
     <string name="status_failed">读取或保存设置失败</string>
     <string name="status_failed_hint">返回此页重试。如果持续失败，请检查 LSPosed。</string>
-    <string name="section_text_tuning">歌词样式</string>
+    <string name="section_text_tuning">歌词排版</string>
     <string name="section_artwork_tuning">封面背景</string>
     <string name="section_lyric_tint">歌词着色</string>
     <string name="lyric_tint_mode">取色方式</string>
     <string name="lyric_tint_enabled">根据封面着色</string>
     <string name="lyric_tint_median_cut">中位切分</string>
+    <string name="lyric_tint_wallpaper" translatable="false">Material You</string>
     <string name="lyric_tint_oklch">OKLCH 聚类</string>
     <string name="lyric_tint_gradient">渐变取色</string>
     <string name="tune_tint_strength">取色强度</string>
-    <string name="tune_text_details">字号设置</string>
+    <string name="tune_text_details">字体与字号</string>
     <string name="tune_blur_details">模糊设置</string>
     <string name="tune_expanded">已展开</string>
     <string name="tune_collapsed">已收起</string>
@@ -156,7 +152,12 @@
     <string name="second_row_translation">翻译</string>
     <string name="swap_translation">交换原文与译文</string>
     <string name="second_row_lyric">歌词</string>
+    <string name="second_row_pronunciation">读音</string>
     <string name="missing_translation_mode">无译文时</string>
+    <string name="missing_pronunciation_mode">无读音时</string>
+    <string name="hle_pack_update">更新</string>
+    <string name="hle_pack_delete">删除</string>
+    <string name="hle_pack_up_to_date">已经是最新版本</string>
     <string name="missing_translation_single">回退单排歌词</string>
     <string name="missing_translation_double_lyrics">保持双排歌词</string>
     <string name="translation_help">有问题？</string>
@@ -180,7 +181,11 @@
     <string name="restart_system_ui_completed">系统界面已重启</string>
     <string name="restart_system_ui_recommended">我们注意到您刚刚更改了配置，不论改动是否已经实时生效，我们都建议您点击右上角按钮重启系统界面。</string>
     <string name="reset_tuning">重置样式参数</string>
+    <string name="reset_tuning_confirmation">恢复默认样式？当前自定义样式（包括歌词字体）将被清除。</string>
+    <string name="reset_tuning_confirm">确认重置</string>
+    <string name="value_dp" translatable="false">%1$d dp</string>
     <string name="value_percent">%1$d%%</string>
+    <string name="value_number" translatable="false">%1$d</string>
     <string name="camera_fade">边缘模糊渐变</string>
     <string name="preview_title">胶囊预览</string>
     <string name="preview_sample">预览样例</string>
@@ -281,12 +286,6 @@
     <string name="lyrics_hub_network_attribution">网络获取 | %1$s</string>
     <string name="lyrics_hub_clear_cache">全部删除</string>
     <string name="lyrics_hub_clear_cache_message">删除所有缓存的歌词？手动选择的歌词将保留。</string>
-    <string name="lyrics_hub_translation_description">有可用译文时按系统语言匹配。</string>
-    <string name="lyrics_hub_word_timing_description">无逐字时间轴时回退到逐行歌词。</string>
-    <string name="lyrics_hub_coarse_clock_description">播放器进度更新过粗时改用逐行，避免逐字进度跳动。</string>
-    <string name="lyrics_hub_raw_description">歌词源提供逐字歌词时保留逐字时间轴。</string>
-    <string name="lyrics_hub_ttml_first_description">优先查找原生 TTML。转换后的歌词可能缺少演唱者和对唱分侧信息。</string>
-    <string name="lyrics_hub_debug_description">将详细诊断信息输出到 LSPosed 日志。</string>
     <string name="lyrics_hub_official_description">需要有效的 Apple Music 订阅。官方歌词不可用时回退到其他启用的来源。</string>
     <string name="lyrics_tab_settings">歌词</string>
     <string name="lyricon_config">词幕配置</string>
@@ -327,9 +326,12 @@
     <string name="lyrics_ai_thinking_low">低</string>
     <string name="lyrics_ai_thinking_high">高</string>
     <string name="lyrics_ai_thinking_max">最高</string>
+    <string name="lyrics_ai_connection">接口配置</string>
+    <string name="lyrics_ai_balance_title">API 余额</string>
+    <string name="lyrics_ai_token_total">本机累计 %1$s tokens</string>
     <string name="lyrics_ai_usage">用量与余额</string>
-    <string name="lyrics_ai_tokens">本机累计 %1$s tokens（输入 %2$s · 输出 %3$s）</string>
-    <string name="lyrics_ai_check_balance">查询 API 余额</string>
+    <string name="lyrics_ai_tokens">输入 %1$s · 输出 %2$s</string>
+    <string name="lyrics_ai_check_balance">查询</string>
     <string name="lyrics_ai_balance_loading">正在查询余额…</string>
     <string name="lyrics_ai_balance_official">余额查询和思考等级适用于 DeepSeek 官方 API。</string>
     <string name="lyrics_ai_balance_key_invalid">API 密钥校验失败。</string>
@@ -337,7 +339,37 @@
     <string name="lyrics_ai_balance_empty">余额不足，无法调用 API</string>
     <string name="lyrics_ai_prompt">翻译提示词</string>
     <string name="lyrics_ai_reset_prompt">恢复默认提示词</string>
+    <string name="lyrics_ai_cache">翻译缓存</string>
+    <string name="lyrics_ai_cache_language_unknown">语言未知</string>
+    <string name="lyrics_ai_cache_clear_message">删除所有已缓存的 AI 译文？</string>
     <string name="lyrics_ai_save">保存并启用</string>
     <string name="lyrics_ai_recommendation">推荐使用 DeepSeek 官方 API。歌词翻译通常用量很少，也可使用作者推荐的中转站。</string>
     <string name="lyrics_ai_register">点击注册</string>
+    <string name="tuning_color_background">颜色与背景</string>
+    <string name="tuning_capsule_layout">流体云布局</string>
+    <string name="tuning_camera_fade">前摄边缘模糊</string>
+    <string name="tuning_playback">播放表现</string>
+    <string name="tuning_restore_style">恢复默认样式</string>
+    <string name="about_description">在 ColorOS 流体云中显示歌词</string>
+    <string name="about_contributors">贡献者</string>
+    <string name="about_luckyumimi_role">图标设计与基础功能</string>
+    <string name="about_hungnopro_role">ColorOS 16 适配与越南语本地化</string>
+    <string name="about_project_license">项目许可证</string>
+    <string name="about_acknowledgments">鸣谢</string>
+    <string name="about_upstream_projects">上游项目</string>
+    <string name="about_lyric_sources">在线歌词来源</string>
+    <string name="about_open_source_libraries">开源依赖</string>
+    <string name="hle_pack_enabled">启用</string>
+    <string name="hle_pack_delete_message">删除 %1$s 插件？</string>
+    <string name="hle_pack_delete_failed">无法删除插件，请重试。</string>
+    <string name="native_media_blacklist">流体云黑名单</string>
+    <string name="native_media_blacklist_add">填写应用包名</string>
+    <string name="native_media_blacklist_hint">列表中的应用保留系统原生流体云。</string>
+    <string name="native_media_blacklist_duplicate">此包名已在黑名单中。</string>
+    <string name="native_media_blacklist_invalid">请输入有效的 Android 包名。</string>
+    <string name="native_media_blacklist_input_hint">多个包名用逗号、空格或换行分隔。</string>
+    <string name="native_media_blacklist_limit">最多可保存 %1$d 个包名。</string>
+    <string name="upgrade_provider_title">关闭旧版歌词 Provider</string>
+    <string name="upgrade_provider_message">如果升级前已启用「%1$s」，请打开 LSPosed → 模块，关闭该模块后重启手机，避免两个来源同时提供歌词。</string>
+    <string name="upgrade_provider_hold">长按确认</string>
 </resources>

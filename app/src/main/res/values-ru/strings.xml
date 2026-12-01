@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="module_description">Показывает тексты песен во встроенной капсуле Live Alert в ColorOS 17.</string>
     <string name="app_language">Язык приложения</string>
     <string name="app_language_system">Язык системы</string>
@@ -96,7 +96,7 @@
     <string name="section_reset">По умолчанию</string>
     <string name="section_provider">Источники текстов</string>
     <string name="provider_both_required">Установите оба</string>
-    <string name="provider_universal">Universal Player Provider</string>
+    <string name="provider_universal">Универсальный провайдер плеера</string>
     <string name="provider_installed">Установлен</string>
     <string name="provider_download">Скачать</string>
     <string name="provider_not_checked">Не проверено</string>
@@ -137,4 +137,242 @@
     <string name="troubleshoot">Устранение неполадок</string>
     <string name="troubleshoot_astraflow_installed">AstraFlow установлен. Отключите модуль AstraFlow в LSPosed и попробуйте снова.</string>
     <string name="troubleshoot_send_log">AstraFlow не найден. Экспортируйте журнал диагностики и отправьте его в группу QQ %1$s, чтобы получить помощь.</string>
+
+    <string name="lyrics_hub_title" tools:ignore="MissingTranslation">Настройки текстов песен</string>
+    <string name="lyrics_provider_page_title">Источники текстов песен</string>
+    <string name="lyrics_provider_selection_summary">Используется, если выбран способ получения «Источник текстов песен».</string>
+    <string name="lyrics_provider_builtin">Встроенный</string>
+    <string name="lyrics_provider_builtin_summary">Хуки плееров и выбранные онлайн-источники текстов</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo (пока не поддерживается)</string>
+    <string name="lyrics_provider_lyricinfo_summary">Использует lyricInfo из активного медиасеанса</string>
+    <string name="lyrics_provider_lyricon">Lyricon</string>
+    <string name="lyrics_provider_lyricon_summary">Подключается к основному сервису Lyricon в системном интерфейсе</string>
+    <string name="lyrics_provider_superlyric">SuperLyric</string>
+    <string name="lyrics_provider_superlyric_summary">Подключается к сервису SuperLyric (API 4, совместимость с прежними версиями 3.x)</string>
+    <string name="lyrics_provider_not_available">Пока недоступно</string>
+    <string name="lyrics_hub_current" tools:ignore="MissingTranslation">Сейчас играет</string>
+    <string name="lyrics_hub_no_track" tools:ignore="MissingTranslation">Ожидание музыки</string>
+    <string name="lyrics_hub_mode" tools:ignore="MissingTranslation">Источник текста</string>
+    <string name="lyrics_hub_direct" tools:ignore="MissingTranslation">Из плеера</string>
+    <string name="lyrics_hub_network" tools:ignore="MissingTranslation">Поиск в интернете</string>
+    <string name="lyrics_hub_provider_mode" tools:ignore="MissingTranslation">Источник текстов песен</string>
+    <string name="lyrics_hub_direct_summary" tools:ignore="MissingTranslation">Сначала использует текст из плеера, а при его отсутствии ищет в интернете</string>
+    <string name="lyrics_hub_network_summary" tools:ignore="MissingTranslation">Ищет в выбранных источниках по названию, исполнителю и длительности</string>
+    <string name="lyrics_hub_manage" tools:ignore="MissingTranslation">Библиотека</string>
+    <string name="lyrics_hub_recent" tools:ignore="MissingTranslation">Недавние тексты</string>
+    <string name="lyrics_hub_search" tools:ignore="MissingTranslation">Поиск текстов</string>
+    <string name="lyrics_hub_cache" tools:ignore="MissingTranslation">Кэш текстов песен</string>
+    <string name="lyrics_hub_settings" tools:ignore="MissingTranslation">Перевод ИИ</string>
+    <string name="lyrics_hub_players" tools:ignore="MissingTranslation">Плееры</string>
+    <string name="lyrics_hub_players_summary" tools:ignore="MissingTranslation">Выберите плееры, которые могут передавать тексты песен</string>
+    <string name="lyrics_hub_sources" tools:ignore="MissingTranslation">Приоритет источников</string>
+    <string name="lyrics_hub_reorder_hint" tools:ignore="MissingTranslation">Выберите источники и удерживайте значок, чтобы изменить порядок. Не выбранные источники не участвуют в автоматическом и ручном поиске.</string>
+    <string name="lyrics_hub_no_sources" tools:ignore="MissingTranslation">Источники текстов не выбраны</string>
+    <string name="lyrics_hub_choose_sources" tools:ignore="MissingTranslation">Выберите источники для поиска текстов песен</string>
+    <string name="lyrics_hub_drag_handle" tools:ignore="MissingTranslation">Удерживайте, чтобы изменить порядок</string>
+    <string name="lyrics_hub_move_up" tools:ignore="MissingTranslation">Переместить вверх</string>
+    <string name="lyrics_hub_move_down" tools:ignore="MissingTranslation">Переместить вниз</string>
+    <string name="lyrics_hub_all_sources" tools:ignore="MissingTranslation">Все источники</string>
+    <string name="lyrics_hub_all_results" tools:ignore="MissingTranslation">Все</string>
+    <string name="lyrics_hub_bound_players" tools:ignore="MissingTranslation">Выбранные плееры</string>
+    <string name="lyrics_hub_view_all" tools:ignore="MissingTranslation">Показать все</string>
+    <string name="lyrics_hub_clear_search" tools:ignore="MissingTranslation">Очистить поиск</string>
+    <string name="lyrics_hub_apple_network_notice" tools:ignore="MissingTranslation">Если официальные тексты недоступны, источник Apple Music может также использовать Better Lyrics и Paxsenix.</string>
+    <string name="lyrics_hub_apple" tools:ignore="MissingTranslation">Apple Music</string>
+    <string name="lyrics_hub_auto_translate" tools:ignore="MissingTranslation">Перевод текстов песен с помощью ИИ</string>
+    <string name="lyrics_hub_auto_translate_description" tools:ignore="MissingTranslation">Создаёт построчный перевод с синхронизацией, если у источника нет перевода на нужный язык</string>
+    <string name="lyrics_hub_auto_translate_lang" tools:ignore="MissingTranslation">Язык перевода</string>
+    <string name="lyrics_hub_auto_translate_lang_system" tools:ignore="MissingTranslation">Как в системе</string>
+    <string name="lyrics_hub_official" tools:ignore="MissingTranslation">Официальные тексты Apple Music</string>
+    <string name="lyrics_hub_storefront" tools:ignore="MissingTranslation">Регион каталога</string>
+    <string name="lyrics_hub_storefront_auto" tools:ignore="MissingTranslation">Как в аккаунте</string>
+    <string name="lyrics_hub_storefront_custom" tools:ignore="MissingTranslation">Ввести другой код региона</string>
+    <string name="lyrics_hub_login" tools:ignore="MissingTranslation">Войти в Apple Music</string>
+    <string name="lyrics_hub_signed_in" tools:ignore="MissingTranslation">Вход выполнен</string>
+    <string name="lyrics_hub_sign_in_expired" tools:ignore="MissingTranslation">Срок действия входа истёк, войдите снова</string>
+    <string name="lyrics_hub_no_subscription" tools:ignore="MissingTranslation">Подписка Apple Music недоступна</string>
+    <string name="lyrics_hub_signed_out" tools:ignore="MissingTranslation">Вы не вошли</string>
+    <string name="lyrics_hub_sign_out" tools:ignore="MissingTranslation">Выйти</string>
+    <string name="lyrics_hub_disabled" tools:ignore="MissingTranslation">Отключено</string>
+    <string name="lyrics_hub_priority" tools:ignore="MissingTranslation">Приоритет %1$d</string>
+    <string name="lyrics_hub_back" tools:ignore="MissingTranslation">Назад</string>
+    <string name="lyrics_hub_empty" tools:ignore="MissingTranslation">Пока пусто</string>
+    <string name="lyrics_hub_duration_unknown" tools:ignore="MissingTranslation">Неизвестно</string>
+    <string name="lyrics_hub_word_timed_tag" tools:ignore="MissingTranslation">Пословная синхронизация</string>
+    <string name="lyrics_hub_no_lyrics_tag" tools:ignore="MissingTranslation">Нет текста</string>
+    <string name="lyrics_hub_search_hint" tools:ignore="MissingTranslation">Песня или исполнитель</string>
+    <string name="lyrics_hub_search_action" tools:ignore="MissingTranslation">Найти</string>
+    <string name="lyrics_hub_searching" tools:ignore="MissingTranslation">Поиск…</string>
+    <string name="lyrics_hub_search_no_results" tools:ignore="MissingTranslation">Тексты не найдены</string>
+    <string name="lyrics_hub_search_candidate_count" tools:ignore="MissingTranslation">Найдено вариантов текста: %1$d</string>
+    <string name="lyrics_hub_search_recognizing" tools:ignore="MissingTranslation">Распознавание вариантов текста: %1$d…</string>
+    <string name="lyrics_hub_confirm_no_lyrics" tools:ignore="MissingTranslation">Подтвердить отсутствие текста</string>
+    <string name="lyrics_hub_apply" tools:ignore="MissingTranslation">Использовать этот текст</string>
+    <string name="lyrics_hub_load_more" tools:ignore="MissingTranslation">Загрузить ещё</string>
+    <string name="lyrics_hub_preview" tools:ignore="MissingTranslation">Просмотр текста</string>
+    <string name="lyrics_hub_replace" tools:ignore="MissingTranslation">Заменить текст</string>
+    <string name="lyrics_hub_edit" tools:ignore="MissingTranslation">Изменить текст</string>
+    <string name="lyrics_hub_delete" tools:ignore="MissingTranslation">Удалить</string>
+
+    <string name="lyrics_hub_save" tools:ignore="MissingTranslation">Сохранить</string>
+    <string name="lyrics_hub_original" tools:ignore="MissingTranslation">Исходный текст</string>
+    <string name="lyrics_hub_translation_field" tools:ignore="MissingTranslation">Перевод</string>
+    <string name="lyrics_hub_raw_field" tools:ignore="MissingTranslation">Пословная синхронизация</string>
+    <string name="lyrics_hub_ttml_field" tools:ignore="MissingTranslation">TTML</string>
+    <string name="lyrics_hub_done" tools:ignore="MissingTranslation">Готово</string>
+    <string name="lyrics_hub_failed" tools:ignore="MissingTranslation">Не удалось выполнить запрос. Проверьте текст песни и состояние модуля.</string>
+    <string name="lyrics_mark_no_lyrics_failed" tools:ignore="MissingTranslation">Не удалось сохранить отметку об отсутствии текста.</string>
+    <string name="lyrics_mark_no_lyrics_module" tools:ignore="MissingTranslation">Модуль текстов песен не ответил. Перезагрузите телефон после обновления или включения модуля.</string>
+    <string name="lyrics_hub_add_player" tools:ignore="MissingTranslation">Добавить плеер</string>
+    <string name="lyrics_hub_find_player" tools:ignore="MissingTranslation">Найти установленное приложение</string>
+    <string name="lyrics_hub_package_hint" tools:ignore="MissingTranslation">Имя пакета приложения</string>
+    <string name="lyrics_hub_add" tools:ignore="MissingTranslation">Добавить</string>
+    <string name="lyrics_hub_scope_hint" tools:ignore="MissingTranslation">Включите System Framework и System UI в LSPosed. Плеерам достаточно предоставлять медиасеанс.</string>
+    <string name="am_login_hint" tools:ignore="MissingTranslation">Войдите на странице Apple; после завершения это окно закроется.</string>
+    <string name="am_login_close" tools:ignore="MissingTranslation">Закрыть</string>
+    <string name="am_login_verifying" tools:ignore="MissingTranslation">Проверка…</string>
+    <string name="am_login_done" tools:ignore="MissingTranslation">Вход в Apple Music выполнен (%1$s)</string>
+    <string name="am_login_rejected" tools:ignore="MissingTranslation">Apple отклонила вход. Попробуйте ещё раз.</string>
+    <string name="am_login_unverified" tools:ignore="MissingTranslation">Данные входа сохранены, но проверка временно недоступна.</string>
+    <string name="app_name" translatable="false">Color lyric</string>
+    <string name="color_lyric_app_name" translatable="false">Color lyric</string>
+    <string name="home_action_needed">Требуется действие</string>
+    <string name="home_reboot_title">Перезагрузите телефон</string>
+    <string name="home_reboot_after_enable">После включения модуля и выбора System UI в LSPosed перезагрузите телефон, чтобы загрузить модуль.</string>
+    <string name="home_reboot_after_update">После обновления модуля перезагрузите телефон, чтобы загрузить новую версию.</string>
+    <string name="home_restart_after_settings">Нажмите кнопку на верхней панели, чтобы перезапустить System UI и применить изменения.</string>
+    <string name="home_hook_title">Хуки System UI</string>
+    <string name="home_hook_installed">Установлено при этой загрузке</string>
+    <string name="home_hook_failed">Не удалось установить. Проверьте диагностику.</string>
+    <string name="home_hook_unconfirmed">Ожидание подтверждения инициализации от System UI</string>
+    <string name="section_cos16_compat">Совместимость с ColorOS 16</string>
+    <string name="cos16_live_alerts_collapse_title">Запретить автоматическое сворачивание капсулы (5 мин)</string>
+    <string name="cos16_live_alerts_collapse_summary">Откройте настройки Live Alerts в ColorOS и отключите автоматическое уменьшение через 5 минут</string>
+    <string name="cos16_open_live_alerts_fallback">Открыть «Настройки» → «Уведомления и быстрые настройки» → Live Alerts</string>
+    <string name="cos16_aod_lyrics_title">Текст песни на Always-On Display</string>
+    <string name="cos16_aod_lyrics_summary">Показывает многострочный текст без рамки на Always-On Display</string>
+    <string name="cos16_aod_whitelist_title">Разблокировать список плееров для Always-On Display</string>
+    <string name="cos16_aod_whitelist_summary">Разрешает отображение всех музыкальных плееров на Always-On Display</string>
+    <string name="lyric_tint_wallpaper" translatable="false">Material You</string>
+    <string name="second_row_pronunciation">Произношение</string>
+    <string name="reset_tuning_confirmation" tools:ignore="MissingTranslation">Восстановить настройки оформления по умолчанию? Будут удалены ваши настройки, включая пользовательский шрифт текста песен.</string>
+    <string name="reset_tuning_confirm" tools:ignore="MissingTranslation">Сбросить</string>
+    <string name="value_dp" translatable="false">%1$d dp</string>
+    <string name="value_number" translatable="false">%1$d</string>
+    <string name="lyric_japanese_font" tools:ignore="MissingTranslation">Использовать японские глифы в текстах песен на японском</string>
+    <string name="custom_lyric_font_hint" tools:ignore="MissingTranslation">Нажмите и удерживайте, чтобы выбрать свой шрифт</string>
+    <string name="custom_lyric_font_active" tools:ignore="MissingTranslation">Используется свой шрифт</string>
+    <string name="custom_lyric_font" tools:ignore="MissingTranslation">Свой шрифт текста песен</string>
+    <string name="custom_lyric_font_restore" tools:ignore="MissingTranslation">Восстановить встроенный шрифт</string>
+    <string name="custom_lyric_font_change" tools:ignore="MissingTranslation">Выбрать другой шрифт</string>
+    <string name="custom_lyric_font_imported" tools:ignore="MissingTranslation">Выбран свой шрифт</string>
+    <string name="custom_lyric_font_failed" tools:ignore="MissingTranslation">Не удалось использовать этот шрифт. Выберите файл TTF или OTF.</string>
+    <string name="lyric_bold" tools:ignore="MissingTranslation">Жирный текст</string>
+    <string name="cos16_debug_enabled" tools:ignore="MissingTranslation">Симуляция интерфейса ColorOS 16 включена</string>
+    <string name="cos16_debug_disabled" tools:ignore="MissingTranslation">Симуляция интерфейса ColorOS 16 выключена</string>
+    <string name="lyric_tint_texture" tools:ignore="MissingTranslation">Текстура</string>
+    <string name="tune_texture_brightness" tools:ignore="MissingTranslation">Яркость текстуры</string>
+    <string name="tune_texture_contrast" tools:ignore="MissingTranslation">Контрастность текстуры</string>
+    <string name="tune_texture_saturation" tools:ignore="MissingTranslation">Насыщенность текстуры</string>
+    <string name="tune_texture_blur" tools:ignore="MissingTranslation">Размытие текстуры</string>
+    <string name="lyrics_hub_apple_account" tools:ignore="MissingTranslation">Аккаунт Apple Music</string>
+    <string name="lyrics_hub_login_action" tools:ignore="MissingTranslation">Войти</string>
+    <string name="lyrics_hub_relogin" tools:ignore="MissingTranslation">Войти снова</string>
+    <string name="lyrics_cache_hook">Хук</string>
+    <string name="lyrics_cache_online">Онлайн</string>
+    <string name="lyrics_hub_hook_attribution" tools:ignore="MissingTranslation">Хук | %1$s</string>
+    <string name="lyrics_hub_network_attribution" tools:ignore="MissingTranslation">Онлайн | %1$s</string>
+    <string name="lyrics_hub_clear_cache" tools:ignore="MissingTranslation">Удалить всё</string>
+    <string name="lyrics_hub_clear_cache_message" tools:ignore="MissingTranslation">Удалить весь кэш текстов песен? Тексты, выбранные вручную, останутся.</string>
+    <string name="lyrics_hub_official_description" tools:ignore="MissingTranslation">Требуется активная подписка Apple Music. Если она недоступна, используются другие включённые источники.</string>
+    <string name="lyrics_tab_settings" tools:ignore="MissingTranslation">Тексты</string>
+    <string name="lyricon_config" tools:ignore="MissingTranslation">Настройки Lyricon</string>
+    <string name="lyricon_installed" tools:ignore="MissingTranslation">Установленные источники</string>
+    <string name="lyricon_no_plugins" tools:ignore="MissingTranslation">Источники Lyricon не найдены</string>
+
+    <string name="lyricon_discover" tools:ignore="MissingTranslation">Найти источники</string>
+    <string name="lyricon_discover_summary" tools:ignore="MissingTranslation">Открывает репозиторий исходных источников. Lyricon Central управляет подключениями.</string>
+    <string name="lyrics_cache_search" tools:ignore="MissingTranslation">Поиск песен или исполнителей в кэше</string>
+    <string name="lyrics_cache_retry">Повторить загрузку кэша</string>
+    <string name="lyrics_cache_no_matches">В кэше нет подходящих песен</string>
+    <string name="lyrics_cache_count" tools:ignore="MissingTranslation">Песен в кэше: %1$d</string>
+    <string name="lyricon_catalog" tools:ignore="MissingTranslation">Доступные источники</string>
+    <string name="lyricon_central_summary" tools:ignore="MissingTranslation">Установите Lyricon Central и включите необходимую область действия LSPosed.</string>
+    <string name="lyrics_hub_package_example">например: com.example.player</string>
+    <string name="lyricon_download" tools:ignore="MissingTranslation">Скачать</string>
+    <string name="lyricon_downloading" tools:ignore="MissingTranslation">Загрузка…</string>
+    <string name="lyricon_download_failed" tools:ignore="MissingTranslation">Не удалось добавить плагин. Попробуйте ещё раз.</string>
+    <string name="lyricon_catalog_empty" tools:ignore="MissingTranslation">Совместимые плагины отсутствуют.</string>
+    <string name="hle_pack_catalog" tools:ignore="MissingTranslation">Каталог источников</string>
+    <string name="hle_pack_installed" tools:ignore="MissingTranslation">Загруженные плагины</string>
+    <string name="hle_pack_empty" tools:ignore="MissingTranslation">Плагины не загружены</string>
+    <string name="hle_pack_added" tools:ignore="MissingTranslation">Добавлено</string>
+    <string name="hle_pack_loading" tools:ignore="MissingTranslation">Загрузка каталога плагинов…</string>
+    <string name="hle_pack_loading_failed" tools:ignore="MissingTranslation">Не удалось загрузить каталог. Нажмите, чтобы повторить.</string>
+    <string name="hle_pack_lsposed_required" tools:ignore="MissingTranslation">Сначала включите Color lyric в LSPosed.</string>
+    <string name="hle_pack_restart" tools:ignore="MissingTranslation">Проверьте область действия плеера в LSPosed, затем перезапустите его.</string>
+    <string name="superlyric_not_installed" tools:ignore="MissingTranslation">Не установлено</string>
+    <string name="superlyric_active" tools:ignore="MissingTranslation">Активно</string>
+    <string name="superlyric_waiting" tools:ignore="MissingTranslation">Ожидание LSPosed</string>
+    <string name="superlyric_downloading" tools:ignore="MissingTranslation">Загрузка SuperLyric</string>
+    <string name="superlyric_install" tools:ignore="MissingTranslation">Установить SuperLyric</string>
+    <string name="superlyric_download" tools:ignore="MissingTranslation">Скачать SuperLyric</string>
+    <string name="lyrics_ai_base_url" tools:ignore="MissingTranslation">Базовый URL API (HTTPS)</string>
+    <string name="lyrics_ai_key" tools:ignore="MissingTranslation">Ключ API</string>
+    <string name="lyrics_ai_model" tools:ignore="MissingTranslation">ID модели</string>
+    <string name="lyrics_ai_thinking" tools:ignore="MissingTranslation">Уровень рассуждений</string>
+    <string name="lyrics_ai_thinking_off" tools:ignore="MissingTranslation">Выкл.</string>
+    <string name="lyrics_ai_thinking_low" tools:ignore="MissingTranslation">Низкий</string>
+    <string name="lyrics_ai_thinking_high" tools:ignore="MissingTranslation">Высокий</string>
+    <string name="lyrics_ai_thinking_max" tools:ignore="MissingTranslation">Максимальный</string>
+    <string name="lyrics_ai_connection" tools:ignore="MissingTranslation">Настройка API</string>
+    <string name="lyrics_ai_balance_title" tools:ignore="MissingTranslation">Баланс API</string>
+    <string name="lyrics_ai_token_total" tools:ignore="MissingTranslation">Всего на этом устройстве: %1$s токенов</string>
+    <string name="lyrics_ai_usage" tools:ignore="MissingTranslation">Использование и баланс</string>
+    <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Вход: %1$s · выход: %2$s</string>
+    <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Проверить</string>
+    <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Проверка баланса…</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Для просмотра баланса и настройки рассуждений требуется официальный API DeepSeek.</string>
+    <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Этот ключ API отклонён.</string>
+    <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Не удалось проверить баланс. Попробуйте ещё раз.</string>
+    <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Недостаточно средств для запросов к API</string>
+    <string name="lyrics_ai_prompt" tools:ignore="MissingTranslation">Запрос для перевода</string>
+    <string name="lyrics_ai_reset_prompt" tools:ignore="MissingTranslation">Восстановить запрос по умолчанию</string>
+    <string name="lyrics_ai_cache">Кэш переводов</string>
+    <string name="lyrics_ai_cache_language_unknown" tools:ignore="MissingTranslation">Неизвестный язык</string>
+    <string name="lyrics_ai_cache_clear_message">Удалить все переводы ИИ из кэша?</string>
+    <string name="lyrics_ai_save" tools:ignore="MissingTranslation">Сохранить и включить</string>
+    <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">Рекомендуется официальный API DeepSeek. Для коротких переводов текстов песен обычно требуется мало токенов. Также можно использовать шлюз, рекомендованный автором.</string>
+    <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Зарегистрироваться</string>
+    <string name="tuning_color_background" tools:ignore="MissingTranslation">Цвет и фон</string>
+    <string name="tuning_capsule_layout" tools:ignore="MissingTranslation">Макет Live Alert</string>
+    <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Затухание у края фронтальной камеры</string>
+    <string name="tuning_playback" tools:ignore="MissingTranslation">Отображение воспроизведения</string>
+    <string name="tuning_restore_style" tools:ignore="MissingTranslation">Восстановить оформление по умолчанию</string>
+    <string name="about_description" tools:ignore="MissingTranslation">Тексты песен в Live Alert для ColorOS</string>
+    <string name="about_contributors" tools:ignore="MissingTranslation">Участники проекта</string>
+    <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Дизайн значка и основные функции</string>
+    <string name="about_hungnopro_role" tools:ignore="MissingTranslation">Совместимость с ColorOS 16 и перевод на вьетнамский язык</string>
+    <string name="about_project_license" tools:ignore="MissingTranslation">Лицензия проекта</string>
+    <string name="about_acknowledgments" tools:ignore="MissingTranslation">Благодарности</string>
+    <string name="about_upstream_projects" tools:ignore="MissingTranslation">Исходные проекты</string>
+    <string name="about_lyric_sources" tools:ignore="MissingTranslation">Онлайн-источники текстов песен</string>
+    <string name="about_open_source_libraries" tools:ignore="MissingTranslation">Библиотеки с открытым исходным кодом</string>
+    <string name="missing_pronunciation_mode">Без произношения</string>
+    <string name="hle_pack_update">Обновить</string>
+    <string name="hle_pack_delete">Удалить</string>
+    <string name="hle_pack_up_to_date">Уже установлена последняя версия</string>
+    <string name="hle_pack_enabled">Включено</string>
+    <string name="hle_pack_delete_message">Удалить плагин %1$s?</string>
+    <string name="hle_pack_delete_failed">Не удалось удалить плагин. Попробуйте ещё раз.</string>
+    <string name="native_media_blacklist">Список блокировки медиа</string>
+    <string name="native_media_blacklist_add">Введите имена пакетов приложений</string>
+    <string name="native_media_blacklist_hint">Приложения из списка сохраняют системную медиакапсулу.</string>
+    <string name="native_media_blacklist_duplicate">Этот пакет уже в списке.</string>
+    <string name="native_media_blacklist_invalid">Введите допустимое имя пакета Android.</string>
+    <string name="native_media_blacklist_input_hint">Разделяйте имена пакетов запятыми, пробелами или переносами строк.</string>
+    <string name="native_media_blacklist_limit">Можно сохранить до %1$d пакетов.</string>
+    <string name="upgrade_provider_title">Отключите прежний поставщик текстов</string>
+    <string name="upgrade_provider_message">Если до обновления был включён %1$s, отключите модуль в LSPosed → Модули и перезагрузите телефон.</string>
+    <string name="upgrade_provider_hold">Нажмите и удерживайте для подтверждения</string>
 </resources>

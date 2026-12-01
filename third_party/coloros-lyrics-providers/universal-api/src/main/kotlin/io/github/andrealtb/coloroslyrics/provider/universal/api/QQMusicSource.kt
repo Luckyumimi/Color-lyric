@@ -283,6 +283,8 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
 
         val qrcText = decodeQqLyricPayload(data.optString("lyric").ifBlank { data.optString("qrc") })
         val transText = decodeQqLyricPayload(data.optString("trans"))
+        val romaText = decodeQqLyricPayload(data.optString("roma"))
+        val pronunciation = StructuredLyrics.parseLrc(romaText).ifEmpty { StructuredLyrics.parseQrc(romaText) }
         val qrc = StructuredLyrics.parseQrc(qrcText)
         val original = qrc.ifEmpty { StructuredLyrics.parseLrc(qrcText) }
         if (original.isEmpty()) {
@@ -312,6 +314,7 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
             lyric = lineLyric,
             rawLyric = raw,
             translationLyric = translation,
+            pronunciationLyric = StructuredLyrics.toPlainLrc(pronunciation).takeIf(String::isNotBlank),
             source = "universal/qq",
             sourceTrackId = songMid,
             format = if (qrc.isNotEmpty()) LyricFormats.QRC else LyricFormats.LRC
@@ -340,7 +343,7 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
                     query.durationMs?.takeIf { it > 0L }?.let { put("interval", (it + 500L) / 1000L) }
                     put("crypt", 1)
                     put("qrc", 1)
-                    put("roma", 0)
+                    put("roma", 1)
                     put("trans", 1)
                     put("cv", 2111)
                     put("ct", 19)

@@ -17,13 +17,22 @@ internal object UniversalLyricCache : LyricCacheDatabase(
     File("/data/system/colorlyric_universal_lyric_cache.json"),
 )
 
+internal object AiLyricCache : LyricCacheDatabase(
+    File("/data/system/colorlyric_ai_lyric_cache.db"),
+    legacyTranslations = File("/data/system/colorlyric_ai_translation_cache"),
+)
+
 internal open class LyricCacheDatabase(
     private val file: File,
-    private val legacyFile: File,
+    private val legacyFile: File? = null,
+    private val legacyTranslations: File? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
     data class Cleared(val songs: Int)
-    data class Entry(val key: String, val title: String, val artist: String, val source: String)
+    data class Entry(
+        val key: String, val title: String, val artist: String, val source: String,
+        val translationLanguageTag: String? = null,
+    )
     data class Page(val rows: List<Entry>, val total: Int)
 
     private var connection: SQLiteDatabase? = null
@@ -80,6 +89,21 @@ internal open class LyricCacheDatabase(
     }
 
     @Synchronized
+    fun putTranslation(key: String, payload: JSONObject, generation: Long) {
+        if (generation != clearGeneration) return
+        val values = translationValues(key, payload)
+        database().replaceOrThrow(TABLE, null, values)
+    }
+
+    private fun translationValues(key: String, payload: JSONObject): ContentValues {
+        val title = payload.optString("songName").ifBlank { key.take(12) }
+        val artist = payload.optString("artist")
+        return checkNotNull(values(title, artist, payload, now(), translation = true)).apply {
+            put("cache_key", key)
+        }
+    }
+
+    @Synchronized
     fun findVersion(
         title: String, artist: String, album: String?, durationMs: Long?, lane: String,
         eligible: (String) -> Boolean = { true },
@@ -124,7 +148,11 @@ internal open class LyricCacheDatabase(
     }
 
     @Synchronized
-    fun removeByKey(key: String): Boolean = database().delete(TABLE, "cache_key = ?", arrayOf(key)) > 0
+    fun removeByKey(key: String, invalidatePendingWrites: Boolean = false): Boolean {
+        val removed = database().delete(TABLE, "cache_key = ?", arrayOf(key)) > 0
+        if (removed && invalidatePendingWrites) clearGeneration++
+        return removed
+    }
 
     @Synchronized
     fun clear(): Cleared = transaction(database()) { database ->
@@ -145,17 +173,20 @@ internal open class LyricCacheDatabase(
             "expires_at IS NULL AND (title LIKE ? ESCAPE '\' OR artist LIKE ? ESCAPE '\')"
         val args = if (term.isEmpty()) emptyArray() else arrayOf(needle, needle)
         val rows = mutableListOf<Entry>()
+        val translations = legacyTranslations != null
+        val metadataColumn = if (translations) "json_extract(payload, '$.translationLanguageTag')" else "payload"
         database.rawQuery(
-            "SELECT cache_key, title, artist, source, payload FROM $TABLE WHERE $matching " +
+            "SELECT cache_key, title, artist, source, $metadataColumn FROM $TABLE WHERE $matching " +
                 "ORDER BY title COLLATE NOCASE, cache_key LIMIT 100 OFFSET ?",
             args + offset.coerceAtLeast(0).toString(),
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                val source = runCatching {
+                val source = if (translations) cursor.getString(3) else runCatching {
                     io.github.andrealtb.coloroslyrics.provider.universal.UniversalLyricPayloadPolicy
                         .sourceWithTiming(JSONObject(cursor.getString(4)))
                 }.getOrDefault(cursor.getString(3))
-                rows += Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2), source)
+                val language = if (translations) cursor.getString(4) else null
+                rows += Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2), source, language)
             }
         }
         val total = DatabaseUtils.longForQuery(database, "SELECT COUNT(*) FROM $TABLE WHERE $matching", args)
@@ -190,6 +221,9 @@ internal open class LyricCacheDatabase(
         connection?.let { return it }
         val database = SQLiteDatabase.openOrCreateDatabase(file, null)
         try {
+            val legacyKeys = legacyTranslations?.list()?.mapNotNull { name ->
+                name.removeSuffix(".bak").takeIf { it.matches(TRANSLATION_KEY) }
+            }?.distinct().orEmpty()
             if (database.version == 0) transaction(database) {
                 if (it.version == 0) {
                     it.execSQL("""
@@ -202,11 +236,23 @@ internal open class LyricCacheDatabase(
                     """.trimIndent())
                     it.execSQL("CREATE INDEX lyrics_by_title ON $TABLE(title COLLATE NOCASE, cache_key) WHERE expires_at IS NULL")
                     it.execSQL("CREATE INDEX lyrics_by_artist ON $TABLE(artist_key) WHERE expires_at IS NULL")
-                    migrateLegacy(it)
+                    if (legacyFile != null) migrateLegacy(it, legacyFile)
+                    if (legacyTranslations != null) {
+                        legacyKeys.forEach { key ->
+                            val translation = AtomicFile(File(legacyTranslations, key)).readFully().decodeToString()
+                            if (translation.isNotBlank()) {
+                                val payload = JSONObject().put("translationLyric", translation)
+                                it.replaceOrThrow(TABLE, null, translationValues(key, payload))
+                            }
+                        }
+                    }
                     it.version = 1
                 }
             }
             check(database.version == 1) { "Unsupported lyric cache schema ${database.version}" }
+            if (legacyTranslations != null) {
+                legacyKeys.forEach { AtomicFile(File(legacyTranslations, it)).delete() }
+            }
             connection = database
             return database
         } catch (error: Exception) {
@@ -215,7 +261,7 @@ internal open class LyricCacheDatabase(
         }
     }
 
-    private fun migrateLegacy(database: SQLiteDatabase) {
+    private fun migrateLegacy(database: SQLiteDatabase, legacyFile: File) {
         val root = try {
             JSONObject(AtomicFile(legacyFile).readFully().toString(Charsets.UTF_8))
         } catch (error: FileNotFoundException) {
@@ -253,10 +299,13 @@ internal open class LyricCacheDatabase(
         }
     }
 
-    private fun values(title: String, artist: String, payload: JSONObject, saved: Long): ContentValues? {
+    private fun values(
+        title: String, artist: String, payload: JSONObject, saved: Long, translation: Boolean = false,
+    ): ContentValues? {
         if (title.isBlank()) return null
         val miss = payload.optBoolean("noLyric")
-        if (!miss && listOf("lyric", "rawLyric", "ttml").none { !payload.isNull(it) && payload.optString(it).isNotBlank() }) {
+        val lyricFields = if (translation) listOf("translationLyric") else listOf("lyric", "rawLyric", "ttml")
+        if (!miss && lyricFields.none { !payload.isNull(it) && payload.optString(it).isNotBlank() }) {
             return null
         }
         if (payload.optString("songName").isBlank()) payload.put("songName", title)
@@ -302,6 +351,7 @@ internal open class LyricCacheDatabase(
     private fun versionPrefix(title: String, artist: String): String = CachedTrackVersion.keyPart(trackKey(title, artist)) + "|"
 
     private companion object {
+        val TRANSLATION_KEY = Regex("[0-9a-f]{64}")
         const val TABLE = "lyrics"
         const val TAG = "ColorLyricCache"
         const val MISS_TTL = 10 * 60_000L

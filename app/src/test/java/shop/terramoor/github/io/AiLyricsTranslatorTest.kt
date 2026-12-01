@@ -1,5 +1,6 @@
 package shop.terramoor.github.io
 
+import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSnapshotUi
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsConfig
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsTranslator
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AiThinking
@@ -40,6 +41,14 @@ class AiLyricsTranslatorTest {
     }
 
     @Test
+    fun snapshotExposesAllThreeTokenCountersToSettings() {
+        val snapshot = UniversalSnapshotUi.parse(
+            "aiInputTokens=15\naiOutputTokens=27\naiTotalTokens=44\nrawTitle=diagnostic detail\n",
+        )
+        assertEquals(mapOf("aiInputTokens" to "15", "aiOutputTokens" to "27", "aiTotalTokens" to "44"), snapshot)
+    }
+
+    @Test
     fun deepSeekBalanceKeepsCurrencyAndIdentifiesUnavailableAccounts() {
         val response = JSONObject("""{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"12.30"},{"currency":"USD","total_balance":"1.00"}]}""")
         assertEquals(DeepSeekBalance.Result.Available(listOf("12.30 CNY", "1.00 USD"), true), DeepSeekBalance.parse(response))
@@ -72,6 +81,10 @@ class AiLyricsTranslatorTest {
         assertEquals(AiLyricsConfig.DEFAULT_PROMPT, default.prompt)
         assertTrue(default.prompt.startsWith("请结合整首歌的语境"))
         assertEquals(default.prompt, blank.systemPrompt)
+        val defaultSystem = AiLyricsTranslator.requestBody(default, "zh-CN", lines)
+            .getJSONArray("messages").getJSONObject(0).getString("content")
+        assertTrue(defaultSystem.contains("日语歌曲的译文可以带一点中二感"))
+        assertTrue(defaultSystem.contains("其他语言的歌曲用自然、有文艺感的措辞"))
         val system = AiLyricsTranslator.requestBody(restored, "zh-CN", lines)
             .getJSONArray("messages").getJSONObject(0).getString("content")
         assertTrue(system.startsWith(restored.prompt))

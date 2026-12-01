@@ -1,5 +1,9 @@
 package shop.terramoor.github.io
 
+import io.github.andrealtb.coloroslyrics.provider.core.publisher.ColorOSLyricJsonEncoder
+import io.github.proify.lyricon.lyric.model.RichLyricLine
+import io.github.proify.lyricon.lyric.model.Song
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,15 +11,107 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import shop.terramoor.github.io.lyrics.LyricFrame
 import shop.terramoor.github.io.lyrics.LyricLine
+import shop.terramoor.github.io.lyrics.LyricPayload
 import shop.terramoor.github.io.lyrics.LyricPresentation
 import shop.terramoor.github.io.lyrics.LyricRows
 import shop.terramoor.github.io.lyrics.Timeline
 import shop.terramoor.github.io.lyrics.TranslationRow
+import shop.terramoor.github.io.lyrics.provider.toPublication
 import shop.terramoor.github.io.settings.CapsuleSettings
+import shop.terramoor.github.io.settings.LyricSwitchMode
 import shop.terramoor.github.io.settings.MissingTranslationMode
 import shop.terramoor.github.io.settings.SecondRowContent
 
 class LyricPresentationTest {
+    @Test fun pronunciationMatchesNearWordTimelineWithoutReusingReadings() {
+        val json = JSONObject().put("lyric", "[00:01.140]A\n[00:12.400]B\n[00:12.800]C")
+            .put("pronunciationLyric", "[00:01.110]reading1\n[00:12.270]reading2\n[00:12.810]reading3")
+        val timeline = requireNotNull(LyricPayload.parse(json.toString(), null, false))
+        val presentation = LyricPresentation(timeline, CapsuleSettings(secondRowContent = SecondRowContent.PRONUNCIATION))
+        assertEquals("reading1", presentation.frameAt(0, 20000)?.rows?.second)
+        assertEquals("reading2", presentation.frameAt(1, 20000)?.rows?.second)
+        assertEquals("reading3", presentation.frameAt(2, 20000)?.rows?.second)
+    }
+
+    @Test fun pronunciationUsesTimedUpstreamReadingsAndLeavesMissingRowsSingle() {
+        val json = JSONObject().put("lyric", "[00:01.00]夢\n[00:03.00]사랑\n[00:05.00]你好\n[00:07.00]原文")
+            .put("pronunciationLyric", "[00:01.00]yume\n[00:03.05]sarang\n[00:05.00]nei5 hou2")
+            .put("translationLyric", "[00:07.00]translation")
+        val timeline = requireNotNull(LyricPayload.parse(json.toString(), null, false))
+        val settings = CapsuleSettings(secondRowContent = SecondRowContent.PRONUNCIATION, swapTranslation = true)
+        val presentation = LyricPresentation(timeline, settings)
+        assertEquals(LyricRows("夢", "yume"), presentation.frameAt(0, 10000)?.rows)
+        assertEquals(LyricRows("사랑", "sarang"), presentation.frameAt(1, 10000)?.rows)
+        assertEquals(LyricRows("你好", "nei5 hou2"), presentation.frameAt(2, 10000)?.rows)
+        assertEquals(LyricRows("原文", missingTranslationSingleLine = true), presentation.frameAt(3, 10000)?.rows)
+    }
+
+    @Test fun ttmlUsesInlineReadingAndFillsOtherLinesFromTheHead() {
+        val ttml = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:m="http://www.w3.org/ns/ttml#metadata" xmlns:i="http://music.apple.com/lyric-ttml-internal">
+              <head><metadata><i:transliterations>
+                <i:transliteration xml:lang="ja-Latn"><i:text for="L1">other</i:text></i:transliteration>
+                <i:transliteration xml:lang="ko-Hang"><i:text for="L2">사랑</i:text></i:transliteration>
+                <i:transliteration xml:lang="ko-Latn"><i:text for="L2">
+                  <span>sa</span>
+                  <span>rang</span><span m:role="x-bg">echo</span>
+                </i:text></i:transliteration>
+              </i:transliterations></metadata></head>
+              <body><div>
+                <p begin="1s" end="2s" i:key="L1">夢<span m:role="x-bg"><span m:role="x-roman">echo</span></span><span m:role="x-roman">yume</span></p>
+                <p begin="3s" end="4s" i:key="L2">사랑</p>
+              </div></body>
+            </tt>
+        """.trimIndent()
+        val json = JSONObject().put("lyric", "[00:01.00]夢\n[00:03.00]사랑").put("ttml", ttml)
+        val timeline = requireNotNull(LyricPayload.parse(json.toString(), null, false))
+        assertEquals(listOf("yume", "sarang"), timeline.lines.map { it.pronunciation })
+    }
+
+    @Test fun lyriconPublishesRomaSeparatelyFromTranslation() {
+        val song = Song(name = "Song", lyrics = listOf(
+            RichLyricLine(begin = 1000, end = 2000, text = "夢", translation = "Dream", roma = "yume"),
+            RichLyricLine(begin = 3000, end = 4000, text = "空", translation = "Sky"),
+        ))
+        val publication = checkNotNull(song.toPublication("com.apple.android.music"))
+        val encoded = checkNotNull(ColorOSLyricJsonEncoder.encode(publication.track, publication.lines, 1, publication.playerPackage))
+        val timeline = checkNotNull(LyricPayload.parse(encoded.jsonValue, "Song", false))
+        assertEquals(listOf("Dream", "Sky"), timeline.lines.map { it.translation })
+        val presentation = LyricPresentation(timeline, CapsuleSettings(secondRowContent = SecondRowContent.PRONUNCIATION))
+        assertEquals("yume", presentation.frameAt(0, 5000)?.rows?.second)
+        assertNull(presentation.frameAt(1, 5000)?.rows?.second)
+    }
+
+    @Test fun pronunciationCanKeepTwoRowsWithTheNextLyricWhenReadingIsMissing() {
+        val source = Timeline.fromLines(listOf(
+            LyricLine(1000, "第一句", pronunciation = "diyiju"),
+            LyricLine(3000, "第二句"),
+            LyricLine(5000, "第三句", pronunciation = "disanju"),
+        ))
+        val presentation = LyricPresentation(
+            source,
+            CapsuleSettings(
+                secondRowContent = SecondRowContent.PRONUNCIATION,
+                missingPronunciationMode = MissingTranslationMode.DOUBLE_LYRICS,
+            ),
+        )
+        assertEquals(LyricRows("第二句", "第三句", nextLyricStartMs = 5000), presentation.frameAt(1, 10000)?.rows)
+        assertEquals(LyricSwitchMode.AT_NEXT_START, presentation.switchMode(1))
+    }
+
+    @Test fun pronunciationCanFallBackToOneRowWhenReadingIsMissing() {
+        val source = Timeline.fromLines(listOf(LyricLine(1000, "第一句"), LyricLine(3000, "第二句")))
+        val presentation = LyricPresentation(
+            source,
+            CapsuleSettings(
+                secondRowContent = SecondRowContent.PRONUNCIATION,
+                missingPronunciationMode = MissingTranslationMode.SINGLE_LINE,
+            ),
+        )
+        assertEquals(LyricRows("第一句", missingTranslationSingleLine = true), presentation.frameAt(0, 10000)?.rows)
+        assertEquals(LyricSwitchMode.AFTER_END, presentation.switchMode(0))
+    }
+
     @Test fun trackInfoShowsTheArtistWhenAvailable() {
         val frame = LyricFrame.trackInfo("Song", "Artist")
         assertTrue(frame.isTrackInfo)

@@ -25,8 +25,9 @@ class BetterLyricsSource(private val client: OkHttpClient) : LyricsSource {
             if (!response.isSuccessful) return null
             val body = response.body?.string() ?: return null
             val json = JSONObject(body)
+            val ttml = json.optString("ttml")
             val lrc = json.optString("lrc").ifBlank { json.optString("lyrics") }
-                .ifBlank { ttmlToLrc(json.optString("ttml")) }
+                .ifBlank { ttmlToLrc(ttml) }
             if (lrc.isBlank()) return null
             val translation = UnisonTranslationSource(client).translate(
                 lrc,
@@ -39,6 +40,7 @@ class BetterLyricsSource(private val client: OkHttpClient) : LyricsSource {
                 lyric = lrc,
                 rawLyric = lrc,
                 translationLyric = translation,
+                pronunciationLyric = TtmlLyrics.pronunciationLrc(ttml),
                 source = "universal/better_lyrics"
             )
         }.getOrNull()

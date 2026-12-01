@@ -17,5 +17,6 @@ data class RichLyricLine(
     var words: List<LyricWord>? = null,
     var isAlignedRight: Boolean = false,
     var secondary: String? = null,
-    var secondaryWords: List<LyricWord>? = null
+    var secondaryWords: List<LyricWord>? = null,
+    var pronunciation: String? = null,
 )

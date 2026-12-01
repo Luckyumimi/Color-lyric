@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="module_description">Zeigt Liedtexte in der integrierten Live-Alert-Kapsel von ColorOS 17 an.</string>
     <string name="app_language">App-Sprache</string>
     <string name="app_language_system">Systemsprache</string>
@@ -96,7 +96,7 @@
     <string name="section_reset">Standardwerte</string>
     <string name="section_provider">Liedtextanbieter</string>
     <string name="provider_both_required">Beide installieren</string>
-    <string name="provider_universal">Universal Player Provider</string>
+    <string name="provider_universal">Universeller Player-Provider</string>
     <string name="provider_installed">Installiert</string>
     <string name="provider_download">Herunterladen</string>
     <string name="provider_not_checked">Nicht geprüft</string>
@@ -105,7 +105,7 @@
     <string name="provider_check_later">Nicht jetzt</string>
     <string name="section_support">Projekt und Feedback</string>
     <string name="open_repository">Quellcode auf GitHub</string>
-    <string name="update_title">Updates</string>
+    <string name="update_title">Aktualisierungen</string>
     <string name="check_updates">Nach Updates suchen</string>
     <string name="update_checking">Verbindung zu GitHub wird aufgebaut…</string>
     <string name="update_no_release">Prüfung abgeschlossen. Auf GitHub gibt es noch keine stabile Version.</string>
@@ -137,4 +137,240 @@
     <string name="troubleshoot">Fehlerbehebung</string>
     <string name="troubleshoot_astraflow_installed">AstraFlow ist installiert. Deaktiviere das AstraFlow-Modul in LSPosed und versuche es erneut.</string>
     <string name="troubleshoot_send_log">AstraFlow wurde nicht gefunden. Exportiere das Diagnoseprotokoll und schicke es an die QQ-Gruppe %1$s, um Hilfe zu erhalten.</string>
+
+    <string name="lyrics_hub_title" tools:ignore="MissingTranslation">Songtext-Einstellungen</string>
+    <string name="lyrics_provider_page_title">Liedtextanbieter</string>
+    <string name="lyrics_provider_selection_summary">Wird verwendet, wenn die Erfassungsmethode „Lyrics Provider“ ist.</string>
+    <string name="lyrics_provider_builtin">Eingebaut</string>
+    <string name="lyrics_provider_builtin_summary">Player-Hooks und die ausgewählten Online-Lyric-Quellen</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo (Ausstehende Unterstützung)</string>
+    <string name="lyrics_provider_lyricinfo_summary">Verwenden Sie lyricInfo, das bereits in der aktiven Mediensitzung veröffentlicht wurde</string>
+    <string name="lyrics_provider_lyricon">Lyricon</string>
+    <string name="lyrics_provider_lyricon_summary">Abonnieren Sie den Lyricon-Kerndienst in System UI</string>
+    <string name="lyrics_provider_superlyric">SuperLyric</string>
+    <string name="lyrics_provider_superlyric_summary">Abonnieren Sie den SuperLyric-Dienst (API 4, mit Legacy 3.x-Kompatibilität)</string>
+    <string name="lyrics_provider_not_available">Noch nicht verfügbar</string>
+    <string name="lyrics_hub_current" tools:ignore="MissingTranslation">Jetzt spielen</string>
+    <string name="lyrics_hub_no_track" tools:ignore="MissingTranslation">Warten auf Musik</string>
+    <string name="lyrics_hub_mode" tools:ignore="MissingTranslation">Quelle des Liedtextes</string>
+    <string name="lyrics_hub_direct" tools:ignore="MissingTranslation">Vom Spieler</string>
+    <string name="lyrics_hub_network" tools:ignore="MissingTranslation">Online-Suche</string>
+    <string name="lyrics_hub_provider_mode" tools:ignore="MissingTranslation">Liedtextanbieter</string>
+    <string name="lyrics_hub_direct_summary" tools:ignore="MissingTranslation">Verwenden Sie zuerst die Liedtexte des Spielers und suchen Sie dann online, falls diese nicht verfügbar sind</string>
+    <string name="lyrics_hub_network_summary" tools:ignore="MissingTranslation">Durchsuchen Sie aktivierte Quellen nach Titel, Künstler und Dauer</string>
+    <string name="lyrics_hub_manage" tools:ignore="MissingTranslation">Bibliothek</string>
+    <string name="lyrics_hub_recent" tools:ignore="MissingTranslation">Aktuelle Texte</string>
+    <string name="lyrics_hub_search" tools:ignore="MissingTranslation">Songtexte suchen</string>
+    <string name="lyrics_hub_cache" tools:ignore="MissingTranslation">Liedtext-Cache</string>
+    <string name="lyrics_hub_settings" tools:ignore="MissingTranslation">KI-Übersetzung</string>
+    <string name="lyrics_hub_players" tools:ignore="MissingTranslation">Spieler</string>
+    <string name="lyrics_hub_players_summary" tools:ignore="MissingTranslation">Wählen Sie aus, welche Spieler Texte liefern können</string>
+    <string name="lyrics_hub_sources" tools:ignore="MissingTranslation">Songtexte haben Priorität</string>
+    <string name="lyrics_hub_reorder_hint" tools:ignore="MissingTranslation">Wählen Sie Quellen aus und berühren und halten Sie den Griff, um sie neu anzuordnen. Nicht ausgewählte Quellen sind von der automatischen und manuellen Suche ausgeschlossen.</string>
+    <string name="lyrics_hub_no_sources" tools:ignore="MissingTranslation">Keine Textquellen ausgewählt</string>
+    <string name="lyrics_hub_choose_sources" tools:ignore="MissingTranslation">Wählen Sie Quellen aus, um nach Liedtexten zu suchen</string>
+    <string name="lyrics_hub_drag_handle" tools:ignore="MissingTranslation">Zum Neuordnen berühren und halten</string>
+    <string name="lyrics_hub_move_up" tools:ignore="MissingTranslation">Bewegen Sie sich nach oben</string>
+    <string name="lyrics_hub_move_down" tools:ignore="MissingTranslation">Bewegen Sie sich nach unten</string>
+    <string name="lyrics_hub_all_sources" tools:ignore="MissingTranslation">Alle Quellen</string>
+    <string name="lyrics_hub_all_results" tools:ignore="MissingTranslation">Alle</string>
+    <string name="lyrics_hub_bound_players" tools:ignore="MissingTranslation">Ausgewählte Spieler</string>
+    <string name="lyrics_hub_view_all" tools:ignore="MissingTranslation">Alle anzeigen</string>
+    <string name="lyrics_hub_clear_search" tools:ignore="MissingTranslation">Suche löschen</string>
+    <string name="lyrics_hub_apple_network_notice" tools:ignore="MissingTranslation">Die Apple Music-Quelle verwendet möglicherweise auch Better Lyrics und Paxsenix, wenn keine offiziellen Liedtexte verfügbar sind.</string>
+    <string name="lyrics_hub_apple" tools:ignore="MissingTranslation">Apple Music</string>
+    <string name="lyrics_hub_auto_translate" tools:ignore="MissingTranslation">KI-Textübersetzung</string>
+    <string name="lyrics_hub_auto_translate_description" tools:ignore="MissingTranslation">Generieren Sie zeilenbezogene Übersetzungen, wenn die Quelle keine in der Zielsprache hat</string>
+    <string name="lyrics_hub_auto_translate_lang" tools:ignore="MissingTranslation">Zielsprache</string>
+    <string name="lyrics_hub_auto_translate_lang_system" tools:ignore="MissingTranslation">Folgen Sie dem System</string>
+    <string name="lyrics_hub_official" tools:ignore="MissingTranslation">Offizieller Apple Music-Text</string>
+    <string name="lyrics_hub_storefront" tools:ignore="MissingTranslation">Katalogregion</string>
+    <string name="lyrics_hub_storefront_auto" tools:ignore="MissingTranslation">Konto folgen</string>
+    <string name="lyrics_hub_storefront_custom" tools:ignore="MissingTranslation">Geben Sie einen anderen Regionalcode ein</string>
+    <string name="lyrics_hub_login" tools:ignore="MissingTranslation">Melden Sie sich bei Apple Music an</string>
+    <string name="lyrics_hub_signed_in" tools:ignore="MissingTranslation">Angemeldet</string>
+    <string name="lyrics_hub_sign_in_expired" tools:ignore="MissingTranslation">Anmeldung abgelaufen; Melden Sie sich erneut an</string>
+    <string name="lyrics_hub_no_subscription" tools:ignore="MissingTranslation">Apple Music-Abonnement nicht verfügbar</string>
+    <string name="lyrics_hub_signed_out" tools:ignore="MissingTranslation">Nicht angemeldet</string>
+    <string name="lyrics_hub_sign_out" tools:ignore="MissingTranslation">Abmelden</string>
+    <string name="lyrics_hub_disabled" tools:ignore="MissingTranslation">Deaktiviert</string>
+    <string name="lyrics_hub_priority" tools:ignore="MissingTranslation">Priorität %1$d</string>
+    <string name="lyrics_hub_back" tools:ignore="MissingTranslation">Zurück</string>
+    <string name="lyrics_hub_empty" tools:ignore="MissingTranslation">Hier ist noch nichts</string>
+    <string name="lyrics_hub_duration_unknown" tools:ignore="MissingTranslation">Unbekannt</string>
+    <string name="lyrics_hub_word_timed_tag" tools:ignore="MissingTranslation">Wortzeitgesteuert</string>
+    <string name="lyrics_hub_no_lyrics_tag" tools:ignore="MissingTranslation">Keine Texte</string>
+    <string name="lyrics_hub_search_hint" tools:ignore="MissingTranslation">Lied oder Künstler</string>
+    <string name="lyrics_hub_search_action" tools:ignore="MissingTranslation">Suchen</string>
+    <string name="lyrics_hub_searching" tools:ignore="MissingTranslation">Suche...</string>
+    <string name="lyrics_hub_search_no_results" tools:ignore="MissingTranslation">Kein Liedtext gefunden</string>
+    <string name="lyrics_hub_search_candidate_count" tools:ignore="MissingTranslation">Kandidaten für den Text %1$d gefunden</string>
+    <string name="lyrics_hub_search_recognizing" tools:ignore="MissingTranslation">Wir zeichnen %1$d-Textkandidaten aus…</string>
+    <string name="lyrics_hub_confirm_no_lyrics" tools:ignore="MissingTranslation">Bestätigen Sie, dass es keinen Liedtext gibt</string>
+    <string name="lyrics_hub_apply" tools:ignore="MissingTranslation">Verwenden Sie diese Texte</string>
+    <string name="lyrics_hub_load_more" tools:ignore="MissingTranslation">Mehr laden</string>
+    <string name="lyrics_hub_preview" tools:ignore="MissingTranslation">Songtexte ansehen</string>
+    <string name="lyrics_hub_replace" tools:ignore="MissingTranslation">Liedtext ersetzen</string>
+    <string name="lyrics_hub_edit" tools:ignore="MissingTranslation">Liedtext bearbeiten</string>
+    <string name="lyrics_hub_delete" tools:ignore="MissingTranslation">Löschen</string>
+    <string name="lyrics_hub_save" tools:ignore="MissingTranslation">Speichern</string>
+    <string name="lyrics_hub_original" tools:ignore="MissingTranslation">Originaltexte</string>
+    <string name="lyrics_hub_translation_field" tools:ignore="MissingTranslation">Übersetzung</string>
+    <string name="lyrics_hub_raw_field" tools:ignore="MissingTranslation">Wort-Timing</string>
+    <string name="lyrics_hub_ttml_field" tools:ignore="MissingTranslation">TTML</string>
+    <string name="lyrics_hub_done" tools:ignore="MissingTranslation">Erledigt</string>
+    <string name="lyrics_hub_failed" tools:ignore="MissingTranslation">Die Anfrage konnte nicht abgeschlossen werden. Überprüfen Sie den Liedtext und den Modulstatus.</string>
+    <string name="lyrics_mark_no_lyrics_failed" tools:ignore="MissingTranslation">Die No-Lyrics-Markierung konnte nicht gespeichert werden.</string>
+    <string name="lyrics_mark_no_lyrics_module" tools:ignore="MissingTranslation">Keine Antwort vom Liedtextmodul. Starten Sie Ihr Telefon neu, nachdem Sie das Modul aktualisiert oder aktiviert haben.</string>
+    <string name="lyrics_hub_add_player" tools:ignore="MissingTranslation">Fügen Sie einen weiteren Spieler hinzu</string>
+    <string name="lyrics_hub_find_player" tools:ignore="MissingTranslation">Suchen Sie eine installierte App</string>
+    <string name="lyrics_hub_package_hint" tools:ignore="MissingTranslation">Name des App-Pakets</string>
+    <string name="lyrics_hub_add" tools:ignore="MissingTranslation">Hinzufügen</string>
+    <string name="lyrics_hub_scope_hint" tools:ignore="MissingTranslation">Aktivieren Sie System Framework und System UI in LSPosed. Spieler müssen lediglich eine Mediensitzung offenlegen.</string>
+    <string name="am_login_hint" tools:ignore="MissingTranslation">Melden Sie sich auf der Apple-Seite an; Dieser Bildschirm wird geschlossen, wenn der Vorgang abgeschlossen ist.</string>
+    <string name="am_login_close" tools:ignore="MissingTranslation">Schließen</string>
+    <string name="am_login_verifying" tools:ignore="MissingTranslation">Überprüfen…</string>
+    <string name="am_login_done" tools:ignore="MissingTranslation">Angemeldet bei Apple Music (%1$s)</string>
+    <string name="am_login_rejected" tools:ignore="MissingTranslation">Apple hat die Anmeldung abgelehnt. Bitte versuchen Sie es erneut.</string>
+    <string name="am_login_unverified" tools:ignore="MissingTranslation">Anmeldung gespeichert; Die Verifizierung ist vorübergehend nicht verfügbar.</string>
+    <string name="app_name" translatable="false">Color lyric</string>
+    <string name="color_lyric_app_name" translatable="false">Color lyric</string>
+    <string name="home_action_needed">Handlungsbedarf</string>
+    <string name="home_reboot_title">Starten Sie Ihr Telefon neu</string>
+    <string name="home_reboot_after_enable">Nachdem Sie das Modul aktiviert und System UI in LSPosed ausgewählt haben, starten Sie Ihr Telefon neu, um das Modul zu laden.</string>
+    <string name="home_reboot_after_update">Starten Sie Ihr Telefon nach der Installation eines Modul-Updates neu, um die neue Version zu laden.</string>
+    <string name="home_restart_after_settings">Verwenden Sie die Schaltfläche in der oberen Leiste, um System UI neu zu starten und Ihre Änderungen zu übernehmen.</string>
+    <string name="home_hook_title">System UI Haken</string>
+    <string name="home_hook_installed">In diesem Kofferraum installiert</string>
+    <string name="home_hook_failed">Die Installation ist fehlgeschlagen. Diagnose prüfen.</string>
+    <string name="home_hook_unconfirmed">Warten darauf, dass System UI die Initialisierung meldet</string>
+    <string name="section_cos16_compat">Kompatibilität mit ColorOS 16</string>
+    <string name="cos16_live_alerts_collapse_title">Automatisches Kollabieren der Kapsel verhindern (5 Min.)</string>
+    <string name="cos16_live_alerts_collapse_summary">Öffnen Sie die Einstellungen von ColorOS Live Alert, um die automatische Verkleinerung nach 5 Minuten zu deaktivieren</string>
+    <string name="cos16_open_live_alerts_fallback">Öffnen Sie Einstellungen → Benachrichtigungen und Schnelleinstellungen → Live Alerts</string>
+    <string name="cos16_aod_lyrics_title">AOD Liedtext-Overlay</string>
+    <string name="cos16_aod_lyrics_summary">Zeigen Sie randlose mehrzeilige Liedtexte auf Always-On Display an</string>
+    <string name="cos16_aod_whitelist_title">Entsperren Sie die Whitelist des AOD-Players</string>
+    <string name="cos16_aod_whitelist_summary">Erlauben Sie, dass alle Musikplayer auf Always-On Display angezeigt werden</string>
+    <string name="lyric_tint_wallpaper" translatable="false">Material You</string>
+    <string name="second_row_pronunciation">Aussprache</string>
+    <string name="reset_tuning_confirmation" tools:ignore="MissingTranslation">Standardeinstellungen für das Erscheinungsbild wiederherstellen? Ihr benutzerdefinierter Stil, einschließlich aller benutzerdefinierten Textschriftarten, wird gelöscht.</string>
+    <string name="reset_tuning_confirm" tools:ignore="MissingTranslation">Zurücksetzen</string>
+    <string name="value_dp" translatable="false">%1$d dp</string>
+    <string name="value_number" translatable="false">%1$d</string>
+    <string name="lyric_japanese_font" tools:ignore="MissingTranslation">Verwenden Sie japanische Glyphen für japanische Liedtexte</string>
+    <string name="custom_lyric_font_hint" tools:ignore="MissingTranslation">Drücken Sie lange, um eine benutzerdefinierte Schriftart auszuwählen</string>
+    <string name="custom_lyric_font_active" tools:ignore="MissingTranslation">Derzeit wird eine benutzerdefinierte Schriftart verwendet</string>
+    <string name="custom_lyric_font" tools:ignore="MissingTranslation">Benutzerdefinierte Textschrift</string>
+    <string name="custom_lyric_font_restore" tools:ignore="MissingTranslation">Integrierte Schriftart wiederherstellen</string>
+    <string name="custom_lyric_font_change" tools:ignore="MissingTranslation">Wählen Sie eine andere Schriftart</string>
+    <string name="custom_lyric_font_imported" tools:ignore="MissingTranslation">Benutzerdefinierte Schriftart ausgewählt</string>
+    <string name="custom_lyric_font_failed" tools:ignore="MissingTranslation">Diese Schriftart konnte nicht verwendet werden. Wählen Sie eine gültige TTF- oder OTF-Datei.</string>
+    <string name="lyric_bold" tools:ignore="MissingTranslation">Fettgedruckter Text</string>
+    <string name="cos16_debug_enabled" tools:ignore="MissingTranslation">ColorOS 16 Schnittstellensimulation ein</string>
+    <string name="cos16_debug_disabled" tools:ignore="MissingTranslation">ColorOS 16 Schnittstellensimulation aus</string>
+    <string name="lyric_tint_texture" tools:ignore="MissingTranslation">Textur</string>
+    <string name="tune_texture_brightness" tools:ignore="MissingTranslation">Texturhelligkeit</string>
+    <string name="tune_texture_contrast" tools:ignore="MissingTranslation">Texturkontrast</string>
+    <string name="tune_texture_saturation" tools:ignore="MissingTranslation">Textursättigung</string>
+    <string name="tune_texture_blur" tools:ignore="MissingTranslation">Texturunschärfe</string>
+    <string name="lyrics_hub_apple_account" tools:ignore="MissingTranslation">Apple Music-Konto</string>
+    <string name="lyrics_hub_login_action" tools:ignore="MissingTranslation">anmelden</string>
+    <string name="lyrics_hub_relogin" tools:ignore="MissingTranslation">Melden Sie sich erneut an</string>
+    <string name="lyrics_cache_hook">Haken</string>
+    <string name="lyrics_cache_online">Online</string>
+    <string name="lyrics_hub_hook_attribution" tools:ignore="MissingTranslation">Haken | %1$s</string>
+    <string name="lyrics_hub_network_attribution" tools:ignore="MissingTranslation">Online | %1$s</string>
+    <string name="lyrics_hub_clear_cache" tools:ignore="MissingTranslation">Alles löschen</string>
+    <string name="lyrics_hub_clear_cache_message" tools:ignore="MissingTranslation">Alle zwischengespeicherten Liedtexte löschen? Manuell ausgewählte Liedtexte bleiben erhalten.</string>
+    <string name="lyrics_hub_official_description" tools:ignore="MissingTranslation">Erfordert ein aktives Apple Music-Abonnement. Greift auf andere aktivierte Quellen zurück, wenn diese nicht verfügbar sind.</string>
+    <string name="lyrics_tab_settings" tools:ignore="MissingTranslation">Text</string>
+    <string name="lyricon_config" tools:ignore="MissingTranslation">Lyricon-Konfiguration</string>
+    <string name="lyricon_installed" tools:ignore="MissingTranslation">Installierte Anbieter</string>
+    <string name="lyricon_no_plugins" tools:ignore="MissingTranslation">Keine Lyricon-Anbieter gefunden</string>
+    <string name="lyricon_discover" tools:ignore="MissingTranslation">Finden Sie Anbieter</string>
+    <string name="lyricon_discover_summary" tools:ignore="MissingTranslation">Öffnen Sie das Upstream-Provider-Repository. Lyricon Central verwaltet Anbieterverbindungen.</string>
+    <string name="lyrics_cache_search" tools:ignore="MissingTranslation">Durchsuchen Sie zwischengespeicherte Songs oder Künstler</string>
+    <string name="lyrics_cache_retry">Versuchen Sie erneut, den Cache zu laden</string>
+    <string name="lyrics_cache_no_matches">Keine passenden zwischengespeicherten Songs</string>
+    <string name="lyrics_cache_count" tools:ignore="MissingTranslation">%1$d zwischengespeicherte Songs</string>
+    <string name="lyricon_catalog" tools:ignore="MissingTranslation">Verfügbare Anbieter</string>
+    <string name="lyricon_central_summary" tools:ignore="MissingTranslation">Installieren Sie Lyricon Central und aktivieren Sie den erforderlichen LSPosed-Bereich.</string>
+    <string name="lyrics_hub_package_example">z.B. com.example.player</string>
+    <string name="lyricon_download" tools:ignore="MissingTranslation">Herunterladen</string>
+    <string name="lyricon_downloading" tools:ignore="MissingTranslation">Herunterladen…</string>
+    <string name="lyricon_download_failed" tools:ignore="MissingTranslation">Das Plugin konnte nicht hinzugefügt werden. Versuchen Sie es erneut.</string>
+    <string name="lyricon_catalog_empty" tools:ignore="MissingTranslation">Keine kompatiblen Plugins verfügbar.</string>
+    <string name="hle_pack_catalog" tools:ignore="MissingTranslation">Anbieterkatalog</string>
+    <string name="hle_pack_installed" tools:ignore="MissingTranslation">Heruntergeladene Plugins</string>
+    <string name="hle_pack_empty" tools:ignore="MissingTranslation">Keine Plugins heruntergeladen</string>
+    <string name="hle_pack_added" tools:ignore="MissingTranslation">Hinzugefügt</string>
+    <string name="hle_pack_loading" tools:ignore="MissingTranslation">Plugin-Katalog wird geladen…</string>
+    <string name="hle_pack_loading_failed" tools:ignore="MissingTranslation">Der Katalog konnte nicht geladen werden. Tippen Sie, um es noch einmal zu versuchen.</string>
+    <string name="hle_pack_lsposed_required" tools:ignore="MissingTranslation">Aktivieren Sie zunächst Color lyric in LSPosed.</string>
+    <string name="hle_pack_restart" tools:ignore="MissingTranslation">Überprüfen Sie den Player-Bereich in LSPosed und starten Sie dann den Player neu.</string>
+    <string name="superlyric_not_installed" tools:ignore="MissingTranslation">Nicht installiert</string>
+    <string name="superlyric_active" tools:ignore="MissingTranslation">Aktiv</string>
+    <string name="superlyric_waiting" tools:ignore="MissingTranslation">Warten auf LSPosed</string>
+    <string name="superlyric_downloading" tools:ignore="MissingTranslation">SuperLyric wird heruntergeladen</string>
+    <string name="superlyric_install" tools:ignore="MissingTranslation">Installieren Sie SuperLyric</string>
+    <string name="superlyric_download" tools:ignore="MissingTranslation">Laden Sie SuperLyric herunter</string>
+    <string name="lyrics_ai_base_url" tools:ignore="MissingTranslation">API Basis-URL (HTTPS)</string>
+    <string name="lyrics_ai_key" tools:ignore="MissingTranslation">API-Schlüssel</string>
+    <string name="lyrics_ai_model" tools:ignore="MissingTranslation">Modell-ID</string>
+    <string name="lyrics_ai_thinking" tools:ignore="MissingTranslation">Denkstufe</string>
+    <string name="lyrics_ai_thinking_off" tools:ignore="MissingTranslation">Aus</string>
+    <string name="lyrics_ai_thinking_low" tools:ignore="MissingTranslation">Niedrig</string>
+    <string name="lyrics_ai_thinking_high" tools:ignore="MissingTranslation">Hoch</string>
+    <string name="lyrics_ai_thinking_max" tools:ignore="MissingTranslation">Maximal</string>
+    <string name="lyrics_ai_connection" tools:ignore="MissingTranslation">API-Konfiguration</string>
+    <string name="lyrics_ai_balance_title" tools:ignore="MissingTranslation">API-Guthaben</string>
+    <string name="lyrics_ai_token_total" tools:ignore="MissingTranslation">Insgesamt auf diesem Gerät: %1$s-Token</string>
+    <string name="lyrics_ai_usage" tools:ignore="MissingTranslation">Nutzung und Ausgewogenheit</string>
+    <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Eingabe %1$s · Ausgabe %2$s</string>
+    <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Überprüfen</string>
+    <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Guthaben prüfen…</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Gleichgewichts- und Denkkontrollen erfordern das offizielle DeepSeek API.</string>
+    <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Dieser API-Schlüssel wurde abgelehnt.</string>
+    <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Der Kontostand konnte nicht überprüft werden. Versuchen Sie es erneut.</string>
+    <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Unzureichendes Guthaben für API-Anrufe</string>
+    <string name="lyrics_ai_prompt" tools:ignore="MissingTranslation">Übersetzungsaufforderung</string>
+    <string name="lyrics_ai_reset_prompt" tools:ignore="MissingTranslation">Standard-Eingabeaufforderung wiederherstellen</string>
+    <string name="lyrics_ai_cache">Übersetzungscache</string>
+    <string name="lyrics_ai_cache_language_unknown" tools:ignore="MissingTranslation">Unbekannte Sprache</string>
+    <string name="lyrics_ai_cache_clear_message">Alle zwischengespeicherten KI-Übersetzungen löschen?</string>
+    <string name="lyrics_ai_save" tools:ignore="MissingTranslation">Speichern und aktivieren</string>
+    <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">Empfohlen wird der offizielle API von DeepSeek. Für kurze Textübersetzungen werden in der Regel nur wenige Token verwendet. Sie können auch das vom Autor empfohlene Gateway verwenden.</string>
+    <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Registrieren</string>
+    <string name="tuning_color_background" tools:ignore="MissingTranslation">Farbe und Hintergrund</string>
+    <string name="tuning_capsule_layout" tools:ignore="MissingTranslation">Live Alert-Layout</string>
+    <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Der Rand der Vorderkamera verblasst</string>
+    <string name="tuning_playback" tools:ignore="MissingTranslation">Wiedergabeanzeige</string>
+    <string name="tuning_restore_style" tools:ignore="MissingTranslation">Standardstil wiederherstellen</string>
+    <string name="about_description" tools:ignore="MissingTranslation">Live Alert Liedtext für ColorOS</string>
+    <string name="about_contributors" tools:ignore="MissingTranslation">Mitwirkende</string>
+    <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Icon-Design und Kernfunktionen</string>
+    <string name="about_hungnopro_role" tools:ignore="MissingTranslation">ColorOS 16-Kompatibilität und vietnamesische Lokalisierung</string>
+    <string name="about_project_license" tools:ignore="MissingTranslation">Projektlizenz</string>
+    <string name="about_acknowledgments" tools:ignore="MissingTranslation">Danksagungen</string>
+    <string name="about_upstream_projects" tools:ignore="MissingTranslation">Upstream-Projekte</string>
+    <string name="about_lyric_sources" tools:ignore="MissingTranslation">Online-Lyrikquellen</string>
+    <string name="about_open_source_libraries" tools:ignore="MissingTranslation">Open-Source-Bibliotheken</string>
+    <string name="missing_pronunciation_mode">Ohne Aussprache</string>
+    <string name="hle_pack_update">Aktualisieren</string>
+    <string name="hle_pack_delete">Löschen</string>
+    <string name="hle_pack_up_to_date">Bereits aktuell</string>
+    <string name="hle_pack_enabled">Aktiviert</string>
+    <string name="hle_pack_delete_message">Plug-in %1$s löschen?</string>
+    <string name="hle_pack_delete_failed">Das Plug-in konnte nicht gelöscht werden. Versuche es erneut.</string>
+    <string name="native_media_blacklist">Sperrliste für Medien</string>
+    <string name="native_media_blacklist_add">App-Paketnamen eingeben</string>
+    <string name="native_media_blacklist_hint">Aufgelistete Apps behalten die Medienkapsel des Systems.</string>
+    <string name="native_media_blacklist_duplicate">Dieses Paket steht bereits auf der Liste.</string>
+    <string name="native_media_blacklist_invalid">Gib einen gültigen Android-Paketnamen ein.</string>
+    <string name="native_media_blacklist_input_hint">Paketnamen mit Kommas, Leerzeichen oder Zeilenumbrüchen trennen.</string>
+    <string name="native_media_blacklist_limit">Du kannst bis zu %1$d Pakete speichern.</string>
+    <string name="upgrade_provider_title">Alten Liedtextanbieter deaktivieren</string>
+    <string name="upgrade_provider_message">Wenn %1$s vor dem Upgrade aktiviert war, deaktiviere das Modul unter LSPosed → Module und starte das Telefon neu.</string>
+    <string name="upgrade_provider_hold">Zum Bestätigen gedrückt halten</string>
 </resources>

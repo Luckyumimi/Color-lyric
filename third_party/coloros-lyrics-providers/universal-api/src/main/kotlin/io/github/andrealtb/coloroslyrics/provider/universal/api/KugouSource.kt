@@ -211,7 +211,7 @@ class KugouSource(private val client: OkHttpClient) : LyricsSource {
             return null
         }
         val translation = if (Locale.getDefault().language == "zh") {
-            val lines = translationLines(text, document.language)
+            val lines = languageLines(text, document.language, LyricSection.TYPE_TRANSLATE)
             StructuredLyrics.toTranslationLrc(StructuredLyrics.merge(original, lines)).takeIf { it.isNotBlank() }
         } else {
             null
@@ -233,6 +233,8 @@ class KugouSource(private val client: OkHttpClient) : LyricsSource {
             lyric = lineLyric,
             rawLyric = raw,
             translationLyric = translation,
+            pronunciationLyric = StructuredLyrics.toPlainLrc(languageLines(text, document.language, LyricSection.TYPE_ROMA))
+                .takeIf(String::isNotBlank),
             source = "universal/kugou",
             sourceTrackId = song.hash,
             format = if (StructuredLyrics.hasWordTiming(original)) LyricFormats.KRC else LyricFormats.LRC
@@ -244,9 +246,9 @@ class KugouSource(private val client: OkHttpClient) : LyricsSource {
      * without text, so it is paired with every `[start,duration]` row rather than the parsed
      * lines (which drop the empty ones).
      */
-    private fun translationLines(text: String, language: String?): List<TimedLine> {
+    private fun languageLines(text: String, language: String?, type: Int): List<TimedLine> {
         val entries = language?.let(LanguageParser::parse)?.content
-            ?.firstOrNull { it.type == LyricSection.TYPE_TRANSLATE }
+            ?.firstOrNull { it.type == type }
             ?.flatten()
             ?: return emptyList()
         val rows = text.lineSequence()

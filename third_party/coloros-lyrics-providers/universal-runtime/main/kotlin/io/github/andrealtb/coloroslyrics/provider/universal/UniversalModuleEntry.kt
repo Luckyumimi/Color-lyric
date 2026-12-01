@@ -32,6 +32,7 @@ import io.github.andrealtb.coloroslyrics.provider.universal.session.SessionRepos
 import io.github.andrealtb.coloroslyrics.provider.universal.session.TrackDescriptor
 import io.github.andrealtb.coloroslyrics.provider.universal.session.TrackIdentityResolver
 import io.github.andrealtb.coloroslyrics.provider.universal.session.UniversalMonitorSnapshot
+import io.github.andrealtb.coloroslyrics.provider.universal.cache.AiLyricCache
 import io.github.andrealtb.coloroslyrics.provider.universal.cache.UniversalLyricCache
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
@@ -173,10 +174,8 @@ class UniversalModuleEntry : XposedModule() {
         io.github.andrealtb.coloroslyrics.provider.universal.LyricsSourceConfigStore.decode(loadSourceConfig()).mapNotNull {
             runCatching { io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator.SourceId.valueOf(it) }.getOrNull()
         }
-    @Volatile
-    private var wordTimingEnabled: Boolean = loadWordTimingEnabled()
-    @Volatile
-    private var translationEnabled: Boolean = loadTranslationEnabled()
+    private val wordTimingEnabled: Boolean = UniversalSettingsConstants.WORD_TIMING_ENABLED
+    private val translationEnabled: Boolean = UniversalSettingsConstants.TRANSLATION_ENABLED
     @Volatile
     private var aiConfig = AiLyricsConfig.decode(runCatching { aiConfigFile().readFully().decodeToString() }.getOrNull())
     private val aiUsageFile = android.util.AtomicFile(java.io.File("/data/system/colorlyric_ai_usage.json"))
@@ -203,12 +202,9 @@ class UniversalModuleEntry : XposedModule() {
     private var autoTranslateEnabled: Boolean = loadAutoTranslateEnabled()
     @Volatile
     private var autoTranslateLang: String = loadAutoTranslateLang()
-    @Volatile
-    private var rawLyricEnabled: Boolean = loadRawLyricEnabled()
-    @Volatile
-    private var debugEnabled: Boolean = loadDebugEnabled()
-    @Volatile
-    private var clockLineFallbackEnabled: Boolean = loadClockLineFallbackEnabled()
+    private val rawLyricEnabled: Boolean = UniversalSettingsConstants.RAW_LYRIC_ENABLED
+    private val debugEnabled: Boolean = UniversalSettingsConstants.DEBUG_ENABLED
+    private val clockLineFallbackEnabled: Boolean = UniversalSettingsConstants.CLOCK_LINE_FALLBACK_ENABLED
     /** Read-only PlaybackState grain per player; coarse clocks publish line-timed rawLyric. */
     private val clockQuality = PlaybackClockQuality()
     private val scheduledIdentitySettle = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -1238,79 +1234,53 @@ class UniversalModuleEntry : XposedModule() {
                                     val priority = LyricsSourceConfigStore.decode(encoded).mapNotNull {
                                         runCatching { io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator.SourceId.valueOf(it) }.getOrNull()
                                     }
-                                    val wordTiming = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_WORD_TIMING_ENABLED, wordTimingEnabled)
-                                    val translation = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_TRANSLATION_ENABLED, translationEnabled)
                                     val autoTranslate = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_ENABLED, autoTranslateEnabled)
                                     val requestedAutoTranslateLang = intent.getStringExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_LANG)
                                         ?.takeIf { it.isNotBlank() } ?: autoTranslateLang
-                                    val rawLyric = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_RAW_LYRIC_ENABLED, rawLyricEnabled)
-                                    val debug = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_DEBUG_ENABLED, debugEnabled)
                                     val requestedProviderMode = normalizeProviderMode(
                                         intent.getStringExtra(UniversalSnapshotStore.EXTRA_PROVIDER_MODE) ?: providerMode
                                     )
-                                    val clockFallback = intent.getBooleanExtra(
-                                        UniversalSnapshotStore.EXTRA_CLOCK_LINE_FALLBACK_ENABLED,
-                                        clockLineFallbackEnabled
-                                    )
                                     val priorityChanged = priority != sourcePriority
-                                    val wordTimingChanged = wordTiming != wordTimingEnabled
-                                    val translationChanged = translation != translationEnabled
                                     val incomingAi = intent.getStringExtra("ai_lyrics_config")
                                     val aiChanged = incomingAi != null && incomingAi != aiConfig.encode()
                                     if (aiChanged) aiConfig = AiLyricsConfig.decode(incomingAi)
                                     val autoTranslateChanged = autoTranslate != autoTranslateEnabled
                                     val autoTranslateLangChanged = requestedAutoTranslateLang != autoTranslateLang
-                                    val rawLyricChanged = rawLyric != rawLyricEnabled
-                                    val debugChanged = debug != debugEnabled
                                     val providerChanged = requestedProviderMode != providerMode
                                     val disabled = intent.getStringArrayListExtra("disabled_lyricon_providers")?.toSet()
                                         ?: disabledLyriconProviders
                                     val lyriconChanged = disabled != disabledLyriconProviders
                                     disabledLyriconProviders = disabled
-                                    val clockFallbackChanged = clockFallback != clockLineFallbackEnabled
                                     sourcePriority = priority
-                                    wordTimingEnabled = wordTiming
-                                    translationEnabled = translation
                                     autoTranslateEnabled = autoTranslate
                                     autoTranslateLang = requestedAutoTranslateLang
-                                    rawLyricEnabled = rawLyric
-                                    debugEnabled = debug
-                                    clockLineFallbackEnabled = clockFallback
                                     if (providerChanged) {
                                         synchronized(externalProviderLock) {
                                             providerModeGeneration.incrementAndGet()
                                             providerMode = requestedProviderMode
                                         }
                                     }
-                                    if (priorityChanged || wordTimingChanged || providerChanged) searchConfigRevision.incrementAndGet()
-                                    if (debugChanged) {
-                                        StructuredDiagnostics.configure(debugEnabled = debug)
-                                    }
+                                    if (priorityChanged || providerChanged) searchConfigRevision.incrementAndGet()
                                     configExecutor.execute {
                                         if (priorityChanged) persistSourceConfig(priority)
-                                        if (wordTimingChanged) persistWordTimingEnabled(wordTiming)
-                                        if (translationChanged) persistTranslationEnabled(translation)
                                         if (aiChanged && incomingAi != null) runCatching {
                                             writeAiFile(aiConfigFile(), incomingAi)
                                         }
                                         if (autoTranslateChanged) persistAutoTranslateEnabled(autoTranslate)
                                         if (autoTranslateLangChanged) persistAutoTranslateLang(requestedAutoTranslateLang)
-                                        if (rawLyricChanged) persistRawLyricEnabled(rawLyric)
-                                        if (debugChanged) persistDebugEnabled(debug)
                                         if (providerChanged) persistProviderMode(requestedProviderMode)
                                         if (lyriconChanged) runCatching {
                                             java.io.File("/data/system/colorlyric_disabled_lyricon_providers.txt")
                                                 .writeText(disabled.sorted().joinToString("\n"))
                                         }
-                                        if (clockFallbackChanged) persistClockLineFallbackEnabled(clockFallback)
                                     }
                                     if (providerChanged || (lyriconChanged && providerMode == PROVIDER_MODE_LYRICON)) {
                                         onProviderModeChanged(context)
                                     }
                                     io.github.andrealtb.coloroslyrics.provider.runtimediagnostics.ProviderRuntimeDiagnostics.configConsumed(
                                         debugEnabled, runCatching { intent.getLongExtra(UniversalSnapshotStore.EXTRA_CONFIG_REVISION, -1L) }.getOrDefault(-1L), "CONSUMED")
-                                    if (priorityChanged || wordTimingChanged || providerChanged) retryMissedTracks()
-                                    if (wordTimingChanged || rawLyricChanged || translationChanged || autoTranslateChanged || autoTranslateLangChanged || aiChanged || clockFallbackChanged) {
+                                    if (priorityChanged || providerChanged) retryMissedTracks()
+                                    if (autoTranslateChanged || autoTranslateLangChanged || aiChanged) {
                                         // Reload the complete saved payload for upgrades as well as downgrades.
                                         backgroundExecutor.execute(::refreshProcessingSettings)
                                     }
@@ -1372,8 +1342,11 @@ class UniversalModuleEntry : XposedModule() {
         val operation = request.getStringExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION).orEmpty()
         val key = request.getStringExtra(UniversalSnapshotStore.EXTRA_CACHE_KEY).orEmpty()
         val offset = request.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, 0).coerceAtLeast(0)
+        val ai = request.getBooleanExtra(UniversalSnapshotStore.EXTRA_CACHE_AI, false)
+        val cache = if (ai) AiLyricCache else UniversalLyricCache
         val response = Intent(UniversalSnapshotStore.ACTION_CACHE_RESPONSE).apply {
             setPackage(moduleApplicationInfo.packageName)
+            putExtra(UniversalSnapshotStore.EXTRA_CACHE_AI, ai)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION, operation)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_KEY, key)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, offset)
@@ -1383,13 +1356,15 @@ class UniversalModuleEntry : XposedModule() {
         }
         var afterCommit: (() -> Unit)? = null
         val ok = runCatching {
+            if (ai && operation !in setOf("list", "get", "delete", "clear")) return@runCatching false
             when (operation) {
                 "list" -> {
-                    val page = UniversalLyricCache.page(offset, request.getStringExtra("cache_list_query").orEmpty())
+                    val page = cache.page(offset, request.getStringExtra("cache_list_query").orEmpty())
                     val result = org.json.JSONArray()
                     page.rows.forEach { row ->
                         result.put(JSONObject().put("key", row.key).put("title", row.title)
-                            .put("artist", row.artist).put("source", row.source))
+                            .put("artist", row.artist).put("source", row.source)
+                            .put("translationLanguageTag", row.translationLanguageTag))
                     }
                     response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_TOTAL, page.total)
                     response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, result.toString())
@@ -1405,7 +1380,7 @@ class UniversalModuleEntry : XposedModule() {
                     response.putExtra(UniversalSnapshotStore.EXTRA_ARTWORK, cover)
                     cover != null
                 }
-                "get" -> UniversalLyricCache.getByKey(key)?.let {
+                "get" -> cache.getByKey(key)?.let {
                     response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, it)
                     true
                 } ?: false
@@ -1476,11 +1451,15 @@ class UniversalModuleEntry : XposedModule() {
                         }
                     }
                 }
-                "clear" -> trackPayloads.withLock {
+                "clear" -> if (ai) {
+                    AiLyricCache.clear()
+                    true
+                } else trackPayloads.withLock {
                     clearCache()
                     UniversalLyricCache.page(0).total == 0
                 }
                 "delete" -> {
+                    if (ai) return@runCatching AiLyricCache.removeByKey(key, invalidatePendingWrites = true)
                     val original = UniversalLyricCache.getByKey(key)?.let(::JSONObject)
                     val removed = UniversalLyricCache.removeByKey(key)
                     if (removed && original != null) {
@@ -2203,30 +2182,6 @@ class UniversalModuleEntry : XposedModule() {
         runCatching { java.io.File("/data/system/colorlyric_universal_source_config.json").writeText(LyricsSourceConfigStore.encode(priority.map { it.name })) }
     }
 
-    private fun loadWordTimingEnabled(): Boolean = runCatching {
-        java.io.File("/data/system/colorlyric_universal_word_timing.enabled").readText().trim() == "1"
-    }.getOrDefault(true)
-
-    private fun persistWordTimingEnabled(enabled: Boolean) {
-        runCatching { java.io.File("/data/system/colorlyric_universal_word_timing.enabled").writeText(if (enabled) "1" else "0") }
-    }
-
-    private fun loadRawLyricEnabled(): Boolean = runCatching {
-        java.io.File("/data/system/colorlyric_universal_raw_lyric.enabled").readText().trim() != "0"
-    }.getOrDefault(true)
-
-    private fun persistRawLyricEnabled(enabled: Boolean) {
-        runCatching { java.io.File("/data/system/colorlyric_universal_raw_lyric.enabled").writeText(if (enabled) "1" else "0") }
-    }
-
-    private fun loadDebugEnabled(): Boolean = runCatching {
-        java.io.File("/data/system/colorlyric_universal_debug.enabled").readText().trim() == "1"
-    }.getOrDefault(false)
-
-    private fun persistDebugEnabled(enabled: Boolean) {
-        runCatching { java.io.File("/data/system/colorlyric_universal_debug.enabled").writeText(if (enabled) "1" else "0") }
-    }
-
     private fun providerModeFile() = android.util.AtomicFile(java.io.File(PROVIDER_MODE_FILE_PATH))
 
     private fun loadProviderMode(): String = runCatching {
@@ -2302,14 +2257,6 @@ class UniversalModuleEntry : XposedModule() {
         publishSnapshot(null)
     }
 
-    private fun loadTranslationEnabled(): Boolean = runCatching {
-        java.io.File("/data/system/colorlyric_universal_translation.enabled").readText().trim() != "0"
-    }.getOrDefault(true)
-
-    private fun persistTranslationEnabled(enabled: Boolean) {
-        runCatching { java.io.File("/data/system/colorlyric_universal_translation.enabled").writeText(if (enabled) "1" else "0") }
-    }
-
     private fun loadAutoTranslateEnabled(): Boolean = runCatching {
         java.io.File("/data/system/colorlyric_universal_auto_translate.enabled").readText().trim() == "1"
     }.getOrDefault(false)
@@ -2365,6 +2312,7 @@ class UniversalModuleEntry : XposedModule() {
         }
         val task = PendingAiTranslation(trackKey, config, language, original, external)
         if (!aiPending.add(task)) return
+        val cacheGeneration = AiLyricCache.writeGeneration()
         fun isCurrent(): Boolean {
             if (!translationEnabled || !autoTranslateEnabled || aiConfig !== config ||
                 translationTargetLanguage() != language || owner !in boundPackages) return false
@@ -2382,10 +2330,8 @@ class UniversalModuleEntry : XposedModule() {
                     val lines = AiLyricsTranslator.lines(UniversalLyricPayloadPolicy.stripWordTiming(json.optString("lyric")))
                     if (lines.isEmpty()) return@execute
                     val key = AiLyricsTranslator.cacheKey(config, language, lines)
-                    val directory = java.io.File("/data/system/colorlyric_ai_translation_cache")
-                    val file = android.util.AtomicFile(java.io.File(directory, key))
-                    val cached = runCatching { file.readFully().decodeToString() }.getOrNull()
-                    val translated = cached ?: run {
+                    val cached = runCatching { AiLyricCache.getByKey(key)?.let(::JSONObject) }.getOrNull()
+                    val translated = cached?.optString("translationLyric")?.takeIf(String::isNotBlank) ?: run {
                         if ((aiFailures.get(key) ?: 0L) > SystemClock.elapsedRealtime()) return@execute
                         val fetched = AiLyricsTranslator.translate(config, language, lines) { usage ->
                             aiUsage += usage
@@ -2396,12 +2342,23 @@ class UniversalModuleEntry : XposedModule() {
                             aiFailures.put(key, SystemClock.elapsedRealtime() + 60_000L)
                             return@execute
                         }
-                        runCatching {
-                            writeAiFile(file, fetched)
-                            val entries = directory.listFiles { f -> f.name.matches(Regex("[0-9a-f]{64}")) }.orEmpty()
-                            entries.sortedByDescending { it.lastModified() }.drop(512).forEach { it.delete() }
-                        }
                         fetched
+                    }
+                    val descriptor = repository.snapshot().sessions.firstOrNull {
+                        it.descriptor.ownerPackage == owner && it.descriptor.trackGeneration == generation
+                    }?.descriptor
+                    val title = json.optString("songName").ifBlank { descriptor?.title.orEmpty() }
+                    if (cached == null || cached.optString("translationLanguageTag").isBlank() ||
+                        (cached.optString("lyric").isBlank() && title.isNotBlank())) {
+                        val payload = JSONObject()
+                            .put("songName", title)
+                            .put("artist", json.optString("artist").ifBlank { descriptor?.artist.orEmpty() })
+                            .put("durationMs", json.optLong("durationMs").takeIf { it > 0L } ?: descriptor?.durationMs)
+                            .put("lyric", json.optString("lyric"))
+                            .put("translationLyric", translated)
+                            .put("translationLanguageTag", language)
+                        runCatching { AiLyricCache.putTranslation(key, payload, cacheGeneration) }
+                            .onFailure { log(Log.WARN, "Color lyric", "Could not persist AI translation", it) }
                     }
                     if (external != null) {
                         if (!isCurrent()) return@execute
@@ -2432,14 +2389,6 @@ class UniversalModuleEntry : XposedModule() {
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             aiPending.remove(task)
         }
-    }
-
-    private fun loadClockLineFallbackEnabled(): Boolean = runCatching {
-        java.io.File("/data/system/colorlyric_universal_clock_line_fallback.enabled").readText().trim() != "0"
-    }.getOrDefault(true)
-
-    private fun persistClockLineFallbackEnabled(enabled: Boolean) {
-        runCatching { java.io.File("/data/system/colorlyric_universal_clock_line_fallback.enabled").writeText(if (enabled) "1" else "0") }
     }
 
     private fun bindingKey(title: String, artist: String): String =
@@ -2507,7 +2456,7 @@ class UniversalModuleEntry : XposedModule() {
 
     private fun currentSearchPolicy(): UniversalCacheSourcePolicy.SearchPolicy {
         UniversalFeatureConfig.ensureLoaded()
-        return UniversalCacheSourcePolicy.SearchPolicy(sourcePriority, wordTimingEnabled, UniversalFeatureConfig.ttmlFirst)
+        return UniversalCacheSourcePolicy.SearchPolicy(sourcePriority, wordTimingEnabled, UniversalFeatureConfig.TTML_FIRST)
     }
 
     private fun loadCachedLyric(

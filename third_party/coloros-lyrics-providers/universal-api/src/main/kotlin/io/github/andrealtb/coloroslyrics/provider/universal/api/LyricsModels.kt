@@ -24,7 +24,8 @@ data class LyricResult(
     val ttmlConverted: Boolean = false,
     val creditName: String? = null,
     val creditUrl: String? = null,
-    val sourceUrl: String? = null
+    val sourceUrl: String? = null,
+    val pronunciationLyric: String? = null
 )
 
 /** Labels of the lyric formats the sources deliver. */

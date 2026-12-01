@@ -11,6 +11,7 @@ import shop.terramoor.github.io.lyrics.LyricWord
 import shop.terramoor.github.io.lyrics.LyricWordLine
 import shop.terramoor.github.io.lyrics.Timeline
 import shop.terramoor.github.io.settings.CapsuleSettings
+import shop.terramoor.github.io.systemui.AmllWordGlow
 import shop.terramoor.github.io.systemui.CameraWordBounds
 import shop.terramoor.github.io.systemui.CameraWordShift
 import shop.terramoor.github.io.systemui.CameraLyricTravel
@@ -42,6 +43,26 @@ class OptionalLyricEffectsTest {
         for (end in listOf(null, 1000L, 2199L)) {
             assertEquals(0f, word.copy(endMs = end).sustainEmphasis(1600L), 0f)
         }
+    }
+
+    @Test fun glowUsesAmllDurationAndWordLengthThresholds() {
+        assertTrue(AmllWordGlow.appliesTo("あ", 1000L))
+        assertTrue(AmllWordGlow.appliesTo("light", 1000L))
+        assertTrue(!AmllWordGlow.appliesTo("light", 999L))
+        assertTrue(!AmllWordGlow.appliesTo("I", 2000L))
+        assertTrue(!AmllWordGlow.appliesTo("starlight", 2000L))
+    }
+
+    @Test fun glowPeaksInSequenceAndLastWordHasALongerBrighterTail() {
+        val normal = AmllWordGlow(2000L, finalWord = false, characterCount = 2)
+        val final = AmllWordGlow(2000L, finalWord = true, characterCount = 2)
+        assertEquals(0f, final.opacity(400L, 1), 0f)
+        assertTrue(final.opacity(400L, 0) > 0f)
+        assertEquals(final.opacity(1200L, 0), final.opacity(1680L, 1), 0.0001f)
+        assertTrue(final.opacity(1200L, 0) > normal.opacity(1000L, 0))
+        assertTrue(final.radiusEm > normal.radiusEm)
+        assertEquals(2880L, final.endOffsetMs)
+        assertEquals(0f, final.opacity(final.endOffsetMs, 1), 0f)
     }
 
     @Test fun scrollWaitsForTheAnchorThenFollowsTheHighlightUntilTheTailIsVisible() {

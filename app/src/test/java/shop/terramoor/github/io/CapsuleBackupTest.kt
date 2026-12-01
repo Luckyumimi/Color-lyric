@@ -13,8 +13,29 @@ import shop.terramoor.github.io.settings.LyricTintMode
 import shop.terramoor.github.io.settings.MissingTranslationMode
 import shop.terramoor.github.io.settings.PauseBehavior
 import shop.terramoor.github.io.settings.SecondRowContent
+import shop.terramoor.github.io.settings.parseNativeMediaPackageInput
 
 class CapsuleBackupTest {
+    @Test fun nativeMediaPackageInputAcceptsMultipleSeparatorsAndDeduplicates() {
+        val pasted = "com.music.one,com.music.two，com.music.one\norg.example.play com.music.four；com.music.five"
+        assertEquals(setOf("com.music.one", "com.music.two", "org.example.play", "com.music.four", "com.music.five"),
+            parseNativeMediaPackageInput(pasted))
+        assertEquals(null, parseNativeMediaPackageInput("com.music.one, https://example.com"))
+    }
+
+    @Test fun nativeMediaPackagesRoundTripAndOldBackupsDefaultToEmpty() {
+        val settings = CapsuleSettings(nativeMediaPackages = setOf("com.example.player", "org.music.app"))
+        val backup = CapsuleBackup.encode(settings)
+        assertEquals(settings.nativeMediaPackages, CapsuleBackup.decode(backup.byteInputStream()).nativeMediaPackages)
+        val olderBackup = JSONObject(backup)
+        val data = olderBackup.getJSONObject("settings")
+        data.remove(CapsuleSettings.NATIVE_MEDIA_PACKAGES)
+        assertTrue(CapsuleBackup.decode(olderBackup.toString().byteInputStream()).nativeMediaPackages.isEmpty())
+        data.put(CapsuleSettings.NATIVE_MEDIA_PACKAGES, " com.example.player ,com.example.player,invalid,com.example.player.extra")
+        assertEquals(setOf("com.example.player", "com.example.player.extra"),
+            CapsuleBackup.decode(olderBackup.toString().byteInputStream()).nativeMediaPackages)
+    }
+
     @Test fun freshDefaultsUseSeparateSwitchModesAndTheExistingSliderValues() {
         val fresh = CapsuleSettings()
         assertEquals(PauseBehavior.KEEP_CURRENT, fresh.pauseBehavior)
@@ -135,6 +156,7 @@ class CapsuleBackupTest {
             cameraFade = true,
             introDots = true,
             missingTranslationMode = MissingTranslationMode.DOUBLE_LYRICS,
+            missingPronunciationMode = MissingTranslationMode.DOUBLE_LYRICS,
             fallbackSingleLineExpand = false,
             lyricTintEnabled = false,
             lyricTintMode = LyricTintMode.TEXTURE,

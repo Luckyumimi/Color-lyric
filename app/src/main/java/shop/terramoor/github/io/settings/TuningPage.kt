@@ -1,12 +1,10 @@
 package shop.terramoor.github.io.settings
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -15,27 +13,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.BasicComponent
-import io.github.suqi8.coui.kmp.basic.DividerDefaults
-import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.CardListGroupScope
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupHeader
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.SliderDefaults
 import io.github.suqi8.coui.kmp.basic.Text
-import io.github.suqi8.coui.kmp.icon.COUIIcons
-import io.github.suqi8.coui.kmp.icon.basic.ArrowRight
 import io.github.suqi8.coui.kmp.preference.SliderPreference
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
@@ -66,7 +58,32 @@ internal fun TuningPage(
     }
     var showTranslationHelp by rememberSaveable { mutableStateOf(false) }
     var showCustomFontActions by rememberSaveable { mutableStateOf(false) }
-    if (showCustomFontActions) {
+    var showResetConfirmation by rememberSaveable { mutableStateOf(false) }
+    val manageCustomFont = {
+        if (settings.customLyricFontId == null) onChooseCustomFont()
+        else showCustomFontActions = true
+    }
+    if (pageVisible && showResetConfirmation) {
+        val dismiss = { showResetConfirmation = false }
+        SettingsDialog(
+            onDismissRequest = dismiss,
+            title = stringResource(R.string.tuning_restore_style),
+            message = stringResource(R.string.reset_tuning_confirmation),
+            dismissAction = DialogButtonBarAction(stringResource(android.R.string.cancel), onClick = dismiss),
+            confirmAction = DialogButtonBarAction(
+                stringResource(R.string.reset_tuning_confirm),
+                enabled = ready,
+                onClick = {
+                    if (showResetConfirmation && ready) {
+                        dismiss()
+                        app.resetTuning()
+                    }
+                },
+            ),
+            destructive = true,
+        )
+    }
+    if (pageVisible && showCustomFontActions) {
         val dismiss = { showCustomFontActions = false }
         SettingsDialog(
             onDismissRequest = dismiss,
@@ -90,12 +107,10 @@ internal fun TuningPage(
             },
         )
     }
-    val sidePadding = 12.dp
     Column(modifier) {
         SettingsList(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.weight(1f).fillMaxWidth().imePadding(),
             bottomClearance,
-            horizontalPadding = sidePadding,
         ) {
             val slider: @Composable (CapsuleTuning, Int, Int, Boolean) -> Unit = { option, title, format, enabled ->
                 val range = if (option == CapsuleTuning.SECOND_ROW_SIZE) settings.secondRowSizeRange else option.range
@@ -116,89 +131,13 @@ internal fun TuningPage(
                 )
             }
             SettingsPreferenceGroup(stringResource(R.string.section_text_tuning)) {
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.japaneseLyricFont,
-                        onCheckedChange = { app.set(CapsuleSettings.JAPANESE_LYRIC_FONT, it) },
-                        title = stringResource(R.string.lyric_japanese_font),
-                        summary = stringResource(if (settings.japaneseLyricFont && settings.customLyricFontId != null)
-                            R.string.custom_lyric_font_active else R.string.custom_lyric_font_hint),
-                        enabled = ready && !customFontBusy,
-                        onLongClick = {
-                            if (settings.customLyricFontId != null) showCustomFontActions = true
-                            else onChooseCustomFont()
-                        },
-                    )
-                }
-                item {
+                item(R.string.double_line_lyrics) {
                     TactileSwitchPreference(
                         checked = settings.doubleLine,
                         onCheckedChange = { app.set(CapsuleSettings.DOUBLE_LINE, it) },
                         title = stringResource(R.string.double_line_lyrics),
                         enabled = ready,
                     )
-                }
-                item {
-                    TuningDropdown(
-                        title = stringResource(R.string.second_row_content),
-                        items = listOf(stringResource(R.string.second_row_translation), stringResource(R.string.second_row_lyric)),
-                        selectedIndex = settings.secondRowContent.ordinal,
-                        enabled = ready && settings.doubleLine,
-                        onSelectedIndexChange = { app.setSecondRowContent(SecondRowContent.entries[it]) },
-                    )
-                }
-                if (settings.doubleLine && settings.secondRowContent == SecondRowContent.TRANSLATION) {
-                    item {
-                        TactileSwitchPreference(
-                            checked = settings.swapTranslation,
-                            onCheckedChange = { app.set(CapsuleSettings.SWAP_TRANSLATION, it) },
-                            title = stringResource(R.string.swap_translation),
-                            enabled = ready,
-                        )
-                    }
-                }
-                item(R.string.tune_text_details) {
-                    ExpandableTuning(R.string.tune_text_details) {
-                        item(R.string.lyric_bold) {
-                            TactileSwitchPreference(
-                                checked = settings.lyricBold,
-                                onCheckedChange = { app.set(CapsuleSettings.LYRIC_BOLD, it) },
-                                title = stringResource(R.string.lyric_bold),
-                                enabled = ready,
-                            )
-                        }
-                        item { slider(CapsuleTuning.FIRST_ROW_SIZE, R.string.tune_first_row_size, R.string.value_dp, ready) }
-                        item { slider(CapsuleTuning.SECOND_ROW_SIZE, R.string.tune_second_row_size, R.string.value_dp, ready && settings.doubleLine) }
-                        item { slider(CapsuleTuning.FIRST_ROW_OPACITY, R.string.tune_first_row_opacity, R.string.value_percent, ready) }
-                        item { slider(CapsuleTuning.SECOND_ROW_OPACITY, R.string.tune_second_row_opacity, R.string.value_percent, ready && settings.doubleLine) }
-                    }
-                }
-                if (settings.doubleLine && settings.secondRowContent == SecondRowContent.TRANSLATION) {
-                    item(R.string.missing_translation_mode) {
-                        TuningDropdown(
-                            title = stringResource(R.string.missing_translation_mode),
-                            items = listOf(
-                                stringResource(R.string.missing_translation_single),
-                                stringResource(R.string.missing_translation_double_lyrics),
-                            ),
-                            selectedIndex = settings.missingTranslationMode.ordinal,
-                            enabled = ready,
-                            titleAction = if (translationHelpHidden) null else {
-                                { TranslationHelpButton { showTranslationHelp = true } }
-                            },
-                            onSelectedIndexChange = { app.setMissingTranslationMode(MissingTranslationMode.entries[it]) },
-                        )
-                    }
-                    if (settings.missingTranslationMode == MissingTranslationMode.SINGLE_LINE) {
-                        item {
-                            TactileSwitchPreference(
-                                checked = settings.fallbackSingleLineExpand,
-                                onCheckedChange = { app.set(CapsuleSettings.FALLBACK_SINGLE_LINE_EXPAND, it) },
-                                title = stringResource(R.string.fallback_single_line_expand),
-                                enabled = ready,
-                            )
-                        }
-                    }
                 }
                 item(R.string.lyric_alignment) {
                     TuningDropdown(
@@ -209,156 +148,281 @@ internal fun TuningPage(
                         onSelectedIndexChange = { app.setLyricAlignment(LyricAlignment.entries[it]) },
                     )
                 }
-                item(R.string.tune_island_width) {
-                    slider(CapsuleTuning.ISLAND_WIDTH, R.string.tune_island_width, R.string.value_dp, ready)
-                }
-            }
-            SettingsPreferenceGroup(stringResource(R.string.section_capsule_elements)) {
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.showCover,
-                        onCheckedChange = { app.set(CapsuleSettings.SHOW_COVER, it) },
-                        title = stringResource(R.string.show_cover),
-                        enabled = ready,
-                    )
-                }
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.showWaveform,
-                        onCheckedChange = { app.set(CapsuleSettings.SHOW_WAVEFORM, it) },
-                        title = stringResource(R.string.show_waveform),
-                        enabled = ready,
-                    )
-                }
-            }
-            SettingsPreferenceGroup(stringResource(R.string.section_camera)) {
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.cameraWordAvoidance,
-                        onCheckedChange = { app.set(CapsuleSettings.CAMERA_WORD_AVOIDANCE, it) },
-                        title = stringResource(R.string.lyric_camera_word_avoidance),
-                        enabled = ready,
-                    )
-                }
-                item {
-                    TactileSwitchPreference(
-                        title = stringResource(R.string.camera_fade),
-                        checked = settings.cameraFade,
-                        enabled = ready,
-                        onCheckedChange = { app.set(CapsuleSettings.CAMERA_FADE, it) },
-                    )
-                }
-            }
-            SettingsPreferenceGroup(stringResource(R.string.section_artwork_tuning)) {
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.artwork,
-                        onCheckedChange = { app.set(CapsuleSettings.ARTWORK, it) },
-                        title = stringResource(R.string.artwork_background),
-                        summary = stringResource(R.string.artwork_background_summary),
-                        enabled = ready,
-                    )
-                }
-                item {
-                    ExpandableTuning(R.string.tune_blur_details) {
-                        item { slider(CapsuleTuning.BLUR, R.string.tune_blur, R.string.value_number, ready && settings.artwork) }
-                        item { slider(CapsuleTuning.ARTWORK_DIM, R.string.tune_artwork_dim, R.string.value_percent, ready && settings.artwork) }
-                    }
-                }
-            }
-            SettingsPreferenceGroup(stringResource(R.string.section_lyric_tint)) {
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.lyricTintEnabled,
-                        onCheckedChange = { app.set(CapsuleSettings.LYRIC_TINT_ENABLED, it) },
-                        title = stringResource(R.string.lyric_tint_enabled),
-                        enabled = ready,
-                    )
-                }
-                if (settings.lyricTintEnabled) {
-                    val modes = listOf(
-                        LyricTintMode.OKLCH to R.string.lyric_tint_oklch,
-                        LyricTintMode.GRADIENT to R.string.lyric_tint_gradient,
-                        LyricTintMode.TEXTURE to R.string.lyric_tint_texture,
-                    )
-                    item {
+                animatedPreferenceRows("doubleLineOptions", settings.doubleLine) {
+                    item(R.string.second_row_content) {
                         TuningDropdown(
-                            title = stringResource(R.string.lyric_tint_mode),
-                            items = modes.map { stringResource(it.second) },
-                            selectedIndex = modes.indexOfFirst { it.first == settings.lyricTintMode },
+                            title = stringResource(R.string.second_row_content),
+                            items = listOf(
+                                stringResource(R.string.second_row_translation),
+                                stringResource(R.string.second_row_lyric),
+                                stringResource(R.string.second_row_pronunciation),
+                            ),
+                            selectedIndex = settings.secondRowContent.ordinal,
                             enabled = ready,
-                            onSelectedIndexChange = { app.setLyricTintMode(modes[it].first) },
+                            onSelectedIndexChange = { app.setSecondRowContent(SecondRowContent.entries[it]) },
                         )
                     }
-                    item {
-                        slider(CapsuleTuning.TINT_STRENGTH, R.string.tune_tint_strength, R.string.value_percent, ready)
+
+                    animatedPreferenceRows(
+                        "secondRowOptions",
+                        settings.secondRowContent == SecondRowContent.TRANSLATION ||
+                            settings.secondRowContent == SecondRowContent.PRONUNCIATION,
+                    ) {
+                        if (settings.secondRowContent == SecondRowContent.TRANSLATION) {
+                            item(R.string.swap_translation) {
+                                TactileSwitchPreference(
+                                    checked = settings.swapTranslation,
+                                    onCheckedChange = { app.set(CapsuleSettings.SWAP_TRANSLATION, it) },
+                                    title = stringResource(R.string.swap_translation),
+                                    enabled = ready,
+                                )
+                            }
+                        }
+                        val pronunciation = settings.secondRowContent == SecondRowContent.PRONUNCIATION
+                        val fallbackTitle = if (pronunciation) R.string.missing_pronunciation_mode else R.string.missing_translation_mode
+                        val fallbackMode = if (pronunciation) settings.missingPronunciationMode else settings.missingTranslationMode
+                        item(fallbackTitle) {
+                            TuningDropdown(
+                                title = stringResource(fallbackTitle),
+                                items = listOf(
+                                    stringResource(R.string.missing_translation_single),
+                                    stringResource(R.string.missing_translation_double_lyrics),
+                                ),
+                                selectedIndex = fallbackMode.ordinal,
+                                enabled = ready,
+                                titleAction = if (pronunciation || translationHelpHidden) null else {
+                                    { TranslationHelpButton { showTranslationHelp = true } }
+                                },
+                                onSelectedIndexChange = {
+                                    val mode = MissingTranslationMode.entries[it]
+                                    if (pronunciation) app.setMissingPronunciationMode(mode) else app.setMissingTranslationMode(mode)
+                                },
+                            )
+                        }
+                        animatedPreferenceRows(
+                            "singleLineFallback",
+                            fallbackMode == MissingTranslationMode.SINGLE_LINE,
+                        ) {
+                            item(R.string.fallback_single_line_expand) {
+                                TactileSwitchPreference(
+                                    checked = settings.fallbackSingleLineExpand,
+                                    onCheckedChange = { app.set(CapsuleSettings.FALLBACK_SINGLE_LINE_EXPAND, it) },
+                                    title = stringResource(R.string.fallback_single_line_expand),
+                                    enabled = ready,
+                                )
+                            }
+                        }
                     }
-                    if (settings.lyricTintMode == LyricTintMode.TEXTURE) {
-                        item {
-                            slider(CapsuleTuning.TEXTURE_BRIGHTNESS, R.string.tune_texture_brightness, R.string.value_percent, ready)
+                }
+                item(R.string.tune_text_details) {
+                    ExpandablePreferenceRows(R.string.tune_text_details) {
+                        item(R.string.lyric_japanese_font) {
+                            TactileSwitchPreference(
+                                checked = settings.japaneseLyricFont,
+                                onCheckedChange = { app.set(CapsuleSettings.JAPANESE_LYRIC_FONT, it) },
+                                title = stringResource(R.string.lyric_japanese_font),
+                                enabled = ready && !customFontBusy,
+                                onLongClick = manageCustomFont,
+                            )
+                        }
+                        item(R.string.custom_lyric_font) {
+                            BasicComponent(
+                                title = stringResource(R.string.custom_lyric_font),
+                                summary = if (settings.japaneseLyricFont && settings.customLyricFontId != null) {
+                                    stringResource(R.string.custom_lyric_font_active)
+                                } else null,
+                                enabled = ready && !customFontBusy,
+                                onClick = {
+                                    haptic(CouiHapticEffect.Strength)
+                                    manageCustomFont()
+                                },
+                            )
+                        }
+                        item(R.string.lyric_bold) {
+                            TactileSwitchPreference(
+                                checked = settings.lyricBold,
+                                onCheckedChange = { app.set(CapsuleSettings.LYRIC_BOLD, it) },
+                                title = stringResource(R.string.lyric_bold),
+                                enabled = ready,
+                            )
+                        }
+                        item(R.string.tune_first_row_size) {
+                            slider(CapsuleTuning.FIRST_ROW_SIZE, R.string.tune_first_row_size, R.string.value_dp, ready)
+                        }
+                        item(R.string.tune_first_row_opacity) {
+                            slider(CapsuleTuning.FIRST_ROW_OPACITY, R.string.tune_first_row_opacity, R.string.value_percent, ready)
+                        }
+                        animatedPreferenceRows("secondRowSliders", settings.doubleLine) {
+                            item(R.string.tune_second_row_size) {
+                                slider(CapsuleTuning.SECOND_ROW_SIZE, R.string.tune_second_row_size, R.string.value_dp, ready)
+                            }
+                            item(R.string.tune_second_row_opacity) {
+                                slider(CapsuleTuning.SECOND_ROW_OPACITY, R.string.tune_second_row_opacity, R.string.value_percent, ready)
+                            }
                         }
                     }
                 }
             }
-            SettingsPreferenceGroup(stringResource(R.string.section_lyric_behavior)) {
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.wordLyrics,
-                        onCheckedChange = { app.set(CapsuleSettings.WORD_LYRICS, it) },
-                        title = stringResource(R.string.lyric_word_highlight),
-                        enabled = ready,
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsPreferenceGroup(stringResource(R.string.tuning_color_background)) {
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.artwork,
+                            onCheckedChange = { app.set(CapsuleSettings.ARTWORK, it) },
+                            title = stringResource(R.string.artwork_background),
+                            summary = stringResource(R.string.artwork_background_summary),
+                            enabled = ready,
+                        )
+                    }
+                    animatedPreferenceRows("artworkOptions", settings.artwork) {
+                        item(R.string.tune_blur) {
+                            slider(CapsuleTuning.BLUR, R.string.tune_blur, R.string.value_number, ready)
+                        }
+                        item(R.string.tune_artwork_dim) {
+                            slider(CapsuleTuning.ARTWORK_DIM, R.string.tune_artwork_dim, R.string.value_percent, ready)
+                        }
+                    }
                 }
-                item {
-                    TactileSwitchPreference(
-                        checked = settings.introDots,
-                        onCheckedChange = { app.set(CapsuleSettings.INTRO_DOTS, it) },
-                        title = stringResource(R.string.lyric_intro_dots),
-                        enabled = ready,
-                        summary = stringResource(R.string.lyric_intro_dots_summary),
-                    )
-                }
-                val motionOptions = listOf(
-                    LineMotion.NONE to R.string.motion_none,
-                    LineMotion.UP to R.string.motion_up,
-                    LineMotion.FADE to R.string.motion_fade,
-                )
-                item {
-                    TuningDropdown(
-                        title = stringResource(R.string.section_motion),
-                        items = motionOptions.map { stringResource(it.second) },
-                        selectedIndex = motionOptions.indexOfFirst { it.first == settings.motion },
-                        enabled = ready,
-                        onSelectedIndexChange = { app.setMotion(motionOptions[it].first) },
-                    )
-                }
-                item {
-                    TuningDropdown(
-                        title = stringResource(R.string.section_no_lyrics),
-                        items = listOf(stringResource(R.string.no_lyrics_empty), stringResource(R.string.no_lyrics_track)),
-                        selectedIndex = NoLyricsMode.entries.indexOf(settings.noLyricsMode),
-                        enabled = ready,
-                        onSelectedIndexChange = { app.setNoLyrics(NoLyricsMode.entries[it]) },
-                    )
-                }
-                item {
-                    TuningDropdown(
-                        title = stringResource(R.string.pause_behavior),
-                        items = listOf(stringResource(R.string.pause_keep_current), stringResource(R.string.pause_restore_native)),
-                        selectedIndex = settings.pauseBehavior.ordinal,
-                        enabled = ready,
-                        onSelectedIndexChange = { app.setPauseBehavior(PauseBehavior.entries[it]) },
-                    )
+                SettingsPreferenceGroup(null) {
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.lyricTintEnabled,
+                            onCheckedChange = { app.set(CapsuleSettings.LYRIC_TINT_ENABLED, it) },
+                            title = stringResource(R.string.lyric_tint_enabled),
+                            enabled = ready,
+                        )
+                    }
+                    animatedPreferenceRows("tintOptions", settings.lyricTintEnabled) {
+                        val modes = listOf(
+                            LyricTintMode.OKLCH to R.string.lyric_tint_oklch,
+                            LyricTintMode.GRADIENT to R.string.lyric_tint_gradient,
+                            LyricTintMode.TEXTURE to R.string.lyric_tint_texture,
+                        )
+                        item {
+                            TuningDropdown(
+                                title = stringResource(R.string.lyric_tint_mode),
+                                items = modes.map { stringResource(it.second) },
+                                selectedIndex = modes.indexOfFirst { it.first == settings.lyricTintMode },
+                                enabled = ready,
+                                onSelectedIndexChange = { app.setLyricTintMode(modes[it].first) },
+                            )
+                        }
+                        item {
+                            slider(CapsuleTuning.TINT_STRENGTH, R.string.tune_tint_strength, R.string.value_percent, ready)
+                        }
+                        animatedPreferenceRows(
+                            "textureOptions",
+                            settings.lyricTintMode == LyricTintMode.TEXTURE,
+                        ) {
+                            item(R.string.tune_texture_brightness) {
+                                slider(CapsuleTuning.TEXTURE_BRIGHTNESS, R.string.tune_texture_brightness, R.string.value_percent, ready)
+                            }
+                        }
+                    }
                 }
             }
-            SettingsPreferenceGroup(stringResource(R.string.section_reset)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsPreferenceGroup(stringResource(R.string.tuning_capsule_layout)) {
+                    item(R.string.tune_island_width) {
+                        slider(CapsuleTuning.ISLAND_WIDTH, R.string.tune_island_width, R.string.value_dp, ready)
+                    }
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.showCover,
+                            onCheckedChange = { app.set(CapsuleSettings.SHOW_COVER, it) },
+                            title = stringResource(R.string.show_cover),
+                            enabled = ready,
+                        )
+                    }
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.showWaveform,
+                            onCheckedChange = { app.set(CapsuleSettings.SHOW_WAVEFORM, it) },
+                            title = stringResource(R.string.show_waveform),
+                            enabled = ready,
+                        )
+                    }
+                }
+                SettingsPreferenceGroup(null) {
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.cameraWordAvoidance,
+                            onCheckedChange = { app.set(CapsuleSettings.CAMERA_WORD_AVOIDANCE, it) },
+                            title = stringResource(R.string.lyric_camera_word_avoidance),
+                            enabled = ready,
+                        )
+                    }
+                    item {
+                        TactileSwitchPreference(
+                            title = stringResource(R.string.tuning_camera_fade),
+                            checked = settings.cameraFade,
+                            enabled = ready,
+                            onCheckedChange = { app.set(CapsuleSettings.CAMERA_FADE, it) },
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsPreferenceGroup(stringResource(R.string.tuning_playback)) {
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.wordLyrics,
+                            onCheckedChange = { app.set(CapsuleSettings.WORD_LYRICS, it) },
+                            title = stringResource(R.string.lyric_word_highlight),
+                            enabled = ready,
+                        )
+                    }
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.introDots,
+                            onCheckedChange = { app.set(CapsuleSettings.INTRO_DOTS, it) },
+                            title = stringResource(R.string.lyric_intro_dots),
+                            enabled = ready,
+                            summary = stringResource(R.string.lyric_intro_dots_summary),
+                        )
+                    }
+                    val motionOptions = listOf(
+                        LineMotion.NONE to R.string.motion_none,
+                        LineMotion.UP to R.string.motion_up,
+                        LineMotion.FADE to R.string.motion_fade,
+                    )
+                    item {
+                        TuningDropdown(
+                            title = stringResource(R.string.section_motion),
+                            items = motionOptions.map { stringResource(it.second) },
+                            selectedIndex = motionOptions.indexOfFirst { it.first == settings.motion },
+                            enabled = ready,
+                            onSelectedIndexChange = { app.setMotion(motionOptions[it].first) },
+                        )
+                    }
+                }
+                NativeMediaFallbackGroup {
+                    item {
+                        TuningDropdown(
+                            title = stringResource(R.string.section_no_lyrics),
+                            items = listOf(stringResource(R.string.no_lyrics_empty), stringResource(R.string.no_lyrics_track)),
+                            selectedIndex = NoLyricsMode.entries.indexOf(settings.noLyricsMode),
+                            enabled = ready,
+                            onSelectedIndexChange = { app.setNoLyrics(NoLyricsMode.entries[it]) },
+                        )
+                    }
+                    item {
+                        TuningDropdown(
+                            title = stringResource(R.string.pause_behavior),
+                            items = listOf(stringResource(R.string.pause_keep_current), stringResource(R.string.pause_restore_native)),
+                            selectedIndex = settings.pauseBehavior.ordinal,
+                            enabled = ready,
+                            onSelectedIndexChange = { app.setPauseBehavior(PauseBehavior.entries[it]) },
+                        )
+                    }
+                }
+            }
+            SettingsPreferenceGroup(null) {
                 item {
                     BasicComponent(
-                        title = stringResource(R.string.reset_tuning),
+                        title = stringResource(R.string.tuning_restore_style),
                         enabled = ready,
-                        onClick = {
-                            app.resetTuning()
-                        },
+                        onClick = { showResetConfirmation = true },
                     )
                 }
             }
@@ -367,34 +431,32 @@ internal fun TuningPage(
 }
 
 @Composable
-private fun ExpandableTuning(@StringRes title: Int, content: CardListGroupScope.() -> Unit) {
+internal fun ExpandablePreferenceRows(@StringRes title: Int, content: CardListGroupScope.() -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val haptic = rememberCouiHaptic()
-    val rotation by animateFloatAsState(if (expanded) 90f else 0f, label = "Tuning chevron")
-    val stateText = stringResource(if (expanded) R.string.tune_expanded else R.string.tune_collapsed)
-    BasicComponent(
-        modifier = Modifier.semantics { stateDescription = stateText },
-        title = stringResource(title),
-        onClick = {
-            haptic(CouiHapticEffect.Strength)
-            expanded = !expanded
-        },
-        endActions = {
-            Icon(
-                imageVector = COUIIcons.Basic.ArrowRight,
-                contentDescription = null,
-                tint = COUITheme.colorScheme.labelTertiary,
-                modifier = Modifier.align(Alignment.CenterVertically).size(20.dp).rotate(rotation),
-            )
-        },
-    )
-    AnimatedVisibility(
-        visible = expanded,
-        enter = expandVertically(expandFrom = Alignment.Top),
-        exit = shrinkVertically(shrinkTowards = Alignment.Top),
-    ) {
+    Column {
+        ExpandableGroupHeader(
+            title = stringResource(title),
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            modifier = Modifier.pressDownHaptic(),
+        )
+        AnimatedPreferenceRows(expanded, content)
+    }
+}
+
+private fun CardListGroupScope.animatedPreferenceRows(
+    key: String,
+    expanded: Boolean,
+    content: CardListGroupScope.() -> Unit,
+) {
+    item(key) { AnimatedPreferenceRows(expanded, content) }
+}
+
+@Composable
+private fun AnimatedPreferenceRows(expanded: Boolean, content: CardListGroupScope.() -> Unit) {
+    ExpandableGroupContent(expanded = expanded) {
+        // CardListGroup emits multiple sibling rows. Measure them as one vertical stack.
         Column {
-            HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
             CardListGroup(content = content)
         }
     }

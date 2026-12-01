@@ -297,6 +297,36 @@ class LyricIntroCreditsTest {
         assertNull(presentation.frameAt(0, 10000L))
     }
 
+    @Test fun aiTranslationNoticesUseTheExistingIntroFilterOnBothLanes() {
+        for (notice in listOf(
+            "以下歌词翻译由文曲大模型提供",
+            "【本歌詞由 ＡＩ 大模型翻譯】。",
+            "翻译：DeepSeek",
+            "AI 翻译",
+            "Lyrics translated by an AI model.",
+        )) {
+            val timeline = checkNotNull(Timeline.parse(
+                "[00:02]$notice\n[00:08]First\n[00:12]AI也听不懂我的心",
+                "",
+                "[00:08]第一句\n[00:08]$notice\n[00:12]她问，这句是AI翻译的吗？",
+            ))
+            val on = LyricPresentation(timeline, enabled)
+            assertEquals(notice, 8000L, on.introAt(7999L)?.endMs)
+            assertEquals(listOf("First", "AI也听不懂我的心"), on.lines.map { it.text })
+            assertEquals(listOf("第一句", "她问，这句是AI翻译的吗？"), on.lines.map { it.translation })
+            val off = LyricPresentation(timeline, enabled.copy(introDots = false))
+            assertEquals(notice, off.lines.first().text)
+        }
+    }
+
+    @Test fun introAiNoticeDoesNotClaimTheFirstSungTranslation() {
+        val timeline = checkNotNull(Timeline.parse(
+            "[00:07.940]以下歌词翻译由文曲大模型提供\n[00:08]First\n[00:12]Second",
+            "", "[00:07.940]第一句\n[00:12]第二句",
+        ))
+        assertEquals("第一句", LyricPresentation(timeline, enabled).lines.first().translation)
+    }
+
     @Test fun exactCopyrightAndDuplicateCreditsDoNotReplaceTheRealTranslation() {
         val timeline = checkNotNull(Timeline.parse(
             "[00:01]作曲：甲\n[00:08]First\n[00:12]Second\n[00:16]Third",

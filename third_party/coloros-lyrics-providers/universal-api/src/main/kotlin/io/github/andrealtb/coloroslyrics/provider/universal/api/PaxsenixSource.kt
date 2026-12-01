@@ -19,6 +19,7 @@ class PaxsenixSource(private val client: OkHttpClient) : LyricsSource {
         if (!response.isSuccessful) return null
         val root = JSONObject(response.body?.string().orEmpty())
         val ttml = root.optString("content").ifBlank { root.optString("ttml") }
+        TtmlLyrics.toResult(ttml, query, "universal/paxsenix/apple_music", trackId)?.let { return it }
         val enhanced = BetterLyricsSource(client).ttmlToLrc(ttml)
         if (enhanced.isBlank()) return null
         LyricResult(query.title, query.artist, enhanced, enhanced, source = "universal/paxsenix/apple_music", sourceTrackId = trackId)

@@ -15,14 +15,8 @@ import io.github.andrealtb.coloroslyrics.provider.universal.api.AppleMusicAuthSt
 /** App-side settings for the built-in lyrics provider. Only the system service receives updates. */
 internal object BuiltinLyricsConfig {
     data class State(
-        val translation: Boolean,
         val autoTranslate: Boolean,
         val autoTranslateLang: String,
-        val wordTiming: Boolean,
-        val coarseClockFallback: Boolean,
-        val rawLyric: Boolean,
-        val debug: Boolean,
-        val ttmlFirst: Boolean,
         val officialAppleMusic: Boolean,
         val appleStorefront: String,
         val applePresetStorefront: String,
@@ -46,14 +40,8 @@ internal object BuiltinLyricsConfig {
         val apple = AppleMusicAuthState.current
         val provider = LyricsProviderMode.fromId(prefs.getString(UniversalSettingsConstants.KEY_PROVIDER_MODE, null))
         return State(
-            translation = prefs.getBoolean(UniversalSettingsConstants.KEY_TRANSLATION, true),
             autoTranslate = prefs.getBoolean(UniversalSettingsConstants.KEY_AUTO_TRANSLATE, false),
             autoTranslateLang = prefs.getString(UniversalSettingsConstants.KEY_AUTO_TRANSLATE_LANG, "auto") ?: "auto",
-            wordTiming = prefs.getBoolean(UniversalSettingsConstants.KEY_WORD_TIMING, true),
-            coarseClockFallback = prefs.getBoolean(UniversalSettingsConstants.KEY_CLOCK_LINE_FALLBACK, true),
-            rawLyric = prefs.getBoolean(UniversalSettingsConstants.KEY_RAW_LYRIC, true),
-            debug = prefs.getBoolean(UniversalSettingsConstants.KEY_DEBUG, false),
-            ttmlFirst = UniversalFeaturePrefs.ttmlFirst(app),
             officialAppleMusic = apple.official,
             appleStorefront = apple.storefrontOverride,
             applePresetStorefront = prefs.getString("apple_preset_region", null)
@@ -112,8 +100,6 @@ internal object BuiltinLyricsConfig {
         UniversalAppIo.execute { pushSourceSettings(app) }
     }
 
-    fun setTtmlFirst(context: Context, value: Boolean) = UniversalFeaturePrefs.setTtmlFirst(context, value)
-
     fun setOfficialAppleMusic(context: Context, value: Boolean) =
         UniversalFeaturePrefs.updateAppleMusic(context) { it.copy(official = value) }
 
@@ -153,14 +139,14 @@ internal object BuiltinLyricsConfig {
             putExtra(UniversalSnapshotStore.EXTRA_SOURCE_PRIORITY, LyricsSourceConfigStore.encode(settings.sources))
             putExtra(UniversalSnapshotStore.EXTRA_PROVIDER_MODE, settings.providerMode.id)
             putStringArrayListExtra("disabled_lyricon_providers", ArrayList(disabledLyriconProviders(context)))
-            putExtra(UniversalSnapshotStore.EXTRA_TRANSLATION_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_TRANSLATION, true))
+            putExtra(UniversalSnapshotStore.EXTRA_TRANSLATION_ENABLED, UniversalSettingsConstants.TRANSLATION_ENABLED)
             putExtra("ai_lyrics_config", readAi(context).encode())
             putExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_AUTO_TRANSLATE, false))
             putExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_LANG, prefs.getString(UniversalSettingsConstants.KEY_AUTO_TRANSLATE_LANG, "auto") ?: "auto")
-            putExtra(UniversalSnapshotStore.EXTRA_WORD_TIMING_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_WORD_TIMING, true))
-            putExtra(UniversalSnapshotStore.EXTRA_CLOCK_LINE_FALLBACK_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_CLOCK_LINE_FALLBACK, true))
-            putExtra(UniversalSnapshotStore.EXTRA_RAW_LYRIC_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_RAW_LYRIC, true))
-            putExtra(UniversalSnapshotStore.EXTRA_DEBUG_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_DEBUG, false))
+            putExtra(UniversalSnapshotStore.EXTRA_WORD_TIMING_ENABLED, UniversalSettingsConstants.WORD_TIMING_ENABLED)
+            putExtra(UniversalSnapshotStore.EXTRA_CLOCK_LINE_FALLBACK_ENABLED, UniversalSettingsConstants.CLOCK_LINE_FALLBACK_ENABLED)
+            putExtra(UniversalSnapshotStore.EXTRA_RAW_LYRIC_ENABLED, UniversalSettingsConstants.RAW_LYRIC_ENABLED)
+            putExtra(UniversalSnapshotStore.EXTRA_DEBUG_ENABLED, UniversalSettingsConstants.DEBUG_ENABLED)
         })
     }
 

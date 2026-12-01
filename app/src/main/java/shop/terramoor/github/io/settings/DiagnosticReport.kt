@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import io.github.libxposed.service.XposedService
+import io.github.andrealtb.coloroslyrics.provider.universal.UniversalFeatureConfig
+import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSettingsConstants
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSnapshotStore
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSnapshotUi
 import shop.terramoor.github.io.diagnostics.diagnosticFailure
@@ -73,7 +75,7 @@ internal object DiagnosticReport {
             appendLine()
             appendLine("[Built-in lyric acquisition]")
             appendLine("Mode = ${lyricSettings.providerMode.id}, sources = ${lyricSettings.sources.joinToString()}")
-            appendLine("Translation=${lyricSettings.translation}, wordTiming=${lyricSettings.wordTiming}, coarseClockFallback=${lyricSettings.coarseClockFallback}, rawLyric=${lyricSettings.rawLyric}, ttmlFirst=${lyricSettings.ttmlFirst}")
+            appendLine("Translation=${UniversalSettingsConstants.TRANSLATION_ENABLED}, wordTiming=${UniversalSettingsConstants.WORD_TIMING_ENABLED}, coarseClockFallback=${UniversalSettingsConstants.CLOCK_LINE_FALLBACK_ENABLED}, rawLyric=${UniversalSettingsConstants.RAW_LYRIC_ENABLED}, ttmlFirst=${UniversalFeatureConfig.TTML_FIRST}")
             appendLine("Apple Music: official=${lyricSettings.officialAppleMusic}, loggedIn=${lyricSettings.appleLoggedIn}, storefront=${lyricSettings.appleStorefront.ifBlank { "auto" }}")
             appendLine("Bound players = ${lyricSettings.players.size}")
             for (key in listOf("package", "generation", "lyricSource", "lyricStatus", "lyricClockFallback", "cachedSongs")) {

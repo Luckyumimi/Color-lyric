@@ -207,6 +207,30 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
         }
     }
 
+    internal fun addNativeMediaPackages(input: String): Boolean {
+        val additions = parseNativeMediaPackageInput(input) ?: return false
+        val current = state.value.settings.nativeMediaPackages
+        val next = current + additions
+        if (next == current || next.size > MAX_NATIVE_MEDIA_PACKAGES) return false
+        return saveNativeMediaPackages(next)
+    }
+
+    internal fun removeNativeMediaPackage(packageName: String) {
+        val current = state.value.settings.nativeMediaPackages
+        if (packageName in current) saveNativeMediaPackages(current - packageName)
+    }
+
+    private fun saveNativeMediaPackages(packages: Set<String>): Boolean =
+        save(state.value.settings.copy(nativeMediaPackages = packages)) {
+            putString(CapsuleSettings.NATIVE_MEDIA_PACKAGES, packages.sorted().joinToString(","))
+        } != null
+
+    internal fun setMissingPronunciationMode(mode: MissingTranslationMode) {
+        save(state.value.settings.copy(missingPronunciationMode = mode)) {
+            putString(CapsuleSettings.MISSING_PRONUNCIATION_MODE, mode.name)
+        }
+    }
+
     internal fun setMissingTranslationMode(mode: MissingTranslationMode) {
         save(state.value.settings.copy(missingTranslationMode = mode)) {
             putString(CapsuleSettings.MISSING_TRANSLATION_MODE, mode.name)

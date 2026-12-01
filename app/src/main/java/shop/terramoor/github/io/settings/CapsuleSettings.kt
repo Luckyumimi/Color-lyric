@@ -37,7 +37,7 @@ internal enum class LineMotion {
 }
 internal enum class NoLyricsMode { EMPTY, TRACK }
 internal enum class PauseBehavior { KEEP_CURRENT, RESTORE_NATIVE }
-internal enum class SecondRowContent { TRANSLATION, LYRIC }
+internal enum class SecondRowContent { TRANSLATION, LYRIC, PRONUNCIATION }
 internal enum class LyricSwitchMode { AFTER_END, AT_NEXT_START }
 internal enum class MissingTranslationMode { SINGLE_LINE, DOUBLE_LYRICS }
 internal enum class LyricTintMode {
@@ -64,6 +64,8 @@ internal data class CapsuleSettings(
     val customLyricFontId: String? = null,
     val cameraWordAvoidance: Boolean = false,
     val introDots: Boolean = true,
+    val nativeMediaPackages: Set<String> = emptySet(),
+    val missingPronunciationMode: MissingTranslationMode = MissingTranslationMode.SINGLE_LINE,
     val missingTranslationMode: MissingTranslationMode = MissingTranslationMode.SINGLE_LINE,
     val fallbackSingleLineExpand: Boolean = true,
     val artwork: Boolean = true,
@@ -108,6 +110,8 @@ internal data class CapsuleSettings(
         const val CUSTOM_LYRIC_FONT_ID = "custom_lyric_font_id"
         const val CAMERA_WORD_AVOIDANCE = "camera_word_avoidance"
         const val INTRO_DOTS = "intro_dots"
+        const val NATIVE_MEDIA_PACKAGES = "native_media_packages"
+        const val MISSING_PRONUNCIATION_MODE = "missing_pronunciation_mode"
         const val MISSING_TRANSLATION_MODE = "missing_translation_mode"
         const val FALLBACK_SINGLE_LINE_EXPAND = "fallback_single_line_expand"
         const val ARTWORK = "artwork"
@@ -150,6 +154,8 @@ internal data class CapsuleSettings(
                 customLyricFontId = prefs.getString(CUSTOM_LYRIC_FONT_ID, null)?.takeIf(::isCustomFontId),
                 cameraWordAvoidance = prefs.getBoolean(CAMERA_WORD_AVOIDANCE, defaults.cameraWordAvoidance),
                 introDots = prefs.getBoolean(INTRO_DOTS, defaults.introDots),
+                nativeMediaPackages = decodeNativeMediaPackages(prefs.getString(NATIVE_MEDIA_PACKAGES, null)),
+                missingPronunciationMode = prefs.enumValue(MISSING_PRONUNCIATION_MODE, defaults.missingPronunciationMode),
                 missingTranslationMode = prefs.enumValue(MISSING_TRANSLATION_MODE, defaults.missingTranslationMode),
                 fallbackSingleLineExpand = prefs.getBoolean(FALLBACK_SINGLE_LINE_EXPAND, defaults.fallbackSingleLineExpand),
                 artwork = prefs.getBoolean(ARTWORK, defaults.artwork),

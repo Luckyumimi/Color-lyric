@@ -8,8 +8,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Lyric features configured from the app and applied where lyrics are fetched: the TTML-first
- * switch and the official Apple Music credentials.
+ * Synchronizes official Apple Music credentials between the app and system_server.
  *
  * The app keeps its copy in private preferences ([UniversalFeaturePrefs]); system_server keeps
  * its own in a `/data/system` file that only system_server can read. The update broadcast is sent
@@ -24,9 +23,7 @@ internal object UniversalFeatureConfig {
 
     private const val FILE = "/data/system/colorlyric_universal_features.json"
 
-    @Volatile
-    var ttmlFirst: Boolean = false
-        private set
+    const val TTML_FIRST = false
 
     @Volatile
     private var loaded = false
@@ -37,7 +34,6 @@ internal object UniversalFeatureConfig {
         synchronized(this) {
             if (loaded) return
             val root = runCatching { JSONObject(File(FILE).readText()) }.getOrNull()
-            ttmlFirst = root?.optBoolean("ttmlFirst") ?: false
             val auth = AppleMusicAuth.fromJson(root?.optJSONObject("appleMusic"))
             AppleMusicAuthState.loader = { auth }
             AppleMusicAuthState.saver = { persist() }
@@ -49,13 +45,7 @@ internal object UniversalFeatureConfig {
     /** Returns true when a change can alter search results, including sign-in or storefront. */
     fun consume(intent: Intent): Boolean {
         ensureLoaded()
-        var ttmlChanged = false
         var authChanged = false
-        if (intent.hasExtra(EXTRA_TTML_FIRST)) {
-            val value = intent.getBooleanExtra(EXTRA_TTML_FIRST, ttmlFirst)
-            ttmlChanged = value != ttmlFirst
-            ttmlFirst = value
-        }
         intent.getStringExtra(EXTRA_AM_AUTH)?.let { encoded ->
             val incoming = AppleMusicAuth.fromJson(runCatching { JSONObject(encoded) }.getOrNull())
             val previous = AppleMusicAuthState.current
@@ -66,7 +56,7 @@ internal object UniversalFeatureConfig {
             AppleMusicAuthState.set(merged, persist = false)
         }
         persist()
-        return ttmlChanged || authChanged
+        return authChanged
     }
 
     fun snapshotLines(): String {
@@ -79,7 +69,6 @@ internal object UniversalFeatureConfig {
     private fun persist() {
         runCatching {
             val root = JSONObject().apply {
-                put("ttmlFirst", ttmlFirst)
                 put("appleMusic", AppleMusicAuthState.current.toJson())
             }
             val target = File(FILE)
@@ -95,7 +84,6 @@ internal object UniversalFeatureConfig {
 /** App-process side of [UniversalFeatureConfig]. */
 internal object UniversalFeaturePrefs {
     private const val PREFS = "universal_features"
-    private const val KEY_TTML_FIRST = "ttml_first"
     private const val KEY_AM_AUTH = "apple_music_auth"
 
     @Volatile
@@ -111,13 +99,6 @@ internal object UniversalFeaturePrefs {
             )
         }
         AppleMusicAuthState.saver = { auth -> prefs(app).edit().putString(KEY_AM_AUTH, auth.toJson().toString()).apply() }
-    }
-
-    fun ttmlFirst(context: Context): Boolean = prefs(context).getBoolean(KEY_TTML_FIRST, false)
-
-    fun setTtmlFirst(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_TTML_FIRST, enabled).apply()
-        pushToSystem(context)
     }
 
     fun updateAppleMusic(context: Context, transform: (AppleMusicAuth) -> AppleMusicAuth) {
@@ -140,7 +121,7 @@ internal object UniversalFeaturePrefs {
             // Only system_server may receive the account token.
             setPackage("android")
             addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            putExtra(UniversalFeatureConfig.EXTRA_TTML_FIRST, ttmlFirst(app))
+            putExtra(UniversalFeatureConfig.EXTRA_TTML_FIRST, UniversalFeatureConfig.TTML_FIRST)
             putExtra(UniversalFeatureConfig.EXTRA_AM_AUTH, AppleMusicAuthState.current.toJson().toString())
         })
     }

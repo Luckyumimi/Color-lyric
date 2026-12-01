@@ -1,0 +1,375 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="module_description">Menampilkan lirik di kapsul Live Alert bawaan ColorOS 17.</string>
+    <string name="app_language">Bahasa aplikasi</string>
+    <string name="app_language_system">Ikuti sistem</string>
+    <string name="section_capsule">Lirik Live Alert</string>
+    <string name="section_connection">Status modul</string>
+    <string name="enable_lyrics">Aktifkan lirik Live Alert</string>
+    <string name="double_line_lyrics">Lirik dua baris</string>
+    <string name="artwork_background">Latar dari sampul</string>
+    <string name="artwork_background_summary">Tampilkan sampul buram di belakang lirik</string>
+    <string name="status_checking">Memeriksa LSPosed…</string>
+    <string name="status_disconnected">Belum terhubung ke LSPosed</string>
+    <string name="status_disconnected_hint">Aktifkan Color lyric di LSPosed, lalu pilih UI Sistem. Setelah pertama kali mengaktifkannya, mulai ulang ponsel.</string>
+    <string name="status_no_scope">UI Sistem belum dipilih</string>
+    <string name="status_no_scope_hint">Pilih UI Sistem di LSPosed, lalu mulai ulang ponsel.</string>
+    <string name="status_ready">UI Sistem dipilih</string>
+    <string name="status_failed">Tidak dapat memuat atau menyimpan pengaturan</string>
+    <string name="status_failed_hint">Buka kembali halaman ini untuk mencoba lagi. Jika masalah berlanjut, periksa LSPosed.</string>
+    <string name="section_text_tuning">Tampilan lirik</string>
+    <string name="section_artwork_tuning">Latar sampul</string>
+    <string name="section_lyric_tint">Warna lirik</string>
+    <string name="lyric_tint_mode">Metode pengambilan warna</string>
+    <string name="lyric_tint_enabled">Ambil warna dari sampul</string>
+    <string name="lyric_tint_median_cut">Median cut</string>
+    <string name="lyric_tint_oklch">Klasterisasi OKLCH</string>
+    <string name="lyric_tint_gradient">Gradien sampul</string>
+    <string name="tune_tint_strength">Intensitas warna</string>
+    <string name="tune_text_details">Pengaturan teks</string>
+    <string name="tune_blur_details">Pengaturan buram</string>
+    <string name="tune_expanded">Diperluas</string>
+    <string name="tune_collapsed">Diciutkan</string>
+    <string name="tune_first_row_size">Ukuran teks baris pertama</string>
+    <string name="tune_second_row_size">Ukuran teks baris kedua</string>
+    <string name="tune_first_row_opacity">Opasitas baris pertama</string>
+    <string name="tune_second_row_opacity">Opasitas baris kedua</string>
+    <string name="second_row_content">Isi baris kedua</string>
+    <string name="second_row_translation">Terjemahan</string>
+    <string name="swap_translation">Tukar teks asli dan terjemahan</string>
+    <string name="second_row_lyric">Lirik</string>
+    <string name="missing_translation_mode">Tanpa terjemahan</string>
+    <string name="missing_translation_single">Tampilkan satu baris</string>
+    <string name="missing_translation_double_lyrics">Pertahankan dua baris lirik</string>
+    <string name="translation_help">Ada masalah?</string>
+    <string name="translation_help_message">Jika menggunakan Apple Music atau Spotify, ubah sumber lirik di Universal Player Provider ke NetEase Cloud Music atau QQ Music, lalu hapus cache lirik. Langkah ini dapat menampilkan terjemahan untuk sebagian besar lagu, tetapi kualitasnya bisa berbeda-beda dan fitur pengaturan waktu yang presisi serta duet dari Apple Music mungkin tidak tersedia lagi.</string>
+    <string name="translation_help_hide">Jangan tampilkan lagi</string>
+    <string name="translation_help_cancel">Batal</string>
+    <string name="translation_help_hold_to_hide">Tekan dan tahan untuk menyembunyikan</string>
+    <string name="fallback_single_line_expand">Perbesar teks saat hanya satu baris</string>
+    <string name="tune_island_width">Lebar maksimum Live Alert</string>
+    <string name="lyric_alignment">Perataan lirik</string>
+    <string name="lyric_align_center">Tengah</string>
+    <string name="lyric_align_left">Kiri</string>
+    <string name="tune_blur">Efek buram sampul</string>
+    <string name="tune_artwork_dim">Penggelapan sampul</string>
+    <string name="reset_slider">Kembalikan %1$s ke setelan awal</string>
+    <string name="restart_system_ui">Mulai ulang UI Sistem</string>
+    <string name="restart_system_ui_confirmation">Layar mungkin menjadi gelap sebentar sebelum layar kunci muncul.</string>
+    <string name="restart_system_ui_confirm">Mulai ulang</string>
+    <string name="restart_system_ui_root_required">Berikan akses root ke Color lyric di pengelola root, lalu coba lagi.</string>
+    <string name="restart_system_ui_failed">UI Sistem tidak dapat dimulai ulang. Coba lagi nanti.</string>
+    <string name="restart_system_ui_completed">UI Sistem dimulai ulang</string>
+    <string name="restart_system_ui_recommended">Anda baru saja mengubah pengaturan. Walaupun perubahan sudah terlihat, kami menyarankan Anda memulai ulang UI Sistem dengan tombol di kanan atas.</string>
+    <string name="reset_tuning">Setel ulang tampilan</string>
+    <string name="value_percent">%1$d%%</string>
+    <string name="camera_fade">Efek buram di tepi kamera</string>
+    <string name="preview_title">Pratinjau kapsul</string>
+    <string name="preview_sample">Contoh pratinjau</string>
+    <string name="preview_no_sync_lyrics">Tidak ada lirik tersinkron</string>
+    <string name="preview_track_title">Naik trem terakhir kota menuju tempat laut mulai terlihat</string>
+    <string name="preview_track_artist">Artis contoh</string>
+    <string name="preview_japanese">Jepang · ツクヨミステップ</string>
+    <string name="preview_english">Inggris</string>
+    <string name="preview_korean">Korea</string>
+    <string name="tab_home">Beranda</string>
+    <string name="tab_tuning">Atur</string>
+    <string name="tab_about">Info</string>
+    <string name="section_camera">Kamera depan</string>
+    <string name="section_capsule_elements">Elemen kapsul</string>
+    <string name="show_cover">Tampilkan sampul lagu</string>
+    <string name="show_waveform">Tampilkan bilah audio</string>
+    <string name="section_lyric_behavior">Perilaku lirik</string>
+    <string name="lyric_word_highlight">Lirik per kata</string>
+    <string name="lyric_camera_word_avoidance">Kata utuh di samping kamera</string>
+    <string name="lyric_intro_dots">Hitung mundur intro dengan tiga titik</string>
+    <string name="lyric_intro_dots_summary">Mencoba menyaring informasi lagu secara otomatis selama intro</string>
+    <string name="section_motion">Transisi antarbaris</string>
+    <string name="motion_none">Langsung</string>
+    <string name="motion_up">Gulir ke atas</string>
+    <string name="motion_fade">Pudar silang</string>
+    <string name="section_no_lyrics">Tanpa lirik tersinkron</string>
+    <string name="no_lyrics_empty">Sembunyikan teks</string>
+    <string name="no_lyrics_track">Tampilkan judul dan artis</string>
+    <string name="pause_behavior">Saat musik dijeda</string>
+    <string name="pause_keep_current">Pertahankan gaya saat ini</string>
+    <string name="pause_restore_native">Pulihkan gaya bawaan</string>
+    <string name="section_reset">Setelan awal</string>
+    <string name="section_provider">Penyedia lirik</string>
+    <string name="provider_both_required">Pasang keduanya</string>
+    <string name="provider_universal">Penyedia Pemutar Universal</string>
+    <string name="provider_installed">Terpasang</string>
+    <string name="provider_download">Unduh</string>
+    <string name="provider_not_checked">Belum diperiksa</string>
+    <string name="provider_check_enable">Periksa penyedia lirik</string>
+    <string name="provider_check_allow">Izinkan</string>
+    <string name="provider_check_later">Nanti</string>
+    <string name="section_support">Proyek dan masukan</string>
+    <string name="open_repository">Kode sumber di GitHub</string>
+    <string name="update_title">Pembaruan</string>
+    <string name="check_updates">Periksa pembaruan</string>
+    <string name="update_checking">Menghubungkan ke GitHub…</string>
+    <string name="update_no_release">Pemeriksaan selesai. Belum ada rilis stabil di GitHub.</string>
+    <string name="update_check_failed">Tidak dapat memeriksa pembaruan. Periksa koneksi ke GitHub, lalu coba lagi.</string>
+    <string name="update_available">Versi baru: %1$s</string>
+    <string name="update_up_to_date">Anda sudah memakai versi terbaru (%1$s)</string>
+    <string name="update_latest_tag">Rilis terbaru di GitHub: %1$s</string>
+    <string name="update_view_release">Lihat rilis dan unduhan</string>
+    <string name="support_group">Grup QQ</string>
+    <string name="copy_support_group">Salin nomor grup</string>
+    <string name="support_group_copied">Disalin</string>
+    <string name="open_link_failed">Tautan tidak dapat dibuka. Periksa browser Anda.</string>
+    <string name="section_app_info">Info aplikasi</string>
+    <string name="app_version">Versi %1$s</string>
+    <string name="app_compatibility">Hanya untuk ColorOS 17 dan LSPosed API 102</string>
+    <string name="section_backup">Cadangan pengaturan</string>
+    <string name="backup_export">Ekspor semua pengaturan</string>
+    <string name="backup_export_hint">Simpan sebagai JSON</string>
+    <string name="backup_import">Pulihkan cadangan</string>
+    <string name="backup_import_hint">Mengganti pengaturan Anda saat ini</string>
+    <string name="backup_export_ok">Pengaturan diekspor</string>
+    <string name="backup_import_ok">Pengaturan dipulihkan</string>
+    <string name="backup_unavailable">Hubungkan ke LSPosed dan pilih UI Sistem terlebih dahulu.</string>
+    <string name="backup_failed">Tidak dapat membaca, memvalidasi, atau menyimpan pengaturan.</string>
+    <string name="diagnostics_export">Ekspor log diagnostik</string>
+    <string name="diagnostics_export_hint">Simpan log diagnostik sebelum meminta bantuan.</string>
+    <string name="diagnostics_export_ok">Log diagnostik diekspor</string>
+    <string name="diagnostics_export_failed">Log diagnostik tidak dapat disimpan. Coba lagi.</string>
+    <string name="troubleshoot">Pemecahan masalah</string>
+    <string name="troubleshoot_astraflow_installed">AstraFlow terpasang. Nonaktifkan modul AstraFlow di LSPosed, lalu coba lagi.</string>
+    <string name="troubleshoot_send_log">AstraFlow tidak ditemukan. Ekspor log diagnostik dan kirimkan ke grup QQ %1$s untuk mendapatkan bantuan.</string>
+    <string name="lyrics_hub_title" tools:ignore="MissingTranslation">Pengaturan lirik</string>
+    <string name="lyrics_provider_page_title">Penyedia lirik</string>
+    <string name="lyrics_provider_selection_summary">Digunakan ketika metode akuisisi adalah penyedia Lirik.</string>
+    <string name="lyrics_provider_builtin">Bawaan</string>
+    <string name="lyrics_provider_builtin_summary">Kait pemain dan sumber lirik online yang dipilih</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo (Dukungan tertunda)</string>
+    <string name="lyrics_provider_lyricinfo_summary">Gunakan info lirik yang sudah dipublikasikan di sesi media aktif</string>
+    <string name="lyrics_provider_lyricon">Lyricon</string>
+    <string name="lyrics_provider_lyricon_summary">Berlangganan layanan inti Lyricon di System UI</string>
+    <string name="lyrics_provider_superlyric">SuperLyric</string>
+    <string name="lyrics_provider_superlyric_summary">Berlangganan layanan SuperLyric (API 4, dengan kompatibilitas lawas 3.x)</string>
+    <string name="lyrics_provider_not_available">Belum tersedia</string>
+    <string name="lyrics_hub_current" tools:ignore="MissingTranslation">Sekarang sedang diputar</string>
+    <string name="lyrics_hub_no_track" tools:ignore="MissingTranslation">Menunggu musik</string>
+    <string name="lyrics_hub_mode" tools:ignore="MissingTranslation">Sumber lirik</string>
+    <string name="lyrics_hub_direct" tools:ignore="MissingTranslation">Dari pemain</string>
+    <string name="lyrics_hub_network" tools:ignore="MissingTranslation">Pencarian daring</string>
+    <string name="lyrics_hub_provider_mode" tools:ignore="MissingTranslation">Penyedia lirik</string>
+    <string name="lyrics_hub_direct_summary" tools:ignore="MissingTranslation">Gunakan lirik pemutar terlebih dahulu, lalu cari online jika tidak tersedia</string>
+    <string name="lyrics_hub_network_summary" tools:ignore="MissingTranslation">Cari sumber yang diaktifkan berdasarkan judul, artis, dan durasi</string>
+    <string name="lyrics_hub_manage" tools:ignore="MissingTranslation">Perpustakaan</string>
+    <string name="lyrics_hub_recent" tools:ignore="MissingTranslation">Lirik terkini</string>
+    <string name="lyrics_hub_search" tools:ignore="MissingTranslation">Cari lirik</string>
+    <string name="lyrics_hub_cache" tools:ignore="MissingTranslation">Tembolok lirik</string>
+    <string name="lyrics_hub_settings" tools:ignore="MissingTranslation">Terjemahan AI</string>
+    <string name="lyrics_hub_players" tools:ignore="MissingTranslation">Pemain</string>
+    <string name="lyrics_hub_players_summary" tools:ignore="MissingTranslation">Pilih pemain mana yang dapat memberikan lirik</string>
+    <string name="lyrics_hub_sources" tools:ignore="MissingTranslation">Prioritas lirik</string>
+    <string name="lyrics_hub_reorder_hint" tools:ignore="MissingTranslation">Pilih sumber dan sentuh dan tahan pegangan untuk menyusun ulang. Sumber yang tidak dipilih dikecualikan dari pencarian otomatis dan manual.</string>
+    <string name="lyrics_hub_no_sources" tools:ignore="MissingTranslation">Tidak ada sumber lirik yang dipilih</string>
+    <string name="lyrics_hub_choose_sources" tools:ignore="MissingTranslation">Pilih sumber untuk mencari lirik</string>
+    <string name="lyrics_hub_drag_handle" tools:ignore="MissingTranslation">Sentuh dan tahan untuk menyusun ulang</string>
+    <string name="lyrics_hub_move_up" tools:ignore="MissingTranslation">Naik</string>
+    <string name="lyrics_hub_move_down" tools:ignore="MissingTranslation">Pindah ke bawah</string>
+    <string name="lyrics_hub_all_sources" tools:ignore="MissingTranslation">Semua sumber</string>
+    <string name="lyrics_hub_all_results" tools:ignore="MissingTranslation">Semua</string>
+    <string name="lyrics_hub_bound_players" tools:ignore="MissingTranslation">Pemain terpilih</string>
+    <string name="lyrics_hub_view_all" tools:ignore="MissingTranslation">Lihat semuanya</string>
+    <string name="lyrics_hub_clear_search" tools:ignore="MissingTranslation">Hapus pencarian</string>
+    <string name="lyrics_hub_apple_network_notice" tools:ignore="MissingTranslation">Sumber Apple Music juga dapat menggunakan Better Lyrics dan Paxsenix ketika lirik resmi tidak tersedia.</string>
+    <string name="lyrics_hub_apple" tools:ignore="MissingTranslation">Apple Music</string>
+    <string name="lyrics_hub_auto_translate" tools:ignore="MissingTranslation">Terjemahan lirik AI</string>
+    <string name="lyrics_hub_auto_translate_description" tools:ignore="MissingTranslation">Hasilkan terjemahan berdasarkan waktu baris ketika sumber tidak memiliki terjemahan dalam bahasa target</string>
+    <string name="lyrics_hub_auto_translate_lang" tools:ignore="MissingTranslation">Bahasa sasaran</string>
+    <string name="lyrics_hub_auto_translate_lang_system" tools:ignore="MissingTranslation">Ikuti sistem</string>
+    <string name="lyrics_hub_official" tools:ignore="MissingTranslation">Lirik resmi Apple Music</string>
+    <string name="lyrics_hub_storefront" tools:ignore="MissingTranslation">Wilayah katalog</string>
+    <string name="lyrics_hub_storefront_auto" tools:ignore="MissingTranslation">Ikuti akun</string>
+    <string name="lyrics_hub_storefront_custom" tools:ignore="MissingTranslation">Masukkan kode wilayah lain</string>
+    <string name="lyrics_hub_login" tools:ignore="MissingTranslation">Masuk ke Apple Music</string>
+    <string name="lyrics_hub_signed_in" tools:ignore="MissingTranslation">Masuk</string>
+    <string name="lyrics_hub_sign_in_expired" tools:ignore="MissingTranslation">Masa masuk sudah habis; masuk lagi</string>
+    <string name="lyrics_hub_no_subscription" tools:ignore="MissingTranslation">Langganan Apple Music tidak tersedia</string>
+    <string name="lyrics_hub_signed_out" tools:ignore="MissingTranslation">Tidak masuk</string>
+    <string name="lyrics_hub_sign_out" tools:ignore="MissingTranslation">Keluar</string>
+    <string name="lyrics_hub_disabled" tools:ignore="MissingTranslation">Dengan disabilitas</string>
+    <string name="lyrics_hub_priority" tools:ignore="MissingTranslation">Prioritas %1$d</string>
+    <string name="lyrics_hub_back" tools:ignore="MissingTranslation">Kembali</string>
+    <string name="lyrics_hub_empty" tools:ignore="MissingTranslation">Belum ada apa pun di sini</string>
+    <string name="lyrics_hub_duration_unknown" tools:ignore="MissingTranslation">Tidak dikenal</string>
+    <string name="lyrics_hub_word_timed_tag" tools:ignore="MissingTranslation">Waktu kata</string>
+    <string name="lyrics_hub_no_lyrics_tag" tools:ignore="MissingTranslation">Tidak ada lirik</string>
+    <string name="lyrics_hub_search_hint" tools:ignore="MissingTranslation">Lagu atau artis</string>
+    <string name="lyrics_hub_search_action" tools:ignore="MissingTranslation">Mencari</string>
+    <string name="lyrics_hub_searching" tools:ignore="MissingTranslation">Mencari…</string>
+    <string name="lyrics_hub_search_no_results" tools:ignore="MissingTranslation">Lirik tidak ditemukan</string>
+    <string name="lyrics_hub_search_candidate_count" tools:ignore="MissingTranslation">Menemukan kandidat lirik %1$d</string>
+    <string name="lyrics_hub_search_recognizing" tools:ignore="MissingTranslation">Mengenali kandidat lirik %1$d…</string>
+    <string name="lyrics_hub_confirm_no_lyrics" tools:ignore="MissingTranslation">Konfirmasikan tidak ada lirik</string>
+    <string name="lyrics_hub_apply" tools:ignore="MissingTranslation">Gunakan lirik ini</string>
+    <string name="lyrics_hub_load_more" tools:ignore="MissingTranslation">Muat lebih banyak</string>
+    <string name="lyrics_hub_preview" tools:ignore="MissingTranslation">Lihat lirik</string>
+    <string name="lyrics_hub_replace" tools:ignore="MissingTranslation">Ganti lirik</string>
+    <string name="lyrics_hub_edit" tools:ignore="MissingTranslation">Sunting lirik</string>
+    <string name="lyrics_hub_delete" tools:ignore="MissingTranslation">Menghapus</string>
+    <string name="lyrics_hub_save" tools:ignore="MissingTranslation">Menyimpan</string>
+    <string name="lyrics_hub_original" tools:ignore="MissingTranslation">Lirik asli</string>
+    <string name="lyrics_hub_translation_field" tools:ignore="MissingTranslation">Terjemahan</string>
+    <string name="lyrics_hub_raw_field" tools:ignore="MissingTranslation">Waktu kata</string>
+    <string name="lyrics_hub_ttml_field" tools:ignore="MissingTranslation">TTML</string>
+    <string name="lyrics_hub_done" tools:ignore="MissingTranslation">Selesai</string>
+    <string name="lyrics_hub_failed" tools:ignore="MissingTranslation">Tidak dapat menyelesaikan permintaan. Periksa lirik dan status modul.</string>
+    <string name="lyrics_mark_no_lyrics_failed" tools:ignore="MissingTranslation">Tidak dapat menyimpan penanda tanpa lirik.</string>
+    <string name="lyrics_mark_no_lyrics_module" tools:ignore="MissingTranslation">Tidak ada respon dari modul lirik. Nyalakan ulang ponsel Anda setelah memperbarui atau mengaktifkan modul.</string>
+    <string name="lyrics_hub_add_player" tools:ignore="MissingTranslation">Tambahkan pemain lain</string>
+    <string name="lyrics_hub_find_player" tools:ignore="MissingTranslation">Temukan aplikasi yang diinstal</string>
+    <string name="lyrics_hub_package_hint" tools:ignore="MissingTranslation">Nama paket aplikasi</string>
+    <string name="lyrics_hub_add" tools:ignore="MissingTranslation">Menambahkan</string>
+    <string name="lyrics_hub_scope_hint" tools:ignore="MissingTranslation">Aktifkan System Framework dan System UI di LSPosed. Pemain hanya perlu mengekspos sesi media.</string>
+    <string name="am_login_hint" tools:ignore="MissingTranslation">Masuk di halaman Apple; layar ini ditutup setelah selesai.</string>
+    <string name="am_login_close" tools:ignore="MissingTranslation">Menutup</string>
+    <string name="am_login_verifying" tools:ignore="MissingTranslation">Memverifikasi…</string>
+    <string name="am_login_done" tools:ignore="MissingTranslation">Masuk ke Apple Music (%1$s)</string>
+    <string name="am_login_rejected" tools:ignore="MissingTranslation">Apple menolak proses masuk. Silakan coba lagi.</string>
+    <string name="am_login_unverified" tools:ignore="MissingTranslation">Masuk disimpan; verifikasi untuk sementara tidak tersedia.</string>
+    <string name="app_name" translatable="false">Color lyric</string>
+    <string name="color_lyric_app_name" translatable="false">Color lyric</string>
+    <string name="home_action_needed">Diperlukan tindakan</string>
+    <string name="home_reboot_title">Mulai ulang ponsel Anda</string>
+    <string name="home_reboot_after_enable">Setelah mengaktifkan modul dan memilih System UI di LSPosed, hidupkan ulang ponsel Anda untuk memuat modul.</string>
+    <string name="home_reboot_after_update">Nyalakan ulang ponsel Anda setelah menginstal pembaruan modul untuk memuat versi baru.</string>
+    <string name="home_restart_after_settings">Gunakan tombol di bilah atas untuk memulai ulang System UI dan menerapkan perubahan Anda.</string>
+    <string name="home_hook_title">kait System UI</string>
+    <string name="home_hook_installed">Dipasang di boot ini</string>
+    <string name="home_hook_failed">Instalasi gagal. Periksa diagnostik.</string>
+    <string name="home_hook_unconfirmed">Menunggu System UI melaporkan inisialisasi</string>
+    <string name="section_cos16_compat">Kompatibilitas ColorOS 16</string>
+    <string name="cos16_live_alerts_collapse_title">Mencegah kapsul runtuh secara otomatis (5 menit)</string>
+    <string name="cos16_live_alerts_collapse_summary">Buka pengaturan ColorOS Live Alerts untuk menonaktifkan penyusutan otomatis setelah 5 menit</string>
+    <string name="cos16_open_live_alerts_fallback">Buka Pengaturan → Pemberitahuan &amp; Pengaturan Cepat → Live Alerts</string>
+    <string name="cos16_aod_lyrics_title">Hamparan lirik AOD</string>
+    <string name="cos16_aod_lyrics_summary">Tampilkan lirik multi-baris tanpa batas di Tampilan Selalu Aktif</string>
+    <string name="cos16_aod_whitelist_title">Buka daftar putih pemain AOD</string>
+    <string name="cos16_aod_whitelist_summary">Izinkan semua pemutar musik muncul di Tampilan Selalu Aktif</string>
+    <string name="lyric_tint_wallpaper" translatable="false">Material You</string>
+    <string name="second_row_pronunciation">Pengucapan</string>
+    <string name="reset_tuning_confirmation" tools:ignore="MissingTranslation">Kembalikan pengaturan tampilan default? Gaya khusus Anda, termasuk font lirik khusus apa pun, akan dihapus.</string>
+    <string name="reset_tuning_confirm" tools:ignore="MissingTranslation">Mengatur ulang</string>
+    <string name="value_dp" translatable="false">%1$d dp</string>
+    <string name="value_number" translatable="false">%1$d</string>
+    <string name="lyric_japanese_font" tools:ignore="MissingTranslation">Gunakan mesin terbang Jepang untuk lirik bahasa Jepang</string>
+    <string name="custom_lyric_font_hint" tools:ignore="MissingTranslation">Tekan lama untuk memilih font khusus</string>
+    <string name="custom_lyric_font_active" tools:ignore="MissingTranslation">Saat ini menggunakan font khusus</string>
+    <string name="custom_lyric_font" tools:ignore="MissingTranslation">Font lirik khusus</string>
+    <string name="custom_lyric_font_restore" tools:ignore="MissingTranslation">Pulihkan font bawaan</string>
+    <string name="custom_lyric_font_change" tools:ignore="MissingTranslation">Pilih font lain</string>
+    <string name="custom_lyric_font_imported" tools:ignore="MissingTranslation">Font khusus dipilih</string>
+    <string name="custom_lyric_font_failed" tools:ignore="MissingTranslation">Tidak dapat menggunakan font ini. Pilih file TTF atau OTF yang valid.</string>
+    <string name="lyric_bold" tools:ignore="MissingTranslation">Teks tebal</string>
+    <string name="cos16_debug_enabled" tools:ignore="MissingTranslation">Simulasi antarmuka ColorOS 16 aktif</string>
+    <string name="cos16_debug_disabled" tools:ignore="MissingTranslation">Simulasi antarmuka ColorOS 16 mati</string>
+    <string name="lyric_tint_texture" tools:ignore="MissingTranslation">Tekstur</string>
+    <string name="tune_texture_brightness" tools:ignore="MissingTranslation">Kecerahan tekstur</string>
+    <string name="tune_texture_contrast" tools:ignore="MissingTranslation">Kontras tekstur</string>
+    <string name="tune_texture_saturation" tools:ignore="MissingTranslation">Saturasi tekstur</string>
+    <string name="tune_texture_blur" tools:ignore="MissingTranslation">Tekstur kabur</string>
+    <string name="lyrics_hub_apple_account" tools:ignore="MissingTranslation">akun Apple Music</string>
+    <string name="lyrics_hub_login_action" tools:ignore="MissingTranslation">Masuk</string>
+    <string name="lyrics_hub_relogin" tools:ignore="MissingTranslation">Masuk lagi</string>
+    <string name="lyrics_cache_hook">Kait</string>
+    <string name="lyrics_cache_online">On line</string>
+    <string name="lyrics_hub_hook_attribution" tools:ignore="MissingTranslation">Kait | %1$s</string>
+    <string name="lyrics_hub_network_attribution" tools:ignore="MissingTranslation">Daring | %1$s</string>
+    <string name="lyrics_hub_clear_cache" tools:ignore="MissingTranslation">Hapus semua</string>
+    <string name="lyrics_hub_clear_cache_message" tools:ignore="MissingTranslation">Hapus semua lirik yang di-cache? Lirik yang dipilih secara manual disimpan.</string>
+    <string name="lyrics_hub_official_description" tools:ignore="MissingTranslation">Memerlukan langganan Apple Music yang aktif. Kembali ke sumber lain yang diaktifkan jika tidak tersedia.</string>
+    <string name="lyrics_tab_settings" tools:ignore="MissingTranslation">Lirik</string>
+    <string name="lyricon_config" tools:ignore="MissingTranslation">Konfigurasi Lyricon</string>
+    <string name="lyricon_installed" tools:ignore="MissingTranslation">Penyedia yang diinstal</string>
+    <string name="lyricon_no_plugins" tools:ignore="MissingTranslation">Tidak ditemukan penyedia Lyricon</string>
+    <string name="lyricon_discover" tools:ignore="MissingTranslation">Temukan penyedia</string>
+    <string name="lyricon_discover_summary" tools:ignore="MissingTranslation">Buka repositori penyedia upstream. Lyricon Central menangani koneksi penyedia.</string>
+    <string name="lyrics_cache_search" tools:ignore="MissingTranslation">Cari lagu atau artis yang di-cache</string>
+    <string name="lyrics_cache_retry">Coba lagi memuat cache</string>
+    <string name="lyrics_cache_no_matches">Tidak ada lagu cache yang cocok</string>
+    <string name="lyrics_cache_count" tools:ignore="MissingTranslation">%1$d lagu yang di-cache</string>
+    <string name="lyricon_catalog" tools:ignore="MissingTranslation">Penyedia yang tersedia</string>
+    <string name="lyricon_central_summary" tools:ignore="MissingTranslation">Instal Lyricon Central dan aktifkan cakupan LSPosed yang diperlukan.</string>
+    <string name="lyrics_hub_package_example">misalnya com.example.player</string>
+    <string name="lyricon_download" tools:ignore="MissingTranslation">Unduh</string>
+    <string name="lyricon_downloading" tools:ignore="MissingTranslation">Mengunduh…</string>
+    <string name="lyricon_download_failed" tools:ignore="MissingTranslation">Tidak dapat menambahkan plugin. Coba lagi.</string>
+    <string name="lyricon_catalog_empty" tools:ignore="MissingTranslation">Tidak tersedia plugin yang kompatibel.</string>
+    <string name="hle_pack_catalog" tools:ignore="MissingTranslation">Katalog penyedia</string>
+    <string name="hle_pack_installed" tools:ignore="MissingTranslation">Plugin yang diunduh</string>
+    <string name="hle_pack_empty" tools:ignore="MissingTranslation">Tidak ada plugin yang diunduh</string>
+    <string name="hle_pack_added" tools:ignore="MissingTranslation">Ditambahkan</string>
+    <string name="hle_pack_loading" tools:ignore="MissingTranslation">Memuat katalog plugin…</string>
+    <string name="hle_pack_loading_failed" tools:ignore="MissingTranslation">Tidak dapat memuat katalog. Ketuk untuk mencoba lagi.</string>
+    <string name="hle_pack_lsposed_required" tools:ignore="MissingTranslation">Aktifkan Color lyric di LSPosed terlebih dahulu.</string>
+    <string name="hle_pack_restart" tools:ignore="MissingTranslation">Periksa cakupan pemutar di LSPosed, lalu mulai ulang pemutar.</string>
+    <string name="superlyric_not_installed" tools:ignore="MissingTranslation">Tidak dipasang</string>
+    <string name="superlyric_active" tools:ignore="MissingTranslation">Aktif</string>
+    <string name="superlyric_waiting" tools:ignore="MissingTranslation">Menunggu LSPosed</string>
+    <string name="superlyric_downloading" tools:ignore="MissingTranslation">Mengunduh SuperLyric</string>
+    <string name="superlyric_install" tools:ignore="MissingTranslation">Instal SuperLyric</string>
+    <string name="superlyric_download" tools:ignore="MissingTranslation">Unduh SuperLyric</string>
+    <string name="lyrics_ai_base_url" tools:ignore="MissingTranslation">API URL Dasar (HTTPS)</string>
+    <string name="lyrics_ai_key" tools:ignore="MissingTranslation">Kunci API</string>
+    <string name="lyrics_ai_model" tools:ignore="MissingTranslation">ID Model</string>
+    <string name="lyrics_ai_thinking" tools:ignore="MissingTranslation">Tingkat berpikir</string>
+    <string name="lyrics_ai_thinking_off" tools:ignore="MissingTranslation">Mati</string>
+    <string name="lyrics_ai_thinking_low" tools:ignore="MissingTranslation">Rendah</string>
+    <string name="lyrics_ai_thinking_high" tools:ignore="MissingTranslation">Tinggi</string>
+    <string name="lyrics_ai_thinking_max" tools:ignore="MissingTranslation">Maksimum</string>
+    <string name="lyrics_ai_connection" tools:ignore="MissingTranslation">Konfigurasi API</string>
+    <string name="lyrics_ai_balance_title" tools:ignore="MissingTranslation">Saldo API</string>
+    <string name="lyrics_ai_token_total" tools:ignore="MissingTranslation">Total di perangkat ini: token %1$s</string>
+    <string name="lyrics_ai_usage" tools:ignore="MissingTranslation">Penggunaan dan saldo</string>
+    <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Masukan %1$s · Keluaran %2$s</string>
+    <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Memeriksa</string>
+    <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Memeriksa saldo…</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Pengaturan saldo dan tingkat berpikir memerlukan API resmi DeepSeek.</string>
+    <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Kunci API ini ditolak.</string>
+    <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Tidak dapat memeriksa saldo. Coba lagi.</string>
+    <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Saldo tidak mencukupi untuk panggilan API</string>
+    <string name="lyrics_ai_prompt" tools:ignore="MissingTranslation">Perintah terjemahan</string>
+    <string name="lyrics_ai_reset_prompt" tools:ignore="MissingTranslation">Kembalikan perintah default</string>
+    <string name="lyrics_ai_cache">Cache terjemahan</string>
+    <string name="lyrics_ai_cache_language_unknown" tools:ignore="MissingTranslation">Bahasa tidak dikenal</string>
+    <string name="lyrics_ai_cache_clear_message">Hapus semua terjemahan AI tersimpan dalam cache?</string>
+    <string name="lyrics_ai_save" tools:ignore="MissingTranslation">Simpan dan aktifkan</string>
+    <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">API resmi dari DeepSeek direkomendasikan. Terjemahan lirik pendek biasanya menggunakan sedikit token. Anda juga dapat menggunakan gateway yang direkomendasikan penulis.</string>
+    <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Daftar</string>
+    <string name="tuning_color_background" tools:ignore="MissingTranslation">Warna dan latar belakang</string>
+    <string name="tuning_capsule_layout" tools:ignore="MissingTranslation">Tata letak Live Alert</string>
+    <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Efek pudar di tepi kamera depan</string>
+    <string name="tuning_playback" tools:ignore="MissingTranslation">Tampilan pemutaran</string>
+    <string name="tuning_restore_style" tools:ignore="MissingTranslation">Kembalikan gaya default</string>
+    <string name="about_description" tools:ignore="MissingTranslation">Lirik Live Alert untuk ColorOS</string>
+    <string name="about_contributors" tools:ignore="MissingTranslation">Kontributor</string>
+    <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Desain ikon dan fitur inti</string>
+    <string name="about_hungnopro_role" tools:ignore="MissingTranslation">Kompatibilitas ColorOS 16 dan lokalisasi Vietnam</string>
+    <string name="about_project_license" tools:ignore="MissingTranslation">Lisensi proyek</string>
+    <string name="about_acknowledgments" tools:ignore="MissingTranslation">Ucapan Terima Kasih</string>
+    <string name="about_upstream_projects" tools:ignore="MissingTranslation">Proyek upstream</string>
+    <string name="about_lyric_sources" tools:ignore="MissingTranslation">Sumber lirik online</string>
+    <string name="about_open_source_libraries" tools:ignore="MissingTranslation">Pustaka sumber terbuka</string>
+    <string name="missing_pronunciation_mode">Jika tidak ada pelafalan</string>
+    <string name="hle_pack_update">Perbarui</string>
+    <string name="hle_pack_delete">Hapus</string>
+    <string name="hle_pack_up_to_date">Sudah versi terbaru</string>
+    <string name="hle_pack_enabled">Aktif</string>
+    <string name="hle_pack_delete_message">Hapus plugin %1$s?</string>
+    <string name="hle_pack_delete_failed">Plugin tidak dapat dihapus. Coba lagi.</string>
+    <string name="native_media_blacklist">Daftar blokir media</string>
+    <string name="native_media_blacklist_add">Masukkan nama paket aplikasi</string>
+    <string name="native_media_blacklist_hint">Aplikasi dalam daftar tetap menggunakan kapsul media sistem.</string>
+    <string name="native_media_blacklist_duplicate">Paket ini sudah ada dalam daftar.</string>
+    <string name="native_media_blacklist_invalid">Masukkan nama paket Android yang valid.</string>
+    <string name="native_media_blacklist_input_hint">Pisahkan nama paket dengan koma, spasi, atau baris baru.</string>
+    <string name="native_media_blacklist_limit">Anda dapat menyimpan hingga %1$d paket.</string>
+    <string name="upgrade_provider_title">Nonaktifkan penyedia lirik lama</string>
+    <string name="upgrade_provider_message">Jika %1$s aktif sebelum pembaruan, nonaktifkan modul di LSPosed → Modul lalu mulai ulang ponsel.</string>
+    <string name="upgrade_provider_hold">Tekan lama untuk mengonfirmasi</string>
+</resources>

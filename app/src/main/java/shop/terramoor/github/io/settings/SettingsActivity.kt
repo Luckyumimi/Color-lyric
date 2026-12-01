@@ -20,14 +20,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -106,6 +103,7 @@ import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardDefaults
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.CardListGroupScope
+import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -129,6 +127,7 @@ class SettingsActivity : ComponentActivity() {
     private var restartBusy by mutableStateOf(false)
     private var updateResult by mutableStateOf<GitHubUpdates.Result>(GitHubUpdates.Result.Idle)
     private val onboarding by lazy { getSharedPreferences("onboarding", MODE_PRIVATE) }
+    private var showLegacyProviderNotice by mutableStateOf(false)
     private var translationHelpHidden by mutableStateOf(false)
     private var customFontBusy by mutableStateOf(false)
 
@@ -137,6 +136,13 @@ class SettingsActivity : ComponentActivity() {
         translationHelpHidden = onboarding.getBoolean(CapsuleBackup.TRANSLATION_HELP_HIDDEN, false)
         enableEdgeToEdge()
         val version = packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        val firstInstall = version.firstInstallTime == version.lastUpdateTime
+        val recordedMajor = onboarding.getInt(LAST_STARTED_MAJOR_VERSION, 0)
+        val currentMajor = version.versionName.orEmpty().substringBefore('.').toIntOrNull() ?: 0
+        showLegacyProviderNotice = currentMajor >= 2 && needsLegacyProviderNotice(recordedMajor, firstInstall)
+        if (!showLegacyProviderNotice && currentMajor > 0 && currentMajor != recordedMajor) {
+            onboarding.edit().putInt(LAST_STARTED_MAJOR_VERSION, currentMajor).apply()
+        }
         setContent {
             val state by app.state.collectAsState()
             val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -158,7 +164,12 @@ class SettingsActivity : ComponentActivity() {
                     version = version.versionName.orEmpty(),
                     installedSinceBoot = version.lastUpdateTime >
                         System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime(),
-                    firstInstall = version.firstInstallTime == version.lastUpdateTime,
+                    firstInstall = firstInstall,
+                    showLegacyProviderNotice = showLegacyProviderNotice,
+                    acknowledgeLegacyProviderNotice = {
+                        onboarding.edit().putInt(LAST_STARTED_MAJOR_VERSION, currentMajor).apply()
+                        showLegacyProviderNotice = false
+                    },
                     hookEvidenceSince = maxOf(version.lastUpdateTime,
                         System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()),
                     translationHelpHidden = translationHelpHidden,
@@ -174,7 +185,7 @@ class SettingsActivity : ComponentActivity() {
                     onClearCustomFont = ::clearCustomFont,
                     restartBusy = restartBusy,
                     onRestartSystemUi = ::restartSystemUi,
-                    openRepository = { openWeb(GitHubUpdates.REPOSITORY_URL) },
+                    openWeb = ::openWeb,
                     updateResult = updateResult,
                     checkForUpdates = { checkForUpdates(version) },
                     openReleases = { openWeb(GitHubUpdates.RELEASES_URL) },
@@ -362,6 +373,7 @@ class SettingsActivity : ComponentActivity() {
 
 }
 
+private const val LAST_STARTED_MAJOR_VERSION = "last_started_major_version"
 private const val SUPPORT_GROUP = "1102727864"
 private const val ASTRAFLOW_PACKAGE = "com.astraflow.tool"
 
@@ -372,13 +384,15 @@ private fun SettingsPage(
     version: String,
     installedSinceBoot: Boolean,
     firstInstall: Boolean,
+    showLegacyProviderNotice: Boolean,
+    acknowledgeLegacyProviderNotice: () -> Unit,
     hookEvidenceSince: Long,
     translationHelpHidden: Boolean,
     onHideTranslationHelp: () -> Unit,
     customFontBusy: Boolean,
     onChooseCustomFont: () -> Unit,
     onClearCustomFont: () -> Unit,
-    openRepository: () -> Unit,
+    openWeb: (String) -> Unit,
     updateResult: GitHubUpdates.Result,
     checkForUpdates: () -> Unit,
     openReleases: () -> Unit,
@@ -399,12 +413,13 @@ private fun SettingsPage(
     val restartReminderVisible by app.restartReminder.visible.collectAsState()
     var showRestartConfirmation by remember { mutableStateOf(false) }
     var lyricStack by rememberSaveable { mutableStateOf(listOf(LyricsSection.HOME.name)) }
-    val lyricSection = LyricsSection.entries.firstOrNull { it.name == lyricStack.lastOrNull() } ?: LyricsSection.HOME
+    val lyricSection = LyricsSection.entries.firstOrNull { it.name == lyricStack.lastOrNull() }
+        ?: if (lyricStack.lastOrNull() == "PROCESSING") LyricsSection.AI_TRANSLATION else LyricsSection.HOME
     val inLyricsDetail = currentTab == SettingsTab.SETTINGS && lyricSection != LyricsSection.HOME
-    val inCache = inLyricsDetail && lyricSection == LyricsSection.CACHE
+    val inCache = inLyricsDetail && lyricSection.isCacheList
     var cacheSearching by rememberSaveable { mutableStateOf(false) }
     var cacheQuery by rememberSaveable { mutableStateOf("") }
-    val cacheSearchState = rememberTopAppBarSearchState(active = inCache && cacheSearching)
+    val cacheSearchState = rememberTopAppBarSearchState(active = cacheSearching)
     fun closeCacheSearch() {
         cacheSearching = false
         cacheQuery = ""
@@ -450,26 +465,26 @@ private fun SettingsPage(
     val background = colors.backgroundWithCard
     val recording = rememberPageBackdrop()
     val materialBackdrop = rememberMaterialBackdropProvider(recording)
-    val popupBlur = rememberPopupMaterialBlur(recording)
     val barBehaviors = tabs.map { tab ->
         androidx.compose.runtime.key(tab) { COUIScrollBehavior() }
     }
     val lyricsBehaviors = LyricsSection.entries.map { section ->
         androidx.compose.runtime.key(section) { COUIScrollBehavior() }
     }
-    val barBehavior = if (currentTab == SettingsTab.SETTINGS) lyricsBehaviors[lyricSection.ordinal]
-        else barBehaviors[currentTab.ordinal]
-    val barTitle = when (currentTab) {
-        SettingsTab.HOME -> R.string.color_lyric_app_name
-        SettingsTab.SETTINGS -> lyricSection.titleRes
-        else -> currentTab.title
-    }
-    Box(Modifier.fillMaxSize().background(background)) {
+    // Each animated page owns its bar and content insets for the entire transition.
+    val routeFrame: @Composable (SettingsTab, LyricsSection?, @Composable () -> Unit) -> Unit = { tab, section, content ->
+        val inLyricsDetail = section != null && section != LyricsSection.HOME
+        val inCache = section?.isCacheList == true
+        val barBehavior = if (section == null) barBehaviors[tab.ordinal] else lyricsBehaviors[section.ordinal]
+        val barTitle = section?.titleRes ?: if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
+        val pageBackdrop = rememberPageBackdrop()
+        val pageMaterial = rememberMaterialBackdropProvider(pageBackdrop)
+        val pagePopup = rememberPopupMaterialBlur(pageBackdrop)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = background,
             topBar = {
-                CompositionLocalProvider(LocalMaterialBackdrop provides materialBackdrop) {
+                CompositionLocalProvider(LocalMaterialBackdrop provides pageMaterial) {
                     TopAppBar(
                         title = stringResource(barTitle),
                         navigationIcon = { if (inLyricsDetail) LyricsBackButton {
@@ -487,7 +502,7 @@ private fun SettingsPage(
                             )
                         },
                         actions = {
-                            if (inLyricsDetail && lyricSection == LyricsSection.CACHE) {
+                            if (inCache) {
                                 val snapshot by BuiltinLyricsEvents.snapshot.collectAsState()
                                 val page by BuiltinLyricsEvents.cachePage.collectAsState()
                                 val count = snapshot.fields["cachedSongs"]?.toIntOrNull()
@@ -505,8 +520,8 @@ private fun SettingsPage(
                             }
                         },
                         scrollBehavior = barBehavior,
-                        color = if (recording == null) background else Color.Transparent,
-                        glow = recording?.let { backdrop ->
+                        color = if (pageBackdrop == null) background else Color.Transparent,
+                        glow = pageBackdrop?.let { backdrop ->
                             {
                                 TopAppBarGlow(
                                     backdrop = backdrop,
@@ -520,30 +535,42 @@ private fun SettingsPage(
                     )
                 }
             },
-            bottomBar = {
-                CompositionLocalProvider(LocalMaterialBackdrop provides materialBackdrop) {
-                    FloatingTabBar(currentTab, ::selectTab)
-                }
-            },
         ) { padding ->
-            val content = Modifier.fillMaxSize().consumeWindowInsets(padding)
-                .nestedScroll(barBehavior.nestedScrollConnection)
-            val bottomClearance = padding.calculateBottomPadding()
             val topClearance = remember(padding) {
                 object : PaddingValues by PaddingValues(0.dp) {
                     override fun calculateTopPadding() = padding.calculateTopPadding()
                 }
             }
             CompositionLocalProvider(
-                LocalPageBackdrop provides recording,
-                LocalMaterialBackdrop provides null,
-                LocalPopupMaterialBlur provides popupBlur,
                 LocalSettingsTopClearance provides topClearance,
+                LocalPageBackdrop provides pageBackdrop,
+                LocalMaterialBackdrop provides null,
+                LocalPopupMaterialBlur provides pagePopup,
             ) {
+                Box(
+                    Modifier.fillMaxSize().consumeWindowInsets(padding)
+                        .nestedScroll(barBehavior.nestedScrollConnection)
+                        .then(if (pageBackdrop == null) Modifier else Modifier.layerBackdrop(pageBackdrop)),
+                ) { content() }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(background)) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = background,
+            bottomBar = {
+                CompositionLocalProvider(LocalMaterialBackdrop provides materialBackdrop) {
+                    FloatingTabBar(currentTab, ::selectTab)
+                }
+            },
+        ) { padding ->
+            val bottomClearance = padding.calculateBottomPadding()
+            CompositionLocalProvider(LocalPageBackdrop provides recording) {
                 Box(Modifier.fillMaxSize().then(if (recording != null) Modifier.layerBackdrop(recording) else Modifier)) {
                     HorizontalPager(
                         state = pager,
-                        modifier = content,
+                        modifier = Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = bottomClearance)),
                         beyondViewportPageCount = 1,
                         userScrollEnabled = !inLyricsDetail,
                         key = { tabs[it].name },
@@ -551,14 +578,14 @@ private fun SettingsPage(
                         val tab = tabs[page]
                         pageState.SaveableStateProvider(tab.name) {
                             when (tab) {
-                                SettingsTab.HOME -> HomePage(
+                                SettingsTab.HOME -> routeFrame(tab, null) { HomePage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app,
                                     installedSinceBoot, firstInstall, restartReminderVisible,
                                     hookEvidenceSince, currentTab == tab,
                                     updateResult, checkForUpdates, openReleases,
                                     simulateColorOs16,
-                                )
-                                SettingsTab.TUNING -> {
+                                ) }
+                                SettingsTab.TUNING -> routeFrame(tab, null) {
                                     TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
                                         translationHelpHidden, onHideTranslationHelp, customFontBusy,
                                         onChooseCustomFont, onClearCustomFont)
@@ -567,10 +594,11 @@ private fun SettingsPage(
                                     Modifier.fillMaxSize(), bottomClearance, lyricSection, lyricStack.size, ::openLyricSection,
                                     ::closeLyricSection, clearLyricCachePrompt, { clearLyricCachePrompt = false },
                                     cacheQuery.takeIf { cacheSearching }.orEmpty(), cacheSearchState,
+                                    pageFrame = { section, content -> routeFrame(tab, section, content) },
                                 )
-                                SettingsTab.ABOUT -> AboutPage(
+                                SettingsTab.ABOUT -> routeFrame(tab, null) { AboutPage(
                                     Modifier.fillMaxSize(), bottomClearance, version, canUseBackup, onExport, onImport,
-                                    openRepository, {
+                                    openWeb, {
                                         copySupportGroup()
                                         if (colorOs16Gesture.tap(android.os.SystemClock.elapsedRealtime())) {
                                             simulateColorOs16 = !simulateColorOs16
@@ -578,13 +606,14 @@ private fun SettingsPage(
                                                 else R.string.cos16_debug_disabled, Toast.LENGTH_SHORT).show()
                                         }
                                     },
-                                    canExportDiagnostics, onExportDiagnostics,
-                                )
+                                    canExportDiagnostics, onExportDiagnostics, updateResult, checkForUpdates, openReleases,
+                                ) }
                             }
                         }
                     }
                 }
-                restartDialog()
+                if (showLegacyProviderNotice) LegacyProviderUpgradeDialog(acknowledgeLegacyProviderNotice)
+                else restartDialog()
             }
         }
     }
@@ -753,25 +782,33 @@ private fun AboutPage(
     canUseBackup: Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
-    openRepository: () -> Unit,
+    openWeb: (String) -> Unit,
     copySupportGroup: () -> Unit,
     canExportDiagnostics: Boolean,
     onExportDiagnostics: () -> Unit,
+    updateResult: GitHubUpdates.Result,
+    checkForUpdates: () -> Unit,
+    openReleases: () -> Unit,
 ) {
     SettingsList(modifier, bottomClearance) {
-        SettingsGroup(stringResource(R.string.section_app_info)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.color_lyric_app_name), color = COUITheme.colorScheme.labelPrimary)
-                SettingSummary(stringResource(R.string.app_version, version))
-                SettingSummary(stringResource(R.string.app_compatibility))
-            }
-            HorizontalDivider(Modifier.padding(horizontal = DividerDefaults.CardInset))
-            AppLanguagePreference()
+        AboutIdentityCard(version)
+        SettingsPreferenceGroup(null) {
+            item { UpdatePreference(updateResult, checkForUpdates, openReleases) }
         }
-        SettingsPreferenceGroup(stringResource(R.string.section_support)) {
+        SettingsPreferenceGroup(stringResource(R.string.section_app_info)) {
+            item { AppLanguagePreference() }
             item {
-                BasicComponent(title = stringResource(R.string.open_repository), summary = GitHubUpdates.REPOSITORY, onClick = openRepository)
+                ArrowPreference(title = stringResource(R.string.open_repository), onClick = {
+                    openWeb(GitHubUpdates.REPOSITORY_URL)
+                })
             }
+            item {
+                ArrowPreference(title = stringResource(R.string.about_project_license), summary = "Apache License 2.0",
+                    onClick = { openWeb("${GitHubUpdates.REPOSITORY_URL}/blob/main/LICENSE") })
+            }
+        }
+        AboutContributors(openWeb)
+        SettingsPreferenceGroup(stringResource(R.string.section_support)) {
             item {
                 SupportGroupPreference(copySupportGroup)
             }
@@ -805,6 +842,7 @@ private fun AboutPage(
                 )
             }
         }
+        AboutAcknowledgments(openWeb)
     }
 }
 

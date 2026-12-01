@@ -9,6 +9,7 @@ internal data class LyricLine(
     val endMs: Long? = null,
     val words: List<LyricWord> = emptyList(),
     val isInstrumentalGap: Boolean = false,
+    val pronunciation: String? = null,
 )
 
 internal class Timeline private constructor(
@@ -22,8 +23,8 @@ internal class Timeline private constructor(
             if (first == 0) this else Timeline(retained)
         } else {
             val cleaned = parseLane(translationInput, readWords = false, introEndMs = retained.first().startMs)
-            // Keep other intro anchors, but a copyright notice cannot own a nearby translation.
-            val introAnchors = lines.subList(0, first).filterNot { IntroLyricCredits.isCopyrightNotice(it.text) }
+            // A translation notice cannot own a nearby sung translation.
+            val introAnchors = lines.subList(0, first).filterNot { IntroLyricCredits.isNonLyricTranslationAnchor(it.text) }
             val matched = matchTranslations(introAnchors + retained, cleaned)
             Timeline(retained.mapIndexed { index, line -> line.withTranslation(matched[introAnchors.size + index]) })
         }
@@ -112,6 +113,7 @@ internal class Timeline private constructor(
             lyric: String, rawLyric: String, translation: String, ends: Map<Long, Long> = emptyMap(),
             ttmlWords: Map<Long, LyricWordLine> = emptyMap(),
             titles: List<String> = emptyList(), artist: String? = null,
+            pronunciation: String = "",
         ): Timeline? {
             val timedRaw = if (rawLyric != lyric) parseLane(rawLyric) else emptyList()
             val rawByTime = timedRaw.associateBy { it.startMs }
@@ -120,6 +122,7 @@ internal class Timeline private constructor(
             if (originals.isEmpty()) return null
             val translations = parseLane(translation, readWords = false)
             val matched = matchTranslations(originals, translations)
+            val readings = matchTranslations(originals, parseLane(pronunciation, readWords = false), toleranceMs = 500L)
             return Timeline(originals.mapIndexed { i, line ->
                 val raw = rawByTime[line.startMs]
                 val rawEnd = raw?.takeIf { it.text == line.text }?.endMs
@@ -127,11 +130,11 @@ internal class Timeline private constructor(
                 val words = ttmlWords[line.startMs]?.match(line.text, line.startMs, end).orEmpty()
                     .ifEmpty { raw?.wordTimingFor(line, end).orEmpty() }
                     .ifEmpty { line.wordTimingFor(line, end) }
-                line.withTranslation(matched[i]).copy(endMs = end, words = words)
+                line.withTranslation(matched[i]).copy(endMs = end, words = words, pronunciation = readings[i])
             }, titles, artist, translation)
         }
 
-        private fun matchTranslations(originals: List<LyricLine>, translations: List<LyricLine>): Array<String?> {
+        private fun matchTranslations(originals: List<LyricLine>, translations: List<LyricLine>, toleranceMs: Long = 120L): Array<String?> {
             // Each translation belongs to at most one source line. Exact timestamps win.
             val matched = arrayOfNulls<String>(originals.size)
             if (translations.isEmpty()) return matched
@@ -146,11 +149,11 @@ internal class Timeline private constructor(
             var first = 0
             for ((i, line) in originals.withIndex()) {
                 if (matched[i] != null) continue
-                while (first < translations.size && translations[first].startMs < line.startMs - 120L) first++
+                while (first < translations.size && translations[first].startMs < line.startMs - toleranceMs) first++
                 var closest: LyricLine? = null
                 for (j in first until translations.size) {
                     val candidate = translations[j]
-                    if (candidate.startMs > line.startMs + 120L) break
+                    if (candidate.startMs > line.startMs + toleranceMs) break
                     if (candidate.startMs in used) continue
                     val distance = kotlin.math.abs(candidate.startMs - line.startMs)
                     if (closest == null || distance < kotlin.math.abs(closest.startMs - line.startMs)) {

@@ -7,6 +7,7 @@ internal object UniversalSnapshotUi {
         "sourceUrl", "creditUrl", "creditName",
         "lyricSource", "historySource", "lyricStatus", "lyricClockFallback", "cachedSongs",
         "superLyricConnection", "superLyricDelivery",
+        "aiInputTokens", "aiOutputTokens", "aiTotalTokens",
         UniversalFeatureConfig.SNAPSHOT_AM_STATUS
     ) + UniversalLyricHistory.snapshotKeys
 

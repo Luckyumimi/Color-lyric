@@ -62,6 +62,17 @@ internal object IntroLyricCredits {
     private val holderFirstTranslationRights = Regex(
         """[^。!?;:,]{1,128}?\s*享有\s*(?:本|[该該])\s*翻[译譯]\s*作品\s*(?:的\s*)?(?:著作[权權]|版[权權])""",
     )
+    private const val AI_TRANSLATOR = """(?:ai(?:\s*大?模型)?|人工智能(?:大?模型)?|[\p{L}\p{N}· -]{0,24}大模型|deepseek|chatgpt|gpt(?:-[\w.]+)?)"""
+    private val aiTranslationNotice = Regex(
+        """(?:(?:以下|以上|本|此|[该該])\s*)?(?:歌[词詞]\s*)?(?:翻[译譯]\s*)?由\s*$AI_TRANSLATOR\s*(?:提供(?:翻[译譯])?|翻[译譯]|生成)""",
+    )
+    private val aiTranslationLabel = Regex(
+        """(?:歌[词詞]\s*)?(?:翻[译譯]|[译譯]者)\s*:\s*$AI_TRANSLATOR(?:\s*(?:翻[译譯]|生成))?""",
+    )
+    private val aiTranslationBadge = Regex("""(?:$AI_TRANSLATOR\s*(?:翻[译譯]|[译譯]制)|机器翻译|機器翻譯)""")
+    private val englishAiTranslationNotice = Regex(
+        """(?:(?:lyrics )?translat(?:ed|ion) by (?:ai|an ai model|deepseek|chatgpt|gpt(?:-[\w.]+)?)|ai[- ]generated (?:lyrics )?translation)""",
+    )
     private val instrumentalNotices = setOf(
         "纯音乐,请欣赏", "純音樂,請欣賞", "纯音乐,无歌词", "純音樂,無歌詞",
         "此歌曲为没有填词的纯音乐,请您欣赏", "此歌曲為沒有填詞的純音樂,請您欣賞",
@@ -152,10 +163,19 @@ internal object IntroLyricCredits {
 
     fun isOpeningTranslationCredit(value: String): Boolean = isOpeningMetadata(normalize(value))
 
-    fun isCopyrightNotice(value: String): Boolean = isRightsNotice(normalize(value))
+    fun isNonLyricTranslationAnchor(value: String): Boolean {
+        val text = normalize(value)
+        return isRightsNotice(text) || isAiTranslationNotice(text)
+    }
 
-    private fun isOpeningMetadata(text: String): Boolean = isCredit(text) || isRightsNotice(text) ||
+    private fun isOpeningMetadata(text: String): Boolean = isCredit(text) || isRightsNotice(text) || isAiTranslationNotice(text) ||
         text.removeSurrounding("[", "]").removeSurrounding("(", ")").trim().trimEnd('。', '.', '!', ' ') in instrumentalNotices
+
+    private fun isAiTranslationNotice(text: String): Boolean {
+        val notice = unwrap(text.trimEnd('。', '.', ' ', '!')).trimEnd('。', '.', ' ', '!')
+        return aiTranslationNotice.matches(notice) || aiTranslationLabel.matches(notice) ||
+            aiTranslationBadge.matches(notice) || englishAiTranslationNotice.matches(notice)
+    }
 
     private fun isRightsNotice(text: String): Boolean {
         val notice = unwrap(text.trimEnd('。', '.', ' ', '!'))

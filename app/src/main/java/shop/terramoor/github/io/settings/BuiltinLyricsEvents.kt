@@ -19,16 +19,22 @@ import org.json.JSONObject
 
 internal object BuiltinLyricsEvents {
     data class Snapshot(val fields: Map<String, String> = emptyMap(), val artwork: Bitmap? = null)
-    data class CacheRow(val key: String, val title: String, val artist: String, val source: String)
+    data class CacheRow(
+        val key: String, val title: String, val artist: String, val source: String,
+        val translationLanguageTag: String,
+    )
     data class CacheState(
         val operation: String = "",
         val key: String = "",
         val payload: String? = null,
         val success: Boolean = false,
         val revision: Long = 0,
+        val ai: Boolean = false,
+        val requestId: Long = 0,
     )
     data class CachePage(
         val query: String = "",
+        val ai: Boolean = false,
         val requestId: Long = 0,
         val loading: Boolean = false,
         val failed: Boolean = false,
@@ -134,17 +140,19 @@ internal object BuiltinLyricsEvents {
             )
             return
         }
+        val ai = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_CACHE_AI, false)
         val previous = mutableCache.value
         val offset = intent.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, 0)
         if (operation == "list") {
             val page = mutableCachePage.value
-            if (!page.loading || intent.getLongExtra("cache_list_request_id", 0L) != page.requestId) return
+            if (!page.loading || page.ai != ai || intent.getLongExtra("cache_list_request_id", 0L) != page.requestId) return
             val items = runCatching {
                 check(success)
                 val array = JSONArray(checkNotNull(payload))
                 (0 until array.length()).mapNotNull { index ->
                     array.optJSONObject(index)?.let {
-                        CacheRow(it.optString("key"), it.optString("title"), it.optString("artist"), it.optString("source"))
+                        CacheRow(it.optString("key"), it.optString("title"), it.optString("artist"),
+                            it.optString("source"), it.optString("translationLanguageTag"))
                     }
                 }
             }.getOrNull()
@@ -163,19 +171,22 @@ internal object BuiltinLyricsEvents {
             payload = if (operation == "get" || operation == "find") payload else null,
             success = success,
             revision = previous.revision + 1,
+            ai = ai,
+            requestId = intent.getLongExtra(UniversalSnapshotStore.EXTRA_CACHE_REQUEST_ID, 0L),
         )
     }
 
     // All list requests and responses are handled on the app main thread.
-    fun requestCachePage(context: Context, query: String, append: Boolean = false) {
+    fun requestCachePage(context: Context, query: String, append: Boolean = false, ai: Boolean = false) {
         val previous = mutableCachePage.value
-        if (append && (previous.loading || previous.query != query || previous.rows.size >= previous.total)) return
+        if (append && (previous.loading || previous.query != query || previous.ai != ai || previous.rows.size >= previous.total)) return
         val id = ++cachePageRequestId
-        val page = if (append) previous else CachePage(query = query)
+        val page = if (append) previous else CachePage(query = query, ai = ai)
         mutableCachePage.value = page.copy(requestId = id, loading = true, failed = false)
         context.sendBroadcast(Intent(UniversalSnapshotStore.ACTION_CACHE_REQUEST).apply {
             setPackage("android")
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION, "list")
+            putExtra(UniversalSnapshotStore.EXTRA_CACHE_AI, ai)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, page.rows.size)
             putExtra("cache_list_request_id", id)
             putExtra("cache_list_query", query)
@@ -193,10 +204,11 @@ internal object BuiltinLyricsEvents {
 
     fun cacheRequest(context: Context, operation: String, key: String = "", payload: String? = null,
                      offset: Int = 0, title: String = "", artist: String = "", durationMs: Long? = null,
-                     requestId: Long = 0L) {
+                     requestId: Long = 0L, ai: Boolean = false) {
         context.sendBroadcast(Intent(UniversalSnapshotStore.ACTION_CACHE_REQUEST).apply {
             setPackage("android")
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION, operation)
+            putExtra(UniversalSnapshotStore.EXTRA_CACHE_AI, ai)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_KEY, key)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, offset)
             if (requestId != 0L) putExtra(UniversalSnapshotStore.EXTRA_CACHE_REQUEST_ID, requestId)
@@ -216,6 +228,7 @@ internal object BuiltinLyricsEvents {
             put("rawLyric", result.rawLyric ?: result.lyric)
             result.translationLyric?.let { put("translationLyric", it); put("transLyric", it) }
             result.ttml?.let { put("ttml", it) }
+            result.pronunciationLyric?.let { put("pronunciationLyric", it) }
             put("lyricFormat", result.format)
             put("ttmlConverted", result.ttmlConverted)
             put("source", result.source)

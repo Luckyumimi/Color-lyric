@@ -13,8 +13,13 @@ internal class LyricPresentation(source: Timeline, private val settings: Capsule
     private fun translation(index: Int): String? = timeline.lines[index].translation?.takeIf(String::isNotBlank)
 
     private fun fallsBackToSingleLine(index: Int): Boolean = settings.doubleLine &&
-        settings.secondRowContent == SecondRowContent.TRANSLATION &&
-        settings.missingTranslationMode == MissingTranslationMode.SINGLE_LINE && translation(index) == null
+        when (settings.secondRowContent) {
+            SecondRowContent.TRANSLATION -> settings.missingTranslationMode == MissingTranslationMode.SINGLE_LINE &&
+                translation(index) == null
+            SecondRowContent.PRONUNCIATION -> settings.missingPronunciationMode == MissingTranslationMode.SINGLE_LINE &&
+                lines[index].pronunciation.isNullOrBlank()
+            SecondRowContent.LYRIC -> false
+        }
 
     private fun nextLyric(index: Int): LyricLine? {
         for (i in index + 1 until lines.size) {
@@ -27,8 +32,11 @@ internal class LyricPresentation(source: Timeline, private val settings: Capsule
 
     fun switchMode(index: Int): LyricSwitchMode {
         if (!settings.doubleLine || fallsBackToSingleLine(index)) return LyricSwitchMode.AFTER_END
-        val hasSecondRow = (settings.secondRowContent == SecondRowContent.TRANSLATION && translation(index) != null) ||
-            nextLyric(index) != null
+        val hasSecondRow = when (settings.secondRowContent) {
+            SecondRowContent.PRONUNCIATION -> !lines[index].pronunciation.isNullOrBlank() || nextLyric(index) != null
+            SecondRowContent.TRANSLATION -> translation(index) != null || nextLyric(index) != null
+            SecondRowContent.LYRIC -> nextLyric(index) != null
+        }
         return if (hasSecondRow) LyricSwitchMode.AT_NEXT_START else LyricSwitchMode.AFTER_END
     }
 
@@ -51,6 +59,14 @@ internal class LyricPresentation(source: Timeline, private val settings: Capsule
         val line = timeline.lines.getOrNull(index)?.takeIf { it.text.isNotBlank() } ?: return null
         val words = line.words.takeIf { settings.wordLyrics }.orEmpty()
         if (!settings.doubleLine) return LyricRows(line.text, firstWords = words)
+        if (settings.secondRowContent == SecondRowContent.PRONUNCIATION) {
+            line.pronunciation?.takeIf(String::isNotBlank)?.let {
+                return LyricRows(line.text, it, firstWords = words)
+            }
+            if (fallsBackToSingleLine(index)) {
+                return LyricRows(line.text, missingTranslationSingleLine = true, firstWords = words)
+            }
+        }
         if (settings.secondRowContent == SecondRowContent.TRANSLATION) {
             translation(index)?.let {
                 return if (settings.swapTranslation) LyricRows(it, line.text, secondWords = words,

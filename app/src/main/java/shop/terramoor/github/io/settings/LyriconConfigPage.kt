@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.suqi8.coui.kmp.basic.BasicComponent
+import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,12 +29,14 @@ internal fun LyriconConfigPage(showCatalog: Boolean = false, onCatalog: () -> Un
     val app = context.applicationContext as TerraMoorApp
     val scope = rememberCoroutineScope()
     var revision by remember { mutableStateOf(0) }
-    var serviceError by remember { mutableStateOf(false) }
+    var pendingRemoval by remember { mutableStateOf<HleProviderStore.Installed?>(null) }
     var downloading by remember { mutableStateOf<String?>(null) }
     var disabled by remember { mutableStateOf(BuiltinLyricsConfig.disabledLyriconProviders(context)) }
     val failure = stringResource(R.string.lyricon_download_failed)
     val restart = stringResource(R.string.hle_pack_restart)
     val serviceMissing = stringResource(R.string.hle_pack_lsposed_required)
+    val deleteFailed = stringResource(R.string.hle_pack_delete_failed)
+    val upToDate = stringResource(R.string.hle_pack_up_to_date)
     fun notify(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { revision++ }
     val installed by produceState(emptyList<HleProviderStore.Installed>(), revision) {
@@ -48,6 +51,13 @@ internal fun LyriconConfigPage(showCatalog: Boolean = false, onCatalog: () -> Un
             value = try { Result.success(HleProviderStore.catalog()) }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (error: Exception) { Result.failure(error) }
+        }
+        SettingsGroup(null) {
+            BasicComponent(
+                title = stringResource(R.string.check_updates),
+                enabled = catalog != null && downloading == null,
+                onClick = { refresh++ },
+            )
         }
         val entries = catalog?.getOrNull()
         when {
@@ -66,10 +76,11 @@ internal fun LyriconConfigPage(showCatalog: Boolean = false, onCatalog: () -> Un
                             HubPrimaryButton(
                                 label = stringResource(when {
                                     downloading == item.definition.id -> R.string.lyricon_downloading
-                                    existing?.version == item.release.versionName -> R.string.hle_pack_added
+                                    (existing?.versionCode ?: 0) >= item.release.versionCode -> R.string.hle_pack_added
+                                    existing != null -> R.string.hle_pack_update
                                     else -> R.string.lyricon_download
                                 }),
-                                enabled = downloading == null && existing?.version != item.release.versionName,
+                                enabled = downloading == null && (existing?.versionCode ?: 0) < item.release.versionCode,
                             ) {
                                 val service = app.diagnosticService()
                                 if (service == null) {
@@ -102,21 +113,93 @@ internal fun LyriconConfigPage(showCatalog: Boolean = false, onCatalog: () -> Un
         if (installed.isEmpty()) BasicComponent(title = stringResource(R.string.hle_pack_empty))
         installed.forEachIndexed { index, item ->
             if (index > 0) HubDivider()
+            BasicComponent(
+                title = item.definition.displayName,
+                summary = item.version,
+                endActions = {
+                    HubPrimaryButton(
+                        label = stringResource(R.string.hle_pack_update),
+                        enabled = downloading == null,
+                    ) {
+                        val service = app.diagnosticService()
+                        if (service == null) {
+                            notify(serviceMissing)
+                            return@HubPrimaryButton
+                        }
+                        downloading = item.definition.id
+                        scope.launch {
+                            try {
+                                val latest = HleProviderStore.catalog()
+                                    .firstOrNull { it.definition.id == item.definition.id }
+                                if (latest == null) {
+                                    notify(context.getString(R.string.lyricon_catalog_empty))
+                                } else if (latest.release.versionCode <= item.versionCode) {
+                                    notify(upToDate)
+                                } else {
+                                    HleProviderStore.install(service, latest)
+                                    revision++
+                                    runCatching { HleProviderStore.requestScope(context, service, latest.definition) }
+                                    notify(restart)
+                                }
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { notify(failure) }
+                            finally { downloading = null }
+                        }
+                    }
+                    HubPrimaryButton(
+                        label = stringResource(R.string.hle_pack_delete),
+                        enabled = downloading == null,
+                    ) { pendingRemoval = item }
+                },
+            )
+            HubDivider()
             TactileSwitchPreference(item.enabled, { next ->
                 val service = app.diagnosticService()
-                if (service == null) notify(serviceMissing) else scope.launch {
-                    try {
-                        withContext(Dispatchers.IO) { HleProviderStore.setEnabled(service, item.definition.id, next) }
-                        revision++
-                        if (next) runCatching { HleProviderStore.requestScope(context, service, item.definition) }
-                        notify(restart)
-                    } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: Exception) { serviceError = true }
+                if (service == null) {
+                    notify(serviceMissing)
+                } else {
+                    downloading = item.definition.id
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { HleProviderStore.setEnabled(service, item.definition.id, next) }
+                            revision++
+                            if (next) runCatching { HleProviderStore.requestScope(context, service, item.definition) }
+                            notify(restart)
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { notify(failure) }
+                        finally { downloading = null }
+                    }
                 }
-            }, item.definition.displayName, true, summary = item.version)
+            }, stringResource(R.string.hle_pack_enabled), downloading == null)
         }
     }
-    if (serviceError) SettingSummary(failure)
+    pendingRemoval?.let { item ->
+        SettingsDialog(
+            onDismissRequest = { pendingRemoval = null },
+            title = stringResource(R.string.hle_pack_delete),
+            message = stringResource(R.string.hle_pack_delete_message, item.definition.displayName),
+            destructive = true,
+            dismissAction = DialogButtonBarAction(stringResource(android.R.string.cancel)) { pendingRemoval = null },
+            confirmAction = DialogButtonBarAction(stringResource(R.string.hle_pack_delete)) {
+                pendingRemoval = null
+                val service = app.diagnosticService()
+                if (service == null) {
+                    notify(serviceMissing)
+                } else {
+                    downloading = item.definition.id
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { HleProviderStore.remove(service, item) }
+                            revision++
+                            notify(restart)
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { notify(deleteFailed) }
+                        finally { downloading = null }
+                    }
+                }
+            },
+        )
+    }
     val independent by produceState(emptyList<InstalledProvider>(), revision) {
         value = withContext(Dispatchers.IO) {
             val pm = context.packageManager

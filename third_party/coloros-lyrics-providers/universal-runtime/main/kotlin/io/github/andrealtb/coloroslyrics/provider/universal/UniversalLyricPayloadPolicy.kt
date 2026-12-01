@@ -22,6 +22,7 @@ internal object UniversalLyricPayloadPolicy {
     /** Adds the TTML lane and the real format of [result] to a payload being composed. */
     fun putTtmlAndFormat(json: JSONObject, result: io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult) {
         result.ttml?.let { json.put(TTML_KEY, it) }
+        result.pronunciationLyric?.let { json.put("pronunciationLyric", it) }
         if (result.format.isNotBlank()) json.put(FORMAT_KEY, result.format)
         if (result.ttmlConverted && result.ttml != null) json.put(TTML_CONVERTED_KEY, true)
     }

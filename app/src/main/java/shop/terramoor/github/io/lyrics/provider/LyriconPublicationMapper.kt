@@ -24,6 +24,7 @@ internal fun Song.toPublication(playerPackage: String): ExternalLyricsPublicatio
             text = text,
             words = words.takeIf { it.isNotEmpty() },
             secondary = line.translation ?: line.secondary,
+            pronunciation = line.roma,
             secondaryWords = line.translationWords.orEmpty().mapNotNull { word ->
                 val wordText = word.text.orEmpty()
                 if (wordText.isEmpty() || word.end <= word.begin) null

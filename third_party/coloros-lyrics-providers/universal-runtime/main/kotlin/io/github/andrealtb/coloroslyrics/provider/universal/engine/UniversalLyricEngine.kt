@@ -50,14 +50,11 @@ class UniversalLyricEngine(
             val priority = LyricsSourceConfigStore.read(context).mapNotNull { id ->
                 runCatching { LyricsSourceAggregator.SourceId.valueOf(id) }.getOrNull()
             }.distinct()
-            val preferWordTiming = context
-                .getSharedPreferences(UniversalSettingsConstants.PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(UniversalSettingsConstants.KEY_WORD_TIMING, false)
             val report = aggregator.fetchFirst(
                 query.copy(generation = generation),
                 priority,
-                preferWordTiming,
-                preferTtml = io.github.andrealtb.coloroslyrics.provider.universal.UniversalFeaturePrefs.ttmlFirst(context)
+                preferWordTiming = UniversalSettingsConstants.WORD_TIMING_ENABLED,
+                preferTtml = io.github.andrealtb.coloroslyrics.provider.universal.UniversalFeatureConfig.TTML_FIRST
             )
             val result = report.result
             if (result != null && result.lyric.isNotBlank() &&
@@ -74,9 +71,7 @@ class UniversalLyricEngine(
                     put("lyric", result.lyric)
                     put("rawLyric", result.rawLyric ?: result.lyric)
                     UniversalLyricPayloadPolicy.putTtmlAndFormat(this, result)
-                    val translationOn = context.getSharedPreferences(UniversalSettingsConstants.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                        .getBoolean(UniversalSettingsConstants.KEY_TRANSLATION, true)
-                    if (translationOn && !result.translationLyric.isNullOrBlank()) {
+                    if (UniversalSettingsConstants.TRANSLATION_ENABLED && !result.translationLyric.isNullOrBlank()) {
                         put("transLyric", result.translationLyric)
                         put("translationLyric", result.translationLyric)
                         put("translationLanguageTag", Locale.getDefault().toLanguageTag())

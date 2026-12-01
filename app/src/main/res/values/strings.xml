@@ -24,7 +24,7 @@
     <string name="lyrics_hub_recent" tools:ignore="MissingTranslation">Recent lyrics</string>
     <string name="lyrics_hub_search" tools:ignore="MissingTranslation">Search lyrics</string>
     <string name="lyrics_hub_cache" tools:ignore="MissingTranslation">Lyrics cache</string>
-    <string name="lyrics_hub_settings" tools:ignore="MissingTranslation">Source settings</string>
+    <string name="lyrics_hub_settings" tools:ignore="MissingTranslation">AI translation</string>
     <string name="lyrics_hub_players" tools:ignore="MissingTranslation">Players</string>
     <string name="lyrics_hub_players_summary" tools:ignore="MissingTranslation">Choose which players can provide lyrics</string>
     <string name="lyrics_hub_sources" tools:ignore="MissingTranslation">Lyrics priority</string>
@@ -40,18 +40,11 @@
     <string name="lyrics_hub_view_all" tools:ignore="MissingTranslation">View all</string>
     <string name="lyrics_hub_clear_search" tools:ignore="MissingTranslation">Clear search</string>
     <string name="lyrics_hub_apple_network_notice" tools:ignore="MissingTranslation">The Apple Music source may also use Better Lyrics and Paxsenix when official lyrics are unavailable.</string>
-    <string name="lyrics_hub_processing" tools:ignore="MissingTranslation">Lyrics processing</string>
     <string name="lyrics_hub_apple" tools:ignore="MissingTranslation">Apple Music</string>
-    <string name="lyrics_hub_translation" tools:ignore="MissingTranslation">Include translated lyrics</string>
     <string name="lyrics_hub_auto_translate" tools:ignore="MissingTranslation">AI lyrics translation</string>
     <string name="lyrics_hub_auto_translate_description" tools:ignore="MissingTranslation">Generate line-timed translations when the source has none in the target language</string>
     <string name="lyrics_hub_auto_translate_lang" tools:ignore="MissingTranslation">Target language</string>
     <string name="lyrics_hub_auto_translate_lang_system" tools:ignore="MissingTranslation">Follow system</string>
-    <string name="lyrics_hub_word_timing" tools:ignore="MissingTranslation">Prefer word timing</string>
-    <string name="lyrics_hub_coarse_clock" tools:ignore="MissingTranslation">Use line timing for coarse playback clocks</string>
-    <string name="lyrics_hub_raw" tools:ignore="MissingTranslation">Allow rawLyric</string>
-    <string name="lyrics_hub_ttml_first" tools:ignore="MissingTranslation">Prefer TTML</string>
-    <string name="lyrics_hub_debug" tools:ignore="MissingTranslation">Detailed diagnostics</string>
     <string name="lyrics_hub_official" tools:ignore="MissingTranslation">Official Apple Music lyrics</string>
     <string name="lyrics_hub_storefront" tools:ignore="MissingTranslation">Catalog region</string>
     <string name="lyrics_hub_storefront_auto" tools:ignore="MissingTranslation">Follow account</string>
@@ -138,7 +131,7 @@
     <string name="status_ready">System UI selected</string>
     <string name="status_failed">Could not load or save settings</string>
     <string name="status_failed_hint">Return to this page to retry. If the problem continues, check LSPosed.</string>
-    <string name="section_text_tuning">Lyric style</string>
+    <string name="section_text_tuning">Lyric layout</string>
     <string name="section_artwork_tuning">Cover background</string>
     <string name="section_lyric_tint">Lyric colors</string>
     <string name="lyric_tint_mode">Color extraction</string>
@@ -148,7 +141,7 @@
     <string name="lyric_tint_oklch">OKLCH clustering</string>
     <string name="lyric_tint_gradient">Cover gradient</string>
     <string name="tune_tint_strength">Color intensity</string>
-    <string name="tune_text_details">Text settings</string>
+    <string name="tune_text_details">Font and text size</string>
     <string name="tune_blur_details">Blur settings</string>
     <string name="tune_expanded">Expanded</string>
     <string name="tune_collapsed">Collapsed</string>
@@ -160,7 +153,13 @@
     <string name="second_row_translation">Translation</string>
     <string name="swap_translation">Swap original and translation</string>
     <string name="second_row_lyric">Lyrics</string>
+    <string name="second_row_pronunciation">Pronunciation</string>
     <string name="missing_translation_mode">Without a translation</string>
+    <string name="missing_pronunciation_mode" tools:ignore="MissingTranslation">Without pronunciation</string>
+    <string name="hle_pack_update" tools:ignore="MissingTranslation">Update</string>
+    <string name="hle_pack_delete" tools:ignore="MissingTranslation">Delete</string>
+    <string name="hle_pack_up_to_date" tools:ignore="MissingTranslation">Already up to date</string>
+    <string name="hle_pack_enabled" tools:ignore="MissingTranslation">Enabled</string>
     <string name="missing_translation_single">Show one line</string>
     <string name="missing_translation_double_lyrics">Keep two lyric lines</string>
     <string name="translation_help">Need help?</string>
@@ -184,6 +183,8 @@
     <string name="restart_system_ui_completed">System UI restarted</string>
     <string name="restart_system_ui_recommended">You changed your settings. Even if the changes are already visible, we recommend restarting System UI with the button at the top right.</string>
     <string name="reset_tuning">Reset appearance settings</string>
+    <string name="reset_tuning_confirmation" tools:ignore="MissingTranslation">Restore the default appearance settings? Your custom styling, including any custom lyric font, will be cleared.</string>
+    <string name="reset_tuning_confirm" tools:ignore="MissingTranslation">Reset</string>
     <string name="value_dp" translatable="false">%1$d dp</string>
     <string name="value_percent">%1$d%%</string>
     <string name="value_number" translatable="false">%1$d</string>
@@ -287,12 +288,6 @@
     <string name="lyrics_hub_network_attribution" tools:ignore="MissingTranslation">Online | %1$s</string>
     <string name="lyrics_hub_clear_cache" tools:ignore="MissingTranslation">Delete all</string>
     <string name="lyrics_hub_clear_cache_message" tools:ignore="MissingTranslation">Delete all cached lyrics? Manually selected lyrics are kept.</string>
-    <string name="lyrics_hub_translation_description" tools:ignore="MissingTranslation">Match translations to the system language when available.</string>
-    <string name="lyrics_hub_word_timing_description" tools:ignore="MissingTranslation">Fall back to line timing if word timing is unavailable.</string>
-    <string name="lyrics_hub_coarse_clock_description" tools:ignore="MissingTranslation">Use line timing when the player reports position infrequently.</string>
-    <string name="lyrics_hub_raw_description" tools:ignore="MissingTranslation">Keep the word-timed lyric field when the source provides it.</string>
-    <string name="lyrics_hub_ttml_first_description" tools:ignore="MissingTranslation">Try native TTML first. Converted lyrics may lack singer and duet layout information.</string>
-    <string name="lyrics_hub_debug_description" tools:ignore="MissingTranslation">Write detailed diagnostics to the LSPosed log.</string>
     <string name="lyrics_hub_official_description" tools:ignore="MissingTranslation">Requires an active Apple Music subscription. Falls back to other enabled sources when unavailable.</string>
     <string name="lyrics_tab_settings" tools:ignore="MissingTranslation">Lyrics</string>
     <string name="lyricon_config" tools:ignore="MissingTranslation">Lyricon configuration</string>
@@ -333,9 +328,12 @@
     <string name="lyrics_ai_thinking_low" tools:ignore="MissingTranslation">Low</string>
     <string name="lyrics_ai_thinking_high" tools:ignore="MissingTranslation">High</string>
     <string name="lyrics_ai_thinking_max" tools:ignore="MissingTranslation">Maximum</string>
+    <string name="lyrics_ai_connection" tools:ignore="MissingTranslation">API configuration</string>
+    <string name="lyrics_ai_balance_title" tools:ignore="MissingTranslation">API balance</string>
+    <string name="lyrics_ai_token_total" tools:ignore="MissingTranslation">Total on this device: %1$s tokens</string>
     <string name="lyrics_ai_usage" tools:ignore="MissingTranslation">Usage and balance</string>
-    <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Lifetime tokens on this device: %1$s (input %2$s · output %3$s)</string>
-    <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Check API balance</string>
+    <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Input %1$s · Output %2$s</string>
+    <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Check</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Checking balance…</string>
     <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Balance and thinking controls require the official DeepSeek API.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">This API key was rejected.</string>
@@ -343,7 +341,36 @@
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Insufficient balance for API calls</string>
     <string name="lyrics_ai_prompt" tools:ignore="MissingTranslation">Translation prompt</string>
     <string name="lyrics_ai_reset_prompt" tools:ignore="MissingTranslation">Restore default prompt</string>
+    <string name="lyrics_ai_cache">Translation cache</string>
+    <string name="lyrics_ai_cache_language_unknown" tools:ignore="MissingTranslation">Unknown language</string>
+    <string name="lyrics_ai_cache_clear_message">Delete all cached AI translations?</string>
     <string name="lyrics_ai_save" tools:ignore="MissingTranslation">Save and enable</string>
     <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">DeepSeek’s official API is recommended. Short lyric translations typically use few tokens. You can also use the author’s recommended gateway.</string>
     <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Register</string>
+    <string name="tuning_color_background" tools:ignore="MissingTranslation">Color and background</string>
+    <string name="tuning_capsule_layout" tools:ignore="MissingTranslation">Live Alert layout</string>
+    <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Front camera edge fade</string>
+    <string name="tuning_playback" tools:ignore="MissingTranslation">Playback display</string>
+    <string name="tuning_restore_style" tools:ignore="MissingTranslation">Restore default styling</string>
+    <string name="about_description" tools:ignore="MissingTranslation">Live Alert lyrics for ColorOS</string>
+    <string name="about_contributors" tools:ignore="MissingTranslation">Contributors</string>
+    <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Icon design and core features</string>
+    <string name="about_hungnopro_role" tools:ignore="MissingTranslation">ColorOS 16 compatibility and Vietnamese localization</string>
+    <string name="about_project_license" tools:ignore="MissingTranslation">Project license</string>
+    <string name="about_acknowledgments" tools:ignore="MissingTranslation">Acknowledgments</string>
+    <string name="about_upstream_projects" tools:ignore="MissingTranslation">Upstream projects</string>
+    <string name="about_lyric_sources" tools:ignore="MissingTranslation">Online lyric sources</string>
+    <string name="about_open_source_libraries" tools:ignore="MissingTranslation">Open-source libraries</string>
+    <string name="hle_pack_delete_message" tools:ignore="MissingTranslation">Delete the %1$s plugin?</string>
+    <string name="hle_pack_delete_failed" tools:ignore="MissingTranslation">Could not delete the plugin. Try again.</string>
+    <string name="native_media_blacklist">Native media blacklist</string>
+    <string name="native_media_blacklist_add">Enter app package names</string>
+    <string name="native_media_blacklist_hint">Listed packages keep the system media capsule.</string>
+    <string name="native_media_blacklist_duplicate">This package is already listed.</string>
+    <string name="native_media_blacklist_invalid">Enter a valid Android package name.</string>
+    <string name="native_media_blacklist_input_hint">Separate package names with commas, spaces, or new lines.</string>
+    <string name="native_media_blacklist_limit">You can save up to %1$d packages.</string>
+    <string name="upgrade_provider_title">Turn off the legacy lyrics provider</string>
+    <string name="upgrade_provider_message">If you enabled %1$s before upgrading, open LSPosed → Modules, turn it off, and restart your phone to avoid two providers supplying lyrics.</string>
+    <string name="upgrade_provider_hold">Press and hold to confirm</string>
 </resources>

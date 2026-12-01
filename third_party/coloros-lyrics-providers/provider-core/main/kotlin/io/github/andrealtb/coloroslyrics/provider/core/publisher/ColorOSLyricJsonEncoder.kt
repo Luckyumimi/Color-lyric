@@ -57,6 +57,12 @@ object ColorOSLyricJsonEncoder {
 
         if (containsTimedLrc(rawLyric)) fields += jsonStringField("rawLyric", rawLyric)
         if (containsTimedLrc(translationLyric)) fields += jsonStringField("translationLyric", translationLyric)
+        val pronunciation = buildString {
+            validLines.forEach { line ->
+                line.pronunciation?.let { appendTimedLine(this, line.begin, it) }
+            }
+        }
+        if (pronunciation.isNotEmpty()) fields += jsonStringField("pronunciationLyric", pronunciation)
         // Optional lane: the Bridge reads duet sides and background vocals from it. Everything
         // above stays complete without it, so older Bridges and SystemUI are unaffected.
         if (!ttml.isNullOrBlank()) fields += jsonStringField("ttml", ttml)

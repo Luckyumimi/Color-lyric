@@ -42,13 +42,20 @@ internal object HleProviderStore {
     private val format = Json { ignoreUnknownKeys = true }
 
     data class Listing(val definition: Catalog.Definition, val release: ProviderCatalogRelease)
-    data class Installed(val definition: Catalog.Definition, val version: String, val enabled: Boolean)
+    data class Installed(
+        val definition: Catalog.Definition,
+        val versionCode: Int,
+        val version: String,
+        val enabled: Boolean,
+    )
 
     fun installed(service: XposedService): List<Installed> {
         val prefs = service.getRemotePreferences(UIConstants.PREF_NAME)
         return Catalog.definitions.mapNotNull { entry ->
-            if (prefs.getInt(Catalog.installedVersionKey(entry.id), 0) <= 0) return@mapNotNull null
-            Installed(entry, prefs.getString(Catalog.installedVersionNameKey(entry.id), "").orEmpty(),
+            val version = prefs.getInt(Catalog.installedVersionKey(entry.id), 0)
+            if (version <= 0) return@mapNotNull null
+            Installed(entry, version,
+                prefs.getString(Catalog.installedVersionNameKey(entry.id), "").orEmpty(),
                 prefs.getBoolean(Catalog.enabledKey(entry.id), false))
         }
     }
@@ -119,8 +126,11 @@ internal object HleProviderStore {
                     throw failure
                 }
             }
+            val enabled = prefs.getInt(Catalog.installedVersionKey(id), 0) == 0 ||
+                prefs.getBoolean(Catalog.enabledKey(id), false)
             val updated = prefs.edit()
-                .putBoolean(Catalog.enabledKey(id), true)
+                .putBoolean(Catalog.enabledKey(id), enabled)
+                .remove(Catalog.removedKey(id))
                 .putInt(Catalog.installedVersionKey(id), release.versionCode)
                 .putString(Catalog.installedVersionNameKey(id), release.versionName.orEmpty())
             item.definition.targetPackages.forEach { updated.putString(Catalog.activeFileKey(it), filename) }
@@ -128,8 +138,36 @@ internal object HleProviderStore {
         }
     }
 
+    fun remove(service: XposedService, installed: Installed) {
+        synchronized(this) {
+            val prefs = service.getRemotePreferences(UIConstants.PREF_NAME)
+            val id = installed.definition.id
+            val filename = Regex("hle-provider-${Regex.escape(id)}-[0-9]+[.]hlp")
+            val files = service.listRemoteFiles().filter(filename::matches)
+            val updated = prefs.edit()
+                .putBoolean(Catalog.enabledKey(id), false)
+                .putBoolean(Catalog.removedKey(id), true)
+                .remove(Catalog.installedVersionKey(id))
+                .remove(Catalog.installedVersionNameKey(id))
+                .remove(Catalog.previousVersionKey(id))
+                .remove(Catalog.loadedVersionKey(id))
+                .remove(Catalog.appliedVersionKey(id))
+                .remove(Catalog.badVersionsKey(id))
+            installed.definition.targetPackages.forEach { target ->
+                val key = Catalog.activeFileKey(target)
+                if (prefs.getString(key, null)?.let(filename::matches) == true) updated.remove(key)
+            }
+            check(updated.commit())
+            files.forEach { runCatching { service.deleteRemoteFile(it) } }
+        }
+    }
+
     fun setEnabled(service: XposedService, id: String, enabled: Boolean) {
-        check(service.getRemotePreferences(UIConstants.PREF_NAME).edit().putBoolean(Catalog.enabledKey(id), enabled).commit())
+        synchronized(this) {
+            val prefs = service.getRemotePreferences(UIConstants.PREF_NAME)
+            check(prefs.getInt(Catalog.installedVersionKey(id), 0) > 0)
+            check(prefs.edit().putBoolean(Catalog.enabledKey(id), enabled).commit())
+        }
     }
 
     fun requestScope(context: android.content.Context, service: XposedService, definition: Catalog.Definition) {
