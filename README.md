@@ -2,9 +2,15 @@
 
 在 ColorOS 16 / 17 原生流体云中显示歌词的 LSPosed 模块。支持逐字高亮、双排歌词、封面着色和实时调整样式。
 
-![流体云双排歌词与翻译](docs/previews/capsule-preview.webp)
+## 预览
 
-[单行歌词](docs/previews/capsule-preview-single-line.webp) · [双排原文](docs/previews/capsule-preview-two-line-lyrics.webp) · [关闭着色](docs/previews/capsule-preview-tint-off.webp)
+| 双排歌词 + 翻译 | 单行歌词 |
+| --- | --- |
+| ![双排歌词 + 翻译](https://raw.githubusercontent.com/Luckyumimi/Color-lyric/main/docs/previews/capsule-preview.webp) | ![单行歌词](https://raw.githubusercontent.com/Luckyumimi/Color-lyric/main/docs/previews/capsule-preview-single-line.webp) |
+
+| 双排原文（当前句 + 下一句） | 关闭着色（双排翻译） |
+| --- | --- |
+| ![双排原文（当前句 + 下一句）](https://raw.githubusercontent.com/Luckyumimi/Color-lyric/main/docs/previews/capsule-preview-two-line-lyrics.webp) | ![关闭着色（双排翻译）](https://raw.githubusercontent.com/Luckyumimi/Color-lyric/main/docs/previews/capsule-preview-tint-off.webp) |
 
 ## 安装
 
@@ -33,13 +39,6 @@
 使用 Android SDK 37 和 JDK 25。运行 `./gradlew :app:assembleLocalDebug :app:testLocalDebugUnitTest` 构建并测试，Windows 使用 `gradlew.bat`。详见[发布指南](docs/lsposed/submission.md)和[验收记录](docs/acceptance.md)。
 
 遇到问题可在「关于」导出诊断日志，并附上设备型号、系统和播放器版本、复现步骤及 LSPosed 日志提交到 [Issues](https://github.com/Luckyumimi/Color-lyric/issues)。QQ 群 `1102727864`。
-
-## 贡献者
-
-| 贡献者 | 分工 |
-| --- | --- |
-| [Luckyumimi](https://github.com/Luckyumimi) | 图标设计与基础功能 |
-| [HungNoPro](https://github.com/HungNoPro) | ColorOS 16 适配与越南语本地化 |
 
 ## 鸣谢
 
