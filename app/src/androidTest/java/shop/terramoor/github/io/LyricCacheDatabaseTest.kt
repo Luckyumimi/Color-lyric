@@ -86,8 +86,11 @@ class LyricCacheDatabaseTest {
     fun userConfirmedNoLyricsReplacesOnlyItsRecordingAndSurvivesReopen() = withDatabase { db, legacy ->
         var now = 1L
         val markerKey = LyricCacheDatabase(db, legacy) { now }.use { cache ->
-            cache.put("Song", "Artist", lyric("Song").put("durationMs", 180_000L).toString(), versioned = true)
-            cache.put("Song", "Artist", lyric("Song").put("durationMs", 240_000L).toString(), versioned = true)
+            val generation = cache.writeGeneration()
+            cache.put("Song", "Artist", lyric("Song").put("durationMs", 180_000L).toString(),
+                versioned = true, generation = generation)
+            cache.put("Song", "Artist", lyric("Song").put("durationMs", 240_000L).toString(),
+                versioned = true, generation = generation)
             val replaced = checkNotNull(cache.findVersion("Song", "Artist", null, 180_000L, "auto")).first
             val marked = cache.markNoLyrics("Song", "Artist", null, 180_000L, replaced)
             assertNull(cache.getByKey(replaced))

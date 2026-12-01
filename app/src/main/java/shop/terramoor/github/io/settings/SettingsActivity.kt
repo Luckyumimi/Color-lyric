@@ -1,5 +1,8 @@
 package shop.terramoor.github.io.settings
 
+import io.github.suqi8.coui.kmp.basic.TopAppBarSearchBar
+import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
+
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -398,7 +401,18 @@ private fun SettingsPage(
     var lyricStack by rememberSaveable { mutableStateOf(listOf(LyricsSection.HOME.name)) }
     val lyricSection = LyricsSection.entries.firstOrNull { it.name == lyricStack.lastOrNull() } ?: LyricsSection.HOME
     val inLyricsDetail = currentTab == SettingsTab.SETTINGS && lyricSection != LyricsSection.HOME
+    val inCache = inLyricsDetail && lyricSection == LyricsSection.CACHE
+    var cacheSearching by rememberSaveable { mutableStateOf(false) }
+    var cacheQuery by rememberSaveable { mutableStateOf("") }
+    val cacheSearchState = rememberTopAppBarSearchState(active = inCache && cacheSearching)
+    fun closeCacheSearch() {
+        cacheSearching = false
+        cacheQuery = ""
+    }
     var clearLyricCachePrompt by rememberSaveable { mutableStateOf(false) }
+    var simulateColorOs16 by rememberSaveable { mutableStateOf(false) }
+    val colorOs16Gesture = remember(currentTab) { ColorOs16DebugGesture() }
+    val context = LocalContext.current
     fun openLyricSection(section: LyricsSection) {
         if (section == lyricSection) return
         val existing = lyricStack.indexOfLast { it == section.name }
@@ -429,7 +443,8 @@ private fun SettingsPage(
         return true
     }
     BackHandler(currentTab != SettingsTab.HOME) {
-        if (inLyricsDetail) closeLyricSection() else selectTab(SettingsTab.HOME)
+        if (inCache && cacheSearching) closeCacheSearch()
+        else if (inLyricsDetail) closeLyricSection() else selectTab(SettingsTab.HOME)
     }
     val colors = COUITheme.colorScheme
     val background = colors.backgroundWithCard
@@ -457,7 +472,20 @@ private fun SettingsPage(
                 CompositionLocalProvider(LocalMaterialBackdrop provides materialBackdrop) {
                     TopAppBar(
                         title = stringResource(barTitle),
-                        navigationIcon = { if (inLyricsDetail) LyricsBackButton(::closeLyricSection) },
+                        navigationIcon = { if (inLyricsDetail) LyricsBackButton {
+                            if (inCache && cacheSearching) closeCacheSearch() else closeLyricSection()
+                        } },
+                        searchState = cacheSearchState.takeIf { inCache },
+                        bottomContent = {
+                            if (inCache) TopAppBarSearchBar(
+                                query = cacheQuery,
+                                onQueryChange = { cacheQuery = it.take(200) },
+                                expanded = cacheSearching,
+                                onExpandedChange = { if (it) cacheSearching = true else closeCacheSearch() },
+                                cancelText = stringResource(android.R.string.cancel),
+                                label = stringResource(R.string.lyrics_cache_search),
+                            )
+                        },
                         actions = {
                             if (inLyricsDetail && lyricSection == LyricsSection.CACHE) {
                                 val snapshot by BuiltinLyricsEvents.snapshot.collectAsState()
@@ -528,6 +556,7 @@ private fun SettingsPage(
                                     installedSinceBoot, firstInstall, restartReminderVisible,
                                     hookEvidenceSince, currentTab == tab,
                                     updateResult, checkForUpdates, openReleases,
+                                    simulateColorOs16,
                                 )
                                 SettingsTab.TUNING -> {
                                     TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
@@ -537,10 +566,18 @@ private fun SettingsPage(
                                 SettingsTab.SETTINGS -> BuiltinLyricsPage(
                                     Modifier.fillMaxSize(), bottomClearance, lyricSection, lyricStack.size, ::openLyricSection,
                                     ::closeLyricSection, clearLyricCachePrompt, { clearLyricCachePrompt = false },
+                                    cacheQuery.takeIf { cacheSearching }.orEmpty(), cacheSearchState,
                                 )
                                 SettingsTab.ABOUT -> AboutPage(
                                     Modifier.fillMaxSize(), bottomClearance, version, canUseBackup, onExport, onImport,
-                                    openRepository, copySupportGroup,
+                                    openRepository, {
+                                        copySupportGroup()
+                                        if (colorOs16Gesture.tap(android.os.SystemClock.elapsedRealtime())) {
+                                            simulateColorOs16 = !simulateColorOs16
+                                            Toast.makeText(context, if (simulateColorOs16) R.string.cos16_debug_enabled
+                                                else R.string.cos16_debug_disabled, Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
                                     canExportDiagnostics, onExportDiagnostics,
                                 )
                             }
@@ -576,6 +613,7 @@ private fun HomePage(
     updateResult: GitHubUpdates.Result,
     checkForUpdates: () -> Unit,
     openReleases: () -> Unit,
+    simulateColorOs16: Boolean,
 ) {
     val (title, hint) = when (state.connection) {
         Connection.CHECKING -> R.string.status_checking to null
@@ -636,7 +674,7 @@ private fun HomePage(
                 )
             }
         }
-        if (ColorOsCompat.isColorOs16) {
+        if (ColorOsCompat.isColorOs16 || simulateColorOs16) {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
             val ready = state.connection == Connection.READY
@@ -645,6 +683,7 @@ private fun HomePage(
                     BasicComponent(
                         title = stringResource(R.string.cos16_live_alerts_collapse_title),
                         summary = stringResource(R.string.cos16_live_alerts_collapse_summary),
+                        enabled = ColorOsCompat.isColorOs16,
                         onClick = {
                             scope.launch {
                                 if (!ColorOsCompat.openLiveAlertsSettings(context)) {

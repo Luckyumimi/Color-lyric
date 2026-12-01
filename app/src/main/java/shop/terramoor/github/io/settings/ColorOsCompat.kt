@@ -62,3 +62,16 @@ internal object ColorOsCompat {
         return false
     }
 }
+
+internal class ColorOs16DebugGesture {
+    private var taps = 0
+    private var lastTapMs = 0L
+
+    fun tap(nowMs: Long): Boolean {
+        if (nowMs - lastTapMs !in 0..1_000L) taps = 0
+        lastTapMs = nowMs
+        if (++taps < 5) return false
+        taps = 0
+        return true
+    }
+}

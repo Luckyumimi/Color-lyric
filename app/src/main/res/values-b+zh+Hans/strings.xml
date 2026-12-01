@@ -42,8 +42,8 @@
     <string name="lyrics_hub_processing">歌词处理</string>
     <string name="lyrics_hub_apple">Apple Music</string>
     <string name="lyrics_hub_translation">注入翻译歌词</string>
-    <string name="lyrics_hub_auto_translate">自动翻译歌词</string>
-    <string name="lyrics_hub_auto_translate_description">歌词源缺少目标语言译文时，通过 Google 翻译自动生成双语译文</string>
+    <string name="lyrics_hub_auto_translate">AI 翻译歌词</string>
+    <string name="lyrics_hub_auto_translate_description">歌词源缺少目标语言译文时，使用 AI 生成逐句译文</string>
     <string name="lyrics_hub_auto_translate_lang">翻译目标语言</string>
     <string name="lyrics_hub_auto_translate_lang_system">跟随系统</string>
     <string name="lyrics_hub_word_timing">优先使用逐字时间轴</string>
@@ -54,7 +54,7 @@
     <string name="lyrics_hub_official">Apple Music 官方歌词</string>
     <string name="lyrics_hub_storefront">曲库地区</string>
     <string name="lyrics_hub_storefront_auto">跟随账号</string>
-    <string name="lyrics_hub_storefront_custom">其他地区代码，例如 JP、US</string>
+    <string name="lyrics_hub_storefront_custom">请输入其他地区代码</string>
     <string name="lyrics_hub_login">登录 Apple Music</string>
     <string name="lyrics_hub_signed_in">已登录</string>
     <string name="lyrics_hub_sign_in_expired">登录已失效，请重新登录</string>
@@ -88,6 +88,8 @@
     <string name="lyrics_hub_ttml_field">TTML</string>
     <string name="lyrics_hub_done">已完成</string>
     <string name="lyrics_hub_failed">操作失败，请检查歌词格式和模块状态</string>
+    <string name="lyrics_mark_no_lyrics_failed">无法保存「无歌词」标记</string>
+    <string name="lyrics_mark_no_lyrics_module">歌词模块未响应。更新或启用模块后，请重启手机。</string>
     <string name="lyrics_hub_add_player">添加其他播放器</string>
     <string name="lyrics_hub_find_player">搜索已安装的应用</string>
     <string name="lyrics_hub_package_hint">应用包名</string>
@@ -242,6 +244,8 @@
     <string name="update_view_release">查看版本与下载</string>
     <string name="support_group">QQ 群</string>
     <string name="copy_support_group">复制群号</string>
+    <string name="cos16_debug_enabled">已开启 ColorOS 16 界面模拟</string>
+    <string name="cos16_debug_disabled">已关闭 ColorOS 16 界面模拟</string>
     <string name="support_group_copied">已复制</string>
     <string name="open_link_failed">无法打开链接，请检查浏览器。</string>
     <string name="section_app_info">应用信息</string>
@@ -315,4 +319,25 @@
     <string name="superlyric_downloading">正在下载 SuperLyric</string>
     <string name="superlyric_install">安装 SuperLyric</string>
     <string name="superlyric_download">下载 SuperLyric</string>
+    <string name="lyrics_ai_base_url">API Base URL（HTTPS）</string>
+    <string name="lyrics_ai_key">API 密钥</string>
+    <string name="lyrics_ai_model">模型 ID</string>
+    <string name="lyrics_ai_thinking">思考等级</string>
+    <string name="lyrics_ai_thinking_off">关闭</string>
+    <string name="lyrics_ai_thinking_low">低</string>
+    <string name="lyrics_ai_thinking_high">高</string>
+    <string name="lyrics_ai_thinking_max">最高</string>
+    <string name="lyrics_ai_usage">用量与余额</string>
+    <string name="lyrics_ai_tokens">本机累计 %1$s tokens（输入 %2$s · 输出 %3$s）</string>
+    <string name="lyrics_ai_check_balance">查询 API 余额</string>
+    <string name="lyrics_ai_balance_loading">正在查询余额…</string>
+    <string name="lyrics_ai_balance_official">余额查询和思考等级适用于 DeepSeek 官方 API。</string>
+    <string name="lyrics_ai_balance_key_invalid">API 密钥校验失败。</string>
+    <string name="lyrics_ai_balance_failed">暂时无法查询余额，请重试。</string>
+    <string name="lyrics_ai_balance_empty">余额不足，无法调用 API</string>
+    <string name="lyrics_ai_prompt">翻译提示词</string>
+    <string name="lyrics_ai_reset_prompt">恢复默认提示词</string>
+    <string name="lyrics_ai_save">保存并启用</string>
+    <string name="lyrics_ai_recommendation">推荐使用 DeepSeek 官方 API。歌词翻译通常用量很少，也可使用作者推荐的中转站。</string>
+    <string name="lyrics_ai_register">点击注册</string>
 </resources>

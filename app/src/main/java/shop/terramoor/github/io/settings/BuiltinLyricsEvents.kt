@@ -35,11 +35,14 @@ internal object BuiltinLyricsEvents {
         val rows: List<CacheRow> = emptyList(),
         val total: Int = 0,
     )
+    data class NoLyricsResult(val requestId: Long, val success: Boolean, val key: String, val payload: String?)
 
     private val mutableSnapshot = MutableStateFlow(Snapshot())
     val snapshot = mutableSnapshot.asStateFlow()
     private val mutableCache = MutableStateFlow(CacheState())
     val cache = mutableCache.asStateFlow()
+    private val mutableNoLyricsResult = MutableStateFlow<NoLyricsResult?>(null)
+    val noLyricsResult = mutableNoLyricsResult.asStateFlow()
     private val mutableCachePage = MutableStateFlow(CachePage())
     val cachePage = mutableCachePage.asStateFlow()
     private var cachePageRequestId = 0L
@@ -125,6 +128,12 @@ internal object BuiltinLyricsEvents {
         val key = intent.getStringExtra(UniversalSnapshotStore.EXTRA_CACHE_KEY).orEmpty()
         val payload = intent.getStringExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD)
         val success = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_CACHE_OK, false)
+        if (operation == "mark-no-lyrics") {
+            mutableNoLyricsResult.value = NoLyricsResult(
+                intent.getLongExtra(UniversalSnapshotStore.EXTRA_CACHE_REQUEST_ID, 0L), success, key, payload,
+            )
+            return
+        }
         val previous = mutableCache.value
         val offset = intent.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, 0)
         if (operation == "list") {
@@ -151,7 +160,7 @@ internal object BuiltinLyricsEvents {
         mutableCache.value = previous.copy(
             operation = operation,
             key = key,
-            payload = if (operation in setOf("get", "find", "mark-no-lyrics")) payload else null,
+            payload = if (operation == "get" || operation == "find") payload else null,
             success = success,
             revision = previous.revision + 1,
         )
@@ -183,12 +192,14 @@ internal object BuiltinLyricsEvents {
     }
 
     fun cacheRequest(context: Context, operation: String, key: String = "", payload: String? = null,
-                     offset: Int = 0, title: String = "", artist: String = "", durationMs: Long? = null) {
+                     offset: Int = 0, title: String = "", artist: String = "", durationMs: Long? = null,
+                     requestId: Long = 0L) {
         context.sendBroadcast(Intent(UniversalSnapshotStore.ACTION_CACHE_REQUEST).apply {
             setPackage("android")
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OPERATION, operation)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_KEY, key)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, offset)
+            if (requestId != 0L) putExtra(UniversalSnapshotStore.EXTRA_CACHE_REQUEST_ID, requestId)
             if (payload != null) putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, payload)
             if (title.isNotEmpty()) putExtra("title", title)
             if (artist.isNotEmpty()) putExtra("artist", artist)

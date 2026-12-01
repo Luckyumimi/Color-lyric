@@ -414,9 +414,11 @@ private fun TuningSlider(
     showReset: Boolean,
     onReset: () -> Unit,
 ) {
+    val textureBrightness = option == CapsuleTuning.TEXTURE_BRIGHTNESS
+    val sliderMin = if (textureBrightness) 1f else range.first.toFloat()
     SliderPreference(
         title = stringResource(title),
-        valueText = stringResource(format, value),
+        valueText = stringResource(format, value.coerceAtLeast(sliderMin.toInt())),
         endActions = if (showReset) {
             {
                 val colors = COUITheme.colorScheme
@@ -436,9 +438,12 @@ private fun TuningSlider(
                 }
             }
         } else null,
-        value = value.toFloat(),
-        valueRange = range.first.toFloat()..range.last.toFloat(),
-        steps = (range.last - range.first) / option.step - 1,
+        value = value.toFloat().coerceAtLeast(sliderMin),
+        valueRange = sliderMin..range.last.toFloat(),
+        steps = if (textureBrightness) 0 else ((range.last - range.first) / option.step - 1).coerceAtLeast(0),
+        showKeyPoints = true,
+        keyPoints = if (textureBrightness) listOf(1f, 25f, 50f, 75f, 100f) else null,
+        material = true,
         enabled = enabled,
         onValueChange = { onChange(option.normalize(it.roundToInt()).coerceIn(range)) },
         onValueChangeFinished = onFinish,

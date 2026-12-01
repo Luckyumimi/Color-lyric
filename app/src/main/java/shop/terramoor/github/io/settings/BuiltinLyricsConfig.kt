@@ -1,6 +1,8 @@
 package shop.terramoor.github.io.settings
 
 import android.content.Context
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AppleMusicAuth
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsConfig
 import android.content.Intent
 import io.github.andrealtb.coloroslyrics.provider.universal.LyricsSourceConfigStore
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalAppIo
@@ -23,6 +25,8 @@ internal object BuiltinLyricsConfig {
         val ttmlFirst: Boolean,
         val officialAppleMusic: Boolean,
         val appleStorefront: String,
+        val applePresetStorefront: String,
+        val appleCustomStorefront: String,
         val appleLoggedIn: Boolean,
         val appleStatus: String,
         val sources: List<String>,
@@ -52,6 +56,10 @@ internal object BuiltinLyricsConfig {
             ttmlFirst = UniversalFeaturePrefs.ttmlFirst(app),
             officialAppleMusic = apple.official,
             appleStorefront = apple.storefrontOverride,
+            applePresetStorefront = prefs.getString("apple_preset_region", null)
+                ?: apple.storefrontOverride.takeIf { it in AppleMusicAuth.STOREFRONTS }.orEmpty(),
+            appleCustomStorefront = prefs.getString("apple_custom_region", null)
+                ?: apple.storefrontOverride.takeUnless { it in AppleMusicAuth.STOREFRONTS }.orEmpty(),
             appleLoggedIn = apple.mediaUserToken.isNotBlank(),
             appleStatus = apple.status,
             sources = LyricsSourceConfigStore.read(app),
@@ -109,10 +117,23 @@ internal object BuiltinLyricsConfig {
     fun setOfficialAppleMusic(context: Context, value: Boolean) =
         UniversalFeaturePrefs.updateAppleMusic(context) { it.copy(official = value) }
 
-    fun setAppleStorefront(context: Context, value: String) =
-        UniversalFeaturePrefs.updateAppleMusic(context) {
-            it.copy(storefrontOverride = io.github.andrealtb.coloroslyrics.provider.universal.api.AppleMusicAuth.normalizeStorefront(value))
-        }
+    fun setAppleRegion(context: Context, preset: String, custom: String) {
+        val normalized = AppleMusicAuth.normalizeStorefront(custom)
+        context.getSharedPreferences(UniversalSettingsConstants.PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("apple_preset_region", preset).putString("apple_custom_region", normalized).apply()
+        UniversalFeaturePrefs.updateAppleMusic(context) { it.copy(storefrontOverride = normalized.ifEmpty { preset }) }
+    }
+
+    fun readAi(context: Context): AiLyricsConfig = AiLyricsConfig.decode(context.getSharedPreferences(
+        UniversalSettingsConstants.PREFS_NAME, Context.MODE_PRIVATE,
+    ).getString("ai_lyrics_config", null))
+
+    fun setAi(context: Context, config: AiLyricsConfig) {
+        val app = context.applicationContext
+        app.getSharedPreferences(UniversalSettingsConstants.PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("ai_lyrics_config", config.encode()).putBoolean(UniversalSettingsConstants.KEY_AUTO_TRANSLATE, true).apply()
+        UniversalAppIo.execute { pushSourceSettings(app) }
+    }
 
     fun syncAll(context: Context) {
         val app = context.applicationContext
@@ -133,6 +154,7 @@ internal object BuiltinLyricsConfig {
             putExtra(UniversalSnapshotStore.EXTRA_PROVIDER_MODE, settings.providerMode.id)
             putStringArrayListExtra("disabled_lyricon_providers", ArrayList(disabledLyriconProviders(context)))
             putExtra(UniversalSnapshotStore.EXTRA_TRANSLATION_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_TRANSLATION, true))
+            putExtra("ai_lyrics_config", readAi(context).encode())
             putExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_AUTO_TRANSLATE, false))
             putExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_LANG, prefs.getString(UniversalSettingsConstants.KEY_AUTO_TRANSLATE_LANG, "auto") ?: "auto")
             putExtra(UniversalSnapshotStore.EXTRA_WORD_TIMING_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_WORD_TIMING, true))

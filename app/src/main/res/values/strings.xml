@@ -43,8 +43,8 @@
     <string name="lyrics_hub_processing" tools:ignore="MissingTranslation">Lyrics processing</string>
     <string name="lyrics_hub_apple" tools:ignore="MissingTranslation">Apple Music</string>
     <string name="lyrics_hub_translation" tools:ignore="MissingTranslation">Include translated lyrics</string>
-    <string name="lyrics_hub_auto_translate" tools:ignore="MissingTranslation">Auto-translate lyrics</string>
-    <string name="lyrics_hub_auto_translate_description" tools:ignore="MissingTranslation">Translate lyrics automatically via Google Translate when no matching translation is available</string>
+    <string name="lyrics_hub_auto_translate" tools:ignore="MissingTranslation">AI lyrics translation</string>
+    <string name="lyrics_hub_auto_translate_description" tools:ignore="MissingTranslation">Generate line-timed translations when the source has none in the target language</string>
     <string name="lyrics_hub_auto_translate_lang" tools:ignore="MissingTranslation">Target language</string>
     <string name="lyrics_hub_auto_translate_lang_system" tools:ignore="MissingTranslation">Follow system</string>
     <string name="lyrics_hub_word_timing" tools:ignore="MissingTranslation">Prefer word timing</string>
@@ -55,7 +55,7 @@
     <string name="lyrics_hub_official" tools:ignore="MissingTranslation">Official Apple Music lyrics</string>
     <string name="lyrics_hub_storefront" tools:ignore="MissingTranslation">Catalog region</string>
     <string name="lyrics_hub_storefront_auto" tools:ignore="MissingTranslation">Follow account</string>
-    <string name="lyrics_hub_storefront_custom" tools:ignore="MissingTranslation">Other region code, for example JP or US</string>
+    <string name="lyrics_hub_storefront_custom" tools:ignore="MissingTranslation">Enter another region code</string>
     <string name="lyrics_hub_login" tools:ignore="MissingTranslation">Sign in to Apple Music</string>
     <string name="lyrics_hub_signed_in" tools:ignore="MissingTranslation">Signed in</string>
     <string name="lyrics_hub_sign_in_expired" tools:ignore="MissingTranslation">Sign-in expired; sign in again</string>
@@ -89,6 +89,8 @@
     <string name="lyrics_hub_ttml_field" tools:ignore="MissingTranslation">TTML</string>
     <string name="lyrics_hub_done" tools:ignore="MissingTranslation">Done</string>
     <string name="lyrics_hub_failed" tools:ignore="MissingTranslation">Could not complete the request. Check the lyrics and module status.</string>
+    <string name="lyrics_mark_no_lyrics_failed" tools:ignore="MissingTranslation">Could not save the no-lyrics marker.</string>
+    <string name="lyrics_mark_no_lyrics_module" tools:ignore="MissingTranslation">No response from the lyrics module. Restart your phone after updating or enabling the module.</string>
     <string name="lyrics_hub_add_player" tools:ignore="MissingTranslation">Add another player</string>
     <string name="lyrics_hub_find_player" tools:ignore="MissingTranslation">Find an installed app</string>
     <string name="lyrics_hub_package_hint" tools:ignore="MissingTranslation">App package name</string>
@@ -248,6 +250,8 @@
     <string name="update_view_release">View releases and downloads</string>
     <string name="support_group">QQ group</string>
     <string name="copy_support_group">Copy group number</string>
+    <string name="cos16_debug_enabled" tools:ignore="MissingTranslation">ColorOS 16 interface simulation on</string>
+    <string name="cos16_debug_disabled" tools:ignore="MissingTranslation">ColorOS 16 interface simulation off</string>
     <string name="support_group_copied">Copied</string>
     <string name="open_link_failed">Could not open the link. Check your browser.</string>
     <string name="section_app_info">App info</string>
@@ -321,4 +325,25 @@
     <string name="superlyric_downloading" tools:ignore="MissingTranslation">Downloading SuperLyric</string>
     <string name="superlyric_install" tools:ignore="MissingTranslation">Install SuperLyric</string>
     <string name="superlyric_download" tools:ignore="MissingTranslation">Download SuperLyric</string>
+    <string name="lyrics_ai_base_url" tools:ignore="MissingTranslation">API Base URL (HTTPS)</string>
+    <string name="lyrics_ai_key" tools:ignore="MissingTranslation">API key</string>
+    <string name="lyrics_ai_model" tools:ignore="MissingTranslation">Model ID</string>
+    <string name="lyrics_ai_thinking" tools:ignore="MissingTranslation">Thinking level</string>
+    <string name="lyrics_ai_thinking_off" tools:ignore="MissingTranslation">Off</string>
+    <string name="lyrics_ai_thinking_low" tools:ignore="MissingTranslation">Low</string>
+    <string name="lyrics_ai_thinking_high" tools:ignore="MissingTranslation">High</string>
+    <string name="lyrics_ai_thinking_max" tools:ignore="MissingTranslation">Maximum</string>
+    <string name="lyrics_ai_usage" tools:ignore="MissingTranslation">Usage and balance</string>
+    <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Lifetime tokens on this device: %1$s (input %2$s · output %3$s)</string>
+    <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Check API balance</string>
+    <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Checking balance…</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Balance and thinking controls require the official DeepSeek API.</string>
+    <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">This API key was rejected.</string>
+    <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Could not check the balance. Try again.</string>
+    <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Insufficient balance for API calls</string>
+    <string name="lyrics_ai_prompt" tools:ignore="MissingTranslation">Translation prompt</string>
+    <string name="lyrics_ai_reset_prompt" tools:ignore="MissingTranslation">Restore default prompt</string>
+    <string name="lyrics_ai_save" tools:ignore="MissingTranslation">Save and enable</string>
+    <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">DeepSeek’s official API is recommended. Short lyric translations typically use few tokens. You can also use the author’s recommended gateway.</string>
+    <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Register</string>
 </resources>

@@ -40,6 +40,7 @@ internal object UniversalSnapshotStore {
     const val EXTRA_CACHE_OFFSET = "extra_cache_offset"
     const val EXTRA_CACHE_TOTAL = "extra_cache_total"
     const val EXTRA_CACHE_OK = "extra_cache_ok"
+    const val EXTRA_CACHE_REQUEST_ID = "extra_cache_request_id"
     fun file(context: Context): File = File(context.filesDir, "builtin-lyric-snapshot.txt")
 
     private var lastWrittenText: String? = null

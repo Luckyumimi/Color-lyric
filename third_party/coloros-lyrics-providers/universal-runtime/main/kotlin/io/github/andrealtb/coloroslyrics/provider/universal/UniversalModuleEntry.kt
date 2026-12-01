@@ -1,5 +1,9 @@
 package io.github.andrealtb.coloroslyrics.provider.universal
 
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsConfig
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AiTokenUsage
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsTranslator
+
 import android.annotation.SuppressLint
 import android.util.Log
 import android.media.MediaMetadata
@@ -121,6 +125,7 @@ class UniversalModuleEntry : XposedModule() {
     private var latestExternalPublication: ExternalPublication? = null
 
     private data class ExternalPublication(val value: ExternalLyricsPublication, val generation: Long)
+    private data class ExternalAiTarget(val publication: ExternalPublication, val sessionId: String)
     @Volatile private var superLyricConnection = "idle"
     @Volatile private var superLyricDelivery = "waiting_for_lyrics"
     @Volatile
@@ -172,6 +177,28 @@ class UniversalModuleEntry : XposedModule() {
     private var wordTimingEnabled: Boolean = loadWordTimingEnabled()
     @Volatile
     private var translationEnabled: Boolean = loadTranslationEnabled()
+    @Volatile
+    private var aiConfig = AiLyricsConfig.decode(runCatching { aiConfigFile().readFully().decodeToString() }.getOrNull())
+    private val aiUsageFile = android.util.AtomicFile(java.io.File("/data/system/colorlyric_ai_usage.json"))
+    @Volatile
+    private var aiUsage = runCatching {
+        AiTokenUsage.read(JSONObject(aiUsageFile.readFully().decodeToString()))
+    }.getOrNull() ?: AiTokenUsage.ZERO
+    private val aiExecutor = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L,
+        java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.ArrayBlockingQueue(8)) { runnable ->
+        Thread(runnable, "ColorLyric-AI").apply { isDaemon = true }
+    }
+    private data class PendingAiTranslation(
+        val trackKey: String,
+        val config: AiLyricsConfig,
+        val language: String,
+        val source: String,
+        val external: ExternalAiTarget?,
+    )
+    private val aiPending = java.util.concurrent.ConcurrentHashMap.newKeySet<PendingAiTranslation>()
+    private data class ActiveAiTranslation(val source: String, val config: AiLyricsConfig, val language: String, val text: String)
+    private val activeAiTranslations = android.util.LruCache<String, ActiveAiTranslation>(24)
+    private val aiFailures = android.util.LruCache<String, Long>(128)
     @Volatile
     private var autoTranslateEnabled: Boolean = loadAutoTranslateEnabled()
     @Volatile
@@ -609,7 +636,7 @@ class UniversalModuleEntry : XposedModule() {
 
     private fun applyExternalPublication(entry: ExternalPublication) {
         val (publication, generation) = entry
-        if (providerModeGeneration.get() != generation || !usesExternalSubscriber()) return
+        if (!isCurrentExternalPublication(entry)) return
         val snapshot = repository.snapshot()
         val selected = snapshot.selected ?: run {
             reportSuperLyricDelivery("no_selected_session")
@@ -658,28 +685,39 @@ class UniversalModuleEntry : XposedModule() {
             put("songId", "superlyric-${descriptor.trackGeneration}")
         }
         applyWordTimingPolicy(payload, descriptor.ownerPackage)
-        val published = payload.toString()
+        val source = payload.toString()
+        val aiTarget = ExternalAiTarget(entry, descriptor.sessionInstanceId)
         val metadataKey = LyricPayload.metadataKey(providerMode == PROVIDER_MODE_SUPER_LYRIC)
         val lock = cachedLockField?.get(record) ?: record
         var delivery = "metadata_unavailable"
         val changed = synchronized(lock) {
-            if (providerModeGeneration.get() != generation || !usesExternalSubscriber() ||
+            if (!isCurrentExternalAiTarget(aiTarget, descriptor.ownerPackage, descriptor.trackGeneration) ||
                 !isCurrentSession(record, selected)) return@synchronized false
             val metadata = cachedMetadataField?.get(record) as? MediaMetadata ?: return@synchronized false
             val current = metadata.getString(metadataKey)
-            if (current == published) {
-                delivery = "published"
-                return@synchronized false
-            }
             val original = if (previous?.metadataKey == metadataKey && previous.trackKey == key &&
                 current == previous.publishedLyricInfo) {
                 previous.originalLyricInfo
             } else current
-            val candidate = MediaMetadata.Builder(metadata).putString(metadataKey, published).build()
-            val parcelBytes = MetadataParcelGuard.measureParcelBytes(candidate)
-            val assessment = MetadataParcelGuard.assessSizes(published.length, parcelBytes)
+            var published = withAiTranslation(key, source)
+            if (current == published) {
+                delivery = "published"
+                return@synchronized false
+            }
+            var candidate = MediaMetadata.Builder(metadata).putString(metadataKey, published).build()
+            fun assess() = MetadataParcelGuard.assessSizes(published.length, MetadataParcelGuard.measureParcelBytes(candidate))
+            var assessment = assess()
+            if (assessment != MetadataParcelGuard.Result.SAFE && published != source) {
+                published = source
+                candidate = MediaMetadata.Builder(metadata).putString(metadataKey, published).build()
+                assessment = assess()
+            }
             if (assessment != MetadataParcelGuard.Result.SAFE) {
                 delivery = assessment.name.lowercase()
+                return@synchronized false
+            }
+            if (current == published) {
+                delivery = "published"
                 return@synchronized false
             }
             externalLyricsByTrack[key] = published
@@ -689,6 +727,9 @@ class UniversalModuleEntry : XposedModule() {
                 descriptor.ownerPackage, descriptor.sessionInstanceId, key, metadataKey, original, published
             )
             true
+        }
+        if (changed || delivery == "published") {
+            scheduleAiTranslation(descriptor.ownerPackage, descriptor.trackGeneration, source, aiTarget)
         }
         if (!changed) {
             if (providerModeGeneration.get() == generation) reportSuperLyricDelivery(delivery)
@@ -707,6 +748,16 @@ class UniversalModuleEntry : XposedModule() {
                 reason = "source=$providerMode generation=$generation"
             )
         )
+    }
+
+    private fun isCurrentExternalPublication(entry: ExternalPublication): Boolean =
+        usesExternalSubscriber() && providerModeGeneration.get() == entry.generation && latestExternalPublication == entry
+
+    private fun isCurrentExternalAiTarget(target: ExternalAiTarget, owner: String, generation: Long): Boolean {
+        if (owner !in boundPackages || !isCurrentExternalPublication(target.publication)) return false
+        val selected = repository.snapshot().selected?.descriptor ?: return false
+        return selected.sessionInstanceId == target.sessionId && selected.ownerPackage == owner &&
+            selected.trackGeneration == generation
     }
 
     private fun clearExternalPublication(packageName: String?) {
@@ -842,7 +893,7 @@ class UniversalModuleEntry : XposedModule() {
         if (after == PlaybackClockQuality.Verdict.COARSE && clockLineFallbackEnabled && wordTimingEnabled) {
             repository.snapshot().sessions.filter { it.descriptor.ownerPackage == ownerPackage }.forEach { active ->
                 val key = "$ownerPackage|${active.descriptor.trackGeneration}"
-                trackPayloads.refresh(key) { original -> realLyricsByPackage[key] = publishedPayload(original, ownerPackage) }
+                trackPayloads.refresh(key) { original -> realLyricsByPackage[key] = publishedPayload(withAiTranslation(key, original), ownerPackage) }
             }
             overlayMetadata(record, session, cachedMetadataField, cachedLockField, cachedPushMetadataUpdateMethod, force = true)
         }
@@ -966,7 +1017,8 @@ class UniversalModuleEntry : XposedModule() {
             val saved = if (title.isNullOrBlank()) null else loadManualBinding(title, artist.orEmpty(), album, durationMs)
             if (!saved.isNullOrBlank()) {
                 trackPayloads.accept(cacheKey, saved, isManual = true) {
-                    realLyricsByPackage[cacheKey] = updateGeneration(it, currentGen, ownerPackage)
+                    realLyricsByPackage[cacheKey] = updateGeneration(withAiTranslation(cacheKey, it), currentGen, ownerPackage)
+                    scheduleAiTranslation(ownerPackage, currentGen, it)
                 }
             } else if (trackPayloads.isManual(cacheKey)) {
                 trackPayloads.clearManual(cacheKey)
@@ -995,6 +1047,7 @@ class UniversalModuleEntry : XposedModule() {
                     !NoLyricPolicy.isRetryableMiss(cached)) {
                     trackPayloads.accept(cacheKey, cached, isManual = false) {
                         val published = updateGeneration(it, currentGen, ownerPackage)
+                        scheduleAiTranslation(ownerPackage, currentGen, it)
                         realJson = published
                         realLyricsByPackage[cacheKey] = published
                     }
@@ -1202,6 +1255,9 @@ class UniversalModuleEntry : XposedModule() {
                                     val priorityChanged = priority != sourcePriority
                                     val wordTimingChanged = wordTiming != wordTimingEnabled
                                     val translationChanged = translation != translationEnabled
+                                    val incomingAi = intent.getStringExtra("ai_lyrics_config")
+                                    val aiChanged = incomingAi != null && incomingAi != aiConfig.encode()
+                                    if (aiChanged) aiConfig = AiLyricsConfig.decode(incomingAi)
                                     val autoTranslateChanged = autoTranslate != autoTranslateEnabled
                                     val autoTranslateLangChanged = requestedAutoTranslateLang != autoTranslateLang
                                     val rawLyricChanged = rawLyric != rawLyricEnabled
@@ -1234,6 +1290,9 @@ class UniversalModuleEntry : XposedModule() {
                                         if (priorityChanged) persistSourceConfig(priority)
                                         if (wordTimingChanged) persistWordTimingEnabled(wordTiming)
                                         if (translationChanged) persistTranslationEnabled(translation)
+                                        if (aiChanged && incomingAi != null) runCatching {
+                                            writeAiFile(aiConfigFile(), incomingAi)
+                                        }
                                         if (autoTranslateChanged) persistAutoTranslateEnabled(autoTranslate)
                                         if (autoTranslateLangChanged) persistAutoTranslateLang(requestedAutoTranslateLang)
                                         if (rawLyricChanged) persistRawLyricEnabled(rawLyric)
@@ -1251,7 +1310,7 @@ class UniversalModuleEntry : XposedModule() {
                                     io.github.andrealtb.coloroslyrics.provider.runtimediagnostics.ProviderRuntimeDiagnostics.configConsumed(
                                         debugEnabled, runCatching { intent.getLongExtra(UniversalSnapshotStore.EXTRA_CONFIG_REVISION, -1L) }.getOrDefault(-1L), "CONSUMED")
                                     if (priorityChanged || wordTimingChanged || providerChanged) retryMissedTracks()
-                                    if (wordTimingChanged || rawLyricChanged || translationChanged || autoTranslateChanged || autoTranslateLangChanged || clockFallbackChanged) {
+                                    if (wordTimingChanged || rawLyricChanged || translationChanged || autoTranslateChanged || autoTranslateLangChanged || aiChanged || clockFallbackChanged) {
                                         // Reload the complete saved payload for upgrades as well as downgrades.
                                         backgroundExecutor.execute(::refreshProcessingSettings)
                                     }
@@ -1319,7 +1378,10 @@ class UniversalModuleEntry : XposedModule() {
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_KEY, key)
             putExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, offset)
             putExtra("cache_list_request_id", request.getLongExtra("cache_list_request_id", 0L))
+            putExtra(UniversalSnapshotStore.EXTRA_CACHE_REQUEST_ID,
+                request.getLongExtra(UniversalSnapshotStore.EXTRA_CACHE_REQUEST_ID, 0L))
         }
+        var afterCommit: (() -> Unit)? = null
         val ok = runCatching {
             when (operation) {
                 "list" -> {
@@ -1359,18 +1421,21 @@ class UniversalModuleEntry : XposedModule() {
                         sameIdentityText(it.title, title) && sameIdentityText(it.artist.orEmpty(), artist) &&
                             (duration == null || it.durationMs == null || kotlin.math.abs(it.durationMs - duration) <= 1_000L)
                     }
-                    val album = if (sameRow) original?.optString("album") else selected?.album
-                    val versionDuration = duration ?: selected?.durationMs
+                    val album = if (sameRow) original.optString("album") else selected?.album
+                    val versionDuration = duration ?: original?.takeIf { sameRow }?.optLong("durationMs")
+                        ?.takeIf { it > 0L } ?: selected?.durationMs
                     val (savedKey, payload) = trackPayloads.withLock {
                         UniversalLyricCache.markNoLyrics(title, artist, album, versionDuration, if (sameRow) key else "")
                     }
-                    UniversalLyricHistory.row(title, artist, NoLyricPolicy.USER_SOURCE, "noLyric", versionDuration)?.let { row ->
-                        synchronized(snapshotLock) { recentHistory = UniversalLyricHistory.replaceInPlace(recentHistory, row) }
-                    }
-                    applyManualToActiveTrack(title, artist, payload)
-                    publishSnapshot(context, force = true)
                     response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_KEY, savedKey)
                     response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, payload)
+                    afterCommit = {
+                        UniversalLyricHistory.row(title, artist, NoLyricPolicy.USER_SOURCE, "noLyric", versionDuration)?.let { row ->
+                            synchronized(snapshotLock) { recentHistory = UniversalLyricHistory.replaceInPlace(recentHistory, row) }
+                        }
+                        applyManualToActiveTrack(title, artist, payload)
+                        publishSnapshot(context, force = true)
+                    }
                     true
                 }
                 "find" -> {
@@ -1444,9 +1509,12 @@ class UniversalModuleEntry : XposedModule() {
                 }
                 else -> false
             }
-        }.getOrDefault(false)
+        }.onFailure { log(Log.WARN, "Color lyric", "Cache command $operation failed", it) }.getOrDefault(false)
         response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_OK, ok)
-        sendCacheResponse(context, response)
+        runCatching { sendCacheResponse(context, response) }
+            .onFailure { log(Log.WARN, "Color lyric", "Could not send cache command result", it) }
+        if (ok) runCatching { afterCommit?.invoke() }
+            .onFailure { log(Log.WARN, "Color lyric", "Could not refresh lyrics after cache commit", it) }
     }
 
     private fun sendCacheResponse(context: Context, response: Intent) {
@@ -1743,6 +1811,10 @@ class UniversalModuleEntry : XposedModule() {
             append("lyricClockFallback=").append(
                 descriptor != null && wordTimingEnabled && rawLyricEnabled && clockLineFallbackActive(descriptor.ownerPackage)
             ).append('\n')
+            val usage = aiUsage
+            append("aiInputTokens=").append(usage.input).append('\n')
+            append("aiOutputTokens=").append(usage.output).append('\n')
+            append("aiTotalTokens=").append(usage.total).append('\n')
             append("cachedSongs=").append(UniversalLyricCache.getCacheCount()).append('\n')
             append(UniversalFeatureConfig.snapshotLines())
             append(UniversalLyricHistory.snapshotLines(recentHistory))
@@ -1960,7 +2032,7 @@ class UniversalModuleEntry : XposedModule() {
                                 put("sessionGeneration", generation)
                                 put("remark", "[ColorLyricBuiltin]")
                             }.toString()
-                            val json = ensureAutoTranslatedPayload(baseJson)
+                            val json = baseJson
 
                             if (!lookupIsCurrent()) return@execute
                             trackPayloads.withLock {
@@ -2077,10 +2149,13 @@ class UniversalModuleEntry : XposedModule() {
             val bound = loadManualBinding(title, artist, descriptor.album, descriptor.durationMs)
             if ((!manual && !bound.isNullOrBlank()) || (manual && bound != json)) false
             else trackPayloads.accept(trackKey, original, manual) {
-                realLyricsByPackage[trackKey] = payload.toString()
+                realLyricsByPackage[trackKey] = withAiTranslation(trackKey, original).let {
+                    if (it == original) payload.toString() else updateGeneration(it, generation, ownerPackage)
+                }
             }
         }
         if (!accepted) return published
+        scheduleAiTranslation(ownerPackage, generation, original)
         // A miss only updates the status; it must not overwrite the host's current lyric payload.
         if (replay) replayMetadataForGeneration(ownerPackage, generation)
         // The track may already have been skipped, so its row takes the result where it stands.
@@ -2204,8 +2279,8 @@ class UniversalModuleEntry : XposedModule() {
             trackPayloads.refresh(key) { original ->
                 if (trackPayloads.isManual(key) || (realLyricsByPackage.containsKey(key) &&
                         UniversalCacheSourcePolicy.canUse(original, directMode = false))) {
-                    val prepared = ensureAutoTranslatedPayload(original)
-                    realLyricsByPackage[key] = updateGeneration(prepared, descriptor.trackGeneration, descriptor.ownerPackage)
+                    realLyricsByPackage[key] = updateGeneration(withAiTranslation(key, original), descriptor.trackGeneration, descriptor.ownerPackage)
+                    scheduleAiTranslation(descriptor.ownerPackage, descriptor.trackGeneration, original)
                     restored = true
                 }
             }
@@ -2213,9 +2288,9 @@ class UniversalModuleEntry : XposedModule() {
                 val manual = loadManualBinding(title, artist, descriptor.album, descriptor.durationMs)
                 val saved = manual ?: loadCachedLyric(title, artist, descriptor.album, descriptor.durationMs)
                 if (!saved.isNullOrBlank() && (manual != null || UniversalCacheSourcePolicy.canUse(saved, directMode = false))) {
-                    val prepared = if (manual != null) saved else ensureAutoTranslatedPayload(saved)
-                    trackPayloads.accept(key, prepared, isManual = manual != null) {
-                        realLyricsByPackage[key] = updateGeneration(it, descriptor.trackGeneration, descriptor.ownerPackage)
+                    trackPayloads.accept(key, saved, isManual = manual != null) {
+                        scheduleAiTranslation(descriptor.ownerPackage, descriptor.trackGeneration, it)
+                        realLyricsByPackage[key] = updateGeneration(withAiTranslation(key, it), descriptor.trackGeneration, descriptor.ownerPackage)
                         restored = true
                     }
                 }
@@ -2251,29 +2326,112 @@ class UniversalModuleEntry : XposedModule() {
         runCatching { java.io.File("/data/system/colorlyric_universal_auto_translate.lang").writeText(lang.ifBlank { "auto" }) }
     }
 
-    private fun ensureAutoTranslatedPayload(jsonStr: String): String {
-        if (!translationEnabled || !autoTranslateEnabled) return jsonStr
-        return runCatching {
-            val json = JSONObject(jsonStr)
-            val lyric = json.optString("lyric")
-            if (lyric.isBlank()) return jsonStr
-            val targetLang = io.github.andrealtb.coloroslyrics.provider.universal.api.GoogleLyricsTranslator
-                .resolveTargetLang(autoTranslateLang)
-            val existingTrans = json.optString("translationLyric").ifBlank { json.optString("transLyric") }
-            val existingTag = json.optString("translationLanguageTag")
-            val alreadyMatches = existingTrans.isNotBlank() && (
-                existingTag.equals(targetLang, ignoreCase = true) ||
-                    (existingTag.isBlank() && targetLang.startsWith("zh", ignoreCase = true))
-                )
-            if (alreadyMatches) return jsonStr
-            val plainLyric = UniversalLyricPayloadPolicy.stripWordTiming(lyric)
-            val translated = io.github.andrealtb.coloroslyrics.provider.universal.api.GoogleLyricsTranslator
-                .translateLrc(plainLyric, targetLang) ?: return jsonStr
-            json.put("transLyric", translated)
-            json.put("translationLyric", translated)
-            json.put("translationLanguageTag", targetLang)
-            json.toString()
-        }.getOrDefault(jsonStr)
+    private fun aiConfigFile() = android.util.AtomicFile(java.io.File("/data/system/colorlyric_ai_translation.json"))
+
+    private fun writeAiFile(file: android.util.AtomicFile, value: String) {
+        val stream = file.startWrite()
+        try {
+            stream.write(value.encodeToByteArray())
+            file.finishWrite(stream)
+        } catch (failure: Exception) {
+            file.failWrite(stream)
+            throw failure
+        }
+    }
+
+    private fun withAiTranslation(trackKey: String, source: String): String {
+        if (!translationEnabled || !autoTranslateEnabled) return source
+        val result = activeAiTranslations.get(trackKey) ?: return source
+        if (result.source != source || result.config !== aiConfig || result.language != translationTargetLanguage()) return source
+        return JSONObject(source).put("transLyric", result.text).put("translationLyric", result.text)
+            .put("translationLanguageTag", result.language).toString()
+    }
+
+    private fun translationTargetLanguage() =
+        io.github.andrealtb.coloroslyrics.provider.universal.api.GoogleLyricsTranslator.resolveTargetLang(autoTranslateLang)
+
+    private fun scheduleAiTranslation(
+        owner: String,
+        generation: Long,
+        original: String,
+        external: ExternalAiTarget? = null,
+    ) {
+        val config = aiConfig
+        if (!translationEnabled || !autoTranslateEnabled || !config.isReady()) return
+        val language = translationTargetLanguage()
+        val trackKey = "$owner|$generation"
+        activeAiTranslations.get(trackKey)?.let {
+            if (it.config === config && it.source == original && it.language == language) return
+        }
+        val task = PendingAiTranslation(trackKey, config, language, original, external)
+        if (!aiPending.add(task)) return
+        fun isCurrent(): Boolean {
+            if (!translationEnabled || !autoTranslateEnabled || aiConfig !== config ||
+                translationTargetLanguage() != language || owner !in boundPackages) return false
+            return if (external != null) isCurrentExternalAiTarget(external, owner, generation)
+            else providerMode == PROVIDER_MODE_BUILTIN && repository.snapshot().sessions.any {
+                it.descriptor.ownerPackage == owner && it.descriptor.trackGeneration == generation
+            }
+        }
+        try {
+            aiExecutor.execute {
+                try {
+                    if (!isCurrent()) return@execute
+                    val json = JSONObject(original)
+                    if (AiLyricsTranslator.hasUsableSourceTranslation(json, language, external != null)) return@execute
+                    val lines = AiLyricsTranslator.lines(UniversalLyricPayloadPolicy.stripWordTiming(json.optString("lyric")))
+                    if (lines.isEmpty()) return@execute
+                    val key = AiLyricsTranslator.cacheKey(config, language, lines)
+                    val directory = java.io.File("/data/system/colorlyric_ai_translation_cache")
+                    val file = android.util.AtomicFile(java.io.File(directory, key))
+                    val cached = runCatching { file.readFully().decodeToString() }.getOrNull()
+                    val translated = cached ?: run {
+                        if ((aiFailures.get(key) ?: 0L) > SystemClock.elapsedRealtime()) return@execute
+                        val fetched = AiLyricsTranslator.translate(config, language, lines) { usage ->
+                            aiUsage += usage
+                            runCatching { writeAiFile(aiUsageFile, aiUsage.encode()) }
+                            metadataReplayExecutor.execute { publishSnapshot(null) }
+                        }
+                        if (fetched == null) {
+                            aiFailures.put(key, SystemClock.elapsedRealtime() + 60_000L)
+                            return@execute
+                        }
+                        runCatching {
+                            writeAiFile(file, fetched)
+                            val entries = directory.listFiles { f -> f.name.matches(Regex("[0-9a-f]{64}")) }.orEmpty()
+                            entries.sortedByDescending { it.lastModified() }.drop(512).forEach { it.delete() }
+                        }
+                        fetched
+                    }
+                    if (external != null) {
+                        if (!isCurrent()) return@execute
+                        metadataReplayExecutor.execute {
+                            synchronized(externalProviderLock) {
+                                if (isCurrent()) {
+                                    activeAiTranslations.put(trackKey, ActiveAiTranslation(original, config, language, translated))
+                                    applyExternalPublication(external.publication)
+                                }
+                            }
+                        }
+                        return@execute
+                    }
+                    var applied = false
+                    trackPayloads.refresh(trackKey) { current ->
+                        if (!isCurrent() || current != original) return@refresh
+                        activeAiTranslations.put(trackKey, ActiveAiTranslation(original, config, language, translated))
+                        realLyricsByPackage[trackKey] = updateGeneration(withAiTranslation(trackKey, original), generation, owner)
+                        applied = true
+                    }
+                    if (applied) replayMetadataForGeneration(owner, generation)
+                } catch (_: Exception) {
+                    // A translation error must leave the source lyrics playable.
+                } finally {
+                    aiPending.remove(task)
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            aiPending.remove(task)
+        }
     }
 
     private fun loadClockLineFallbackEnabled(): Boolean = runCatching {
