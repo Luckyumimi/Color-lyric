@@ -58,9 +58,9 @@
   </picture>
 </a>
 
-## 访问统计
+## 👀 访问趋势
 
-![访问计数](https://hits.sh/github.com/Luckyumimi/Color-lyric.svg?label=visits)
+![访问计数](https://count.getloli.com/get/@Luckyumimi_Color-lyric?theme=minecraft)
 
 ## 许可证
 
