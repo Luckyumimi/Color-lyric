@@ -107,6 +107,8 @@ import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.ThemeController
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.CancellationException
@@ -157,7 +159,8 @@ class SettingsActivity : ComponentActivity() {
             val customFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) importCustomFont(uri)
             }
-            COUITheme {
+            val themeController = remember { ThemeController(ColorSchemeMode.System) }
+            COUITheme(controller = themeController) {
                 SettingsPage(
                     state = state,
                     app = app,
