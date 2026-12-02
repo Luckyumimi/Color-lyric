@@ -346,17 +346,26 @@ internal fun TuningPage(
                 SettingsPreferenceGroup(null) {
                     item {
                         TactileSwitchPreference(
+                            checked = settings.trueFullScreen,
+                            onCheckedChange = { app.set(CapsuleSettings.TRUE_FULL_SCREEN, it) },
+                            title = stringResource(R.string.tuning_true_full_screen),
+                            summary = stringResource(R.string.tuning_true_full_screen_summary),
+                            enabled = ready,
+                        )
+                    }
+                    item {
+                        TactileSwitchPreference(
                             checked = settings.cameraWordAvoidance,
                             onCheckedChange = { app.set(CapsuleSettings.CAMERA_WORD_AVOIDANCE, it) },
                             title = stringResource(R.string.lyric_camera_word_avoidance),
-                            enabled = ready,
+                            enabled = ready && !settings.trueFullScreen,
                         )
                     }
                     item {
                         TactileSwitchPreference(
                             title = stringResource(R.string.tuning_camera_fade),
                             checked = settings.cameraFade,
-                            enabled = ready,
+                            enabled = ready && !settings.trueFullScreen,
                             onCheckedChange = { app.set(CapsuleSettings.CAMERA_FADE, it) },
                         )
                     }

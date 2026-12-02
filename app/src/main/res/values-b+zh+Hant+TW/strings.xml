@@ -343,6 +343,8 @@
     <string name="lyrics_ai_register">點擊註冊</string>
     <string name="tuning_color_background">色彩與背景</string>
     <string name="tuning_capsule_layout">流體雲版面</string>
+    <string name="tuning_true_full_screen">真全螢幕</string>
+    <string name="tuning_true_full_screen_summary">歌詞連續顯示於前置相機區域，適用於螢幕下相機。</string>
     <string name="tuning_camera_fade">前置相機邊緣模糊</string>
     <string name="tuning_playback">播放顯示</string>
     <string name="tuning_restore_style">恢復預設樣式</string>

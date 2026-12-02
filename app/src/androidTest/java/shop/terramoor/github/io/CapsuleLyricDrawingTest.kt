@@ -859,6 +859,28 @@ class CapsuleLyricDrawingTest {
     }
 
     @Test
+    fun trueFullScreenDrawsBothRowsThroughTheCameraAndRestoresTheMaskWhenDisabled() {
+        val strip = CapsuleLyricStrip(2f)
+        val camera = CapsuleCamera(160f, 24f)
+        val frame = LyricFrame(LyricRows("MMMMMMMM", "MMMMMMMM"), startMs = 0, endMs = 3000)
+        val settings = CapsuleSettings(cameraWordAvoidance = true, cameraFade = true, lyricAlignment = LyricAlignment.CENTER)
+        val image = Bitmap.createBitmap(320, 80, Bitmap.Config.ARGB_8888)
+        try {
+            for (fullScreen in listOf(false, true, false)) {
+                image.eraseColor(Color.TRANSPARENT)
+                strip.update(frame, settings.copy(trueFullScreen = fullScreen))
+                strip.draw(Canvas(image), 20f, 0f, 300f, 80f, camera, 0)
+                for (row in listOf(0 until 40, 40 until 80)) {
+                    val seamHasInk = image.ink(138 until 182, row) > 0
+                    assertEquals(fullScreen, seamHasInk)
+                }
+            }
+        } finally {
+            image.recycle()
+        }
+    }
+
+    @Test
     fun textureUsesFixedParametersAndRetainsBrightnessControl() {
         val cover = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
         cover.eraseColor(Color.rgb(90, 120, 180))

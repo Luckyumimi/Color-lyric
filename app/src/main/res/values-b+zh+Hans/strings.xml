@@ -347,6 +347,8 @@
     <string name="lyrics_ai_register">点击注册</string>
     <string name="tuning_color_background">颜色与背景</string>
     <string name="tuning_capsule_layout">流体云布局</string>
+    <string name="tuning_true_full_screen">真全面屏</string>
+    <string name="tuning_true_full_screen_summary">歌词连续绘制经过前摄区域，适用于屏下摄像头。</string>
     <string name="tuning_camera_fade">前摄边缘模糊</string>
     <string name="tuning_playback">播放表现</string>
     <string name="tuning_restore_style">恢复默认样式</string>

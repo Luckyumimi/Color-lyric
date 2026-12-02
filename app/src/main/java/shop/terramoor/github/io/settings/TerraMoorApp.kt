@@ -147,6 +147,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.SHOW_COVER -> current.copy(showCover = checked)
             CapsuleSettings.SHOW_WAVEFORM -> current.copy(showWaveform = checked)
             CapsuleSettings.CAMERA_FADE -> current.copy(cameraFade = checked)
+            CapsuleSettings.TRUE_FULL_SCREEN -> current.copy(trueFullScreen = checked)
             CapsuleSettings.FALLBACK_SINGLE_LINE_EXPAND -> current.copy(fallbackSingleLineExpand = checked)
             CapsuleSettings.COS16_AOD_LYRICS -> current.copy(cos16AodLyrics = checked)
             CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST -> current.copy(cos16AodUnlockWhitelist = checked)
@@ -301,6 +302,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             remove(CapsuleSettings.LYRIC_TINT_MODE)
             CapsuleSettings.retiredTintKeys.forEach { remove(it) }
             remove(CapsuleSettings.CAMERA_FADE)
+            remove(CapsuleSettings.TRUE_FULL_SCREEN)
             remove(CapsuleSettings.MOTION)
             remove(CapsuleSettings.NO_LYRICS)
             remove(CapsuleSettings.PAUSE_BEHAVIOR)

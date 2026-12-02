@@ -186,7 +186,7 @@ internal class CapsuleLabels(
             return false
         }
         val position = clock?.position(now) ?: line.startMs
-        val lens = resolveCamera(includeWindowFallback = true)
+        val lens = if (settings.trueFullScreen) null else resolveCamera(includeWindowFallback = true)
         val leading = capsuleLyricsLeft(layoutLeft(target.artwork, 0f) + target.artwork.width, density, settings)
         val trailing = if (settings.showWaveform) {
             maxOf(target.waveform.width.toFloat(), width - layoutLeft(target.waveform, width.toFloat()))
@@ -260,7 +260,9 @@ internal class CapsuleLabels(
             }
             val line = displayLine ?: return "ARTWORK_ONLY"
             val settings = displaySettings ?: return "ARTWORK_ONLY"
-            val lens = resolveCamera(line.countdown != null || line.priorCountdown != null || settings.cameraWordAvoidance)
+            val lens = if (settings.trueFullScreen) null else {
+                resolveCamera(line.countdown != null || line.priorCountdown != null || settings.cameraWordAvoidance)
+            }
             val iconStart = layoutLeft(target.artwork, 0f)
             val waveformLeft = layoutLeft(target.waveform, width.toFloat()).coerceIn(0f, width.toFloat())
             val left = capsuleLyricsLeft(iconStart + target.artwork.width, density, settings) + inset

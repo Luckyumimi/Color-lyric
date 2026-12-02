@@ -34,6 +34,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.SHOW_WAVEFORM, settings.showWaveform)
             .put(CapsuleSettings.LYRIC_ALIGNMENT, settings.lyricAlignment.name)
             .put(CapsuleSettings.CAMERA_FADE, settings.cameraFade)
+            .put(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
             .put(CapsuleSettings.MOTION, settings.motion.name)
             .put(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
             .put(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
@@ -98,6 +99,7 @@ internal object CapsuleBackup {
             lyricAlignment = if (version < 3) LyricAlignment.CENTER
             else LyricAlignment.valueOf(data.getString(CapsuleSettings.LYRIC_ALIGNMENT)),
             cameraFade = flag(CapsuleSettings.CAMERA_FADE),
+            trueFullScreen = data.opt(CapsuleSettings.TRUE_FULL_SCREEN) as? Boolean ?: lyrics.trueFullScreen,
             motion = LineMotion.fromStored(data.getString(CapsuleSettings.MOTION)) ?: error("Invalid line motion"),
             noLyricsMode = NoLyricsMode.valueOf(data.getString(CapsuleSettings.NO_LYRICS)),
             pauseBehavior = if (version >= 14) PauseBehavior.valueOf(data.getString(CapsuleSettings.PAUSE_BEHAVIOR))
@@ -145,6 +147,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     remove("intro_dot_size")
     putString(CapsuleSettings.LYRIC_ALIGNMENT, settings.lyricAlignment.name)
     putBoolean(CapsuleSettings.CAMERA_FADE, settings.cameraFade)
+    putBoolean(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
     putString(CapsuleSettings.MOTION, settings.motion.name)
     putString(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
     putString(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)

@@ -349,6 +349,8 @@
     <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Register</string>
     <string name="tuning_color_background" tools:ignore="MissingTranslation">Color and background</string>
     <string name="tuning_capsule_layout" tools:ignore="MissingTranslation">Live Alert layout</string>
+    <string name="tuning_true_full_screen" tools:ignore="MissingTranslation">True full screen</string>
+    <string name="tuning_true_full_screen_summary" tools:ignore="MissingTranslation">Draw lyrics across the front camera area on displays with an under-display camera.</string>
     <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Front camera edge fade</string>
     <string name="tuning_playback" tools:ignore="MissingTranslation">Playback display</string>
     <string name="tuning_restore_style" tools:ignore="MissingTranslation">Restore default styling</string>

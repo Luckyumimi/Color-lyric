@@ -161,8 +161,10 @@ internal class CapsulePreviewView(context: Context) : View(context) {
             capsuleLyricsRight(geometry.width, geometry.waveformLeft, dp, settings), pill.bottom,
             CapsuleCamera(geometry.cameraCenterX, geometry.cameraRadius), if (lyrics == null) elapsed else position,
             artworkArea = pill)
-        paint.color = Color.BLACK
-        canvas.drawCircle(geometry.cameraCenterX, geometry.cameraCenterY, geometry.cameraRadius, paint)
+        if (!settings.trueFullScreen) {
+            paint.color = Color.BLACK
+            canvas.drawCircle(geometry.cameraCenterX, geometry.cameraCenterY, geometry.cameraRadius, paint)
+        }
         paint.color = Color.WHITE
         if (settings.showWaveform) repeat(4) { bar ->
             val x = geometry.waveformLeft + geometry.artworkSize / 2f + (bar * 3 - 5) * dp

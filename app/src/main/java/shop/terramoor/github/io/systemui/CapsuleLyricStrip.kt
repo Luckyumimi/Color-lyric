@@ -37,7 +37,7 @@ private const val WORD_SWEEP_FEATHER_DP = 3f
 private const val UNPLAYED_ALPHA = 0.55f
 internal const val LYRIC_MOTION_DURATION_MS = 260L
 
-/** Draws each lyric lane once, with a fixed mask over the camera. */
+/** Draws each lyric lane once, with an optional mask over the camera. */
 internal class CapsuleLyricStrip(
     private val density: Float,
     private val japaneseTypeface: (Boolean) -> Typeface? = { null },
@@ -53,6 +53,7 @@ internal class CapsuleLyricStrip(
     private var motion = LineMotion.UP
     private var lyricAlignment = LyricAlignment.CENTER
     private var fadePx = 0f
+    private var trueFullScreen = false
     private val cameraMask = CameraLyricMask()
     private val introDots = CapsuleIntroDots()
     private var introColor = 0
@@ -66,7 +67,8 @@ internal class CapsuleLyricStrip(
         this.frame = frame
         motion = settings.motion
         lyricAlignment = settings.lyricAlignment
-        avoidCameraWords = settings.cameraWordAvoidance
+        trueFullScreen = settings.trueFullScreen
+        avoidCameraWords = settings.cameraWordAvoidance && !trueFullScreen
         introColor = ink.first
         introOpacity = settings[CapsuleTuning.FIRST_ROW_OPACITY] / 100f
         fun faceFor(text: String?, fallback: Typeface, translation: Boolean): Typeface {
@@ -96,7 +98,7 @@ internal class CapsuleLyricStrip(
         setup(firstRow, secondRow, frame?.rows, avoidCameraWords && frame?.countdown == null)
         setup(priorFirstRow, priorSecondRow, frame?.priorRows,
             avoidCameraWords && frame?.priorCountdown == null)
-        fadePx = if (settings.cameraFade) CAMERA_FADE_RADIUS_DP * density else 0f
+        fadePx = if (settings.cameraFade && !trueFullScreen) CAMERA_FADE_RADIUS_DP * density else 0f
     }
 
     /** Returns null for static content, 0 for the next frame, or a delay for the next change. */
@@ -112,7 +114,7 @@ internal class CapsuleLyricStrip(
         if (right <= left || bottom <= top || opacity <= 0f) return null
         // The same logical strip feeds both sides. Snap the physical seam to pixel boundaries
         // so complementary slices cannot lose a column to fractional clip rounding.
-        val seam = camera?.let {
+        val seam = camera?.takeUnless { trueFullScreen }?.let {
             val start = floor(it.x - it.radiusX)
             val end = ceil(it.x + it.radiusX)
             it.copy(x = (start + end) / 2f, radiusX = (end - start) / 2f)

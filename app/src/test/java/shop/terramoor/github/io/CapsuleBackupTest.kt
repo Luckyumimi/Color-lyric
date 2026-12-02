@@ -199,6 +199,20 @@ class CapsuleBackupTest {
         assertFalse(CapsuleBackup.decode(backup.toString().byteInputStream()).japaneseLyricFont)
     }
 
+    @Test fun trueFullScreenRoundTripsAndDefaultsOffWhenAbsent() {
+        assertFalse(CapsuleSettings().trueFullScreen)
+        val settings = CapsuleSettings(trueFullScreen = true, cameraWordAvoidance = true, cameraFade = true)
+        val encoded = CapsuleBackup.encode(settings)
+        val restored = CapsuleBackup.decode(encoded.byteInputStream())
+        assertTrue(restored.trueFullScreen)
+        assertTrue(restored.cameraWordAvoidance)
+        assertTrue(restored.cameraFade)
+
+        val oldBackup = JSONObject(encoded)
+        oldBackup.getJSONObject("settings").remove(CapsuleSettings.TRUE_FULL_SCREEN)
+        assertFalse(CapsuleBackup.decode(oldBackup.toString().byteInputStream()).trueFullScreen)
+    }
+
     @Test fun oldBackupRestoresBothCameraPreferencesIndependently() {
         for (fade in listOf(true, false)) {
             val root = JSONObject(CapsuleBackup.encode(CapsuleSettings(cameraWordAvoidance = true, cameraFade = fade)))
