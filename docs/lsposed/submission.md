@@ -8,6 +8,8 @@
 
 ## 构建和签名
 
+每次向 GitHub 推送分支后，`Build Android APKs` 会自动编译推送后的分支版本。打开对应 Actions 运行的 Artifacts，可下载 `Color-lyric-local-debug` 和 `Color-lyric-public-release-unsigned`，保留 14 天。正式包沿用下面的本地签名流程。
+
 ```powershell
 .\gradlew.bat :app:assemblePublicRelease
 ```
