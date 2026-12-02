@@ -332,7 +332,7 @@
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Вход: %1$s · выход: %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Проверить</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Проверка баланса…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Для просмотра баланса и настройки рассуждений требуется официальный API DeepSeek.</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Для просмотра баланса требуется официальный API DeepSeek.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Этот ключ API отклонён.</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Не удалось проверить баланс. Попробуйте ещё раз.</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Недостаточно средств для запросов к API</string>

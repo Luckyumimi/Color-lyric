@@ -332,7 +332,7 @@
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Girdi %1$s · Çıktı %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Kontrol et</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Bakiye kontrol ediliyor…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Bakiye ve akıl yürütme ayarları için resmî DeepSeek API’si gerekir.</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Bakiye sorgulaması için resmî DeepSeek API’si gerekir.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Bu API anahtarı reddedildi.</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Bakiye kontrol edilemedi. Yeniden deneyin.</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">API çağrıları için bakiye yetersiz</string>

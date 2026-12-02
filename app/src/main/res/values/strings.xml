@@ -85,6 +85,8 @@
     <string name="lyrics_hub_ttml_field" tools:ignore="MissingTranslation">TTML</string>
     <string name="lyrics_hub_done" tools:ignore="MissingTranslation">Done</string>
     <string name="lyrics_hub_failed" tools:ignore="MissingTranslation">Could not complete the request. Check the lyrics and module status.</string>
+    <string name="lyrics_hub_matching_lyrics_used" tools:ignore="MissingTranslation">Using lyrics from %1$s.</string>
+    <string name="lyrics_hub_matching_lyrics_unavailable" tools:ignore="MissingTranslation">No timed lyrics found for this recording.</string>
     <string name="lyrics_mark_no_lyrics_failed" tools:ignore="MissingTranslation">Could not save the no-lyrics marker.</string>
     <string name="lyrics_mark_no_lyrics_module" tools:ignore="MissingTranslation">No response from the lyrics module. Restart your phone after updating or enabling the module.</string>
     <string name="lyrics_hub_add_player" tools:ignore="MissingTranslation">Add another player</string>
@@ -332,13 +334,21 @@
     <string name="lyrics_ai_thinking_high" tools:ignore="MissingTranslation">High</string>
     <string name="lyrics_ai_thinking_max" tools:ignore="MissingTranslation">Maximum</string>
     <string name="lyrics_ai_connection" tools:ignore="MissingTranslation">API configuration</string>
+    <string name="lyrics_ai_model_test" tools:ignore="MissingTranslation">Model connectivity</string>
+    <string name="lyrics_ai_test_button" tools:ignore="MissingTranslation">Test model</string>
+    <string name="lyrics_ai_test_running" tools:ignore="MissingTranslation">Sending hi…</string>
+    <string name="lyrics_ai_test_success" tools:ignore="MissingTranslation">Received a model reply.</string>
+    <string name="lyrics_ai_test_http_error" tools:ignore="MissingTranslation">Request failed (HTTP %1$d).</string>
+    <string name="lyrics_ai_test_invalid_config" tools:ignore="MissingTranslation">Check the API URL, key, and model.</string>
+    <string name="lyrics_ai_test_invalid_response" tools:ignore="MissingTranslation">The API did not return a complete text reply.</string>
+    <string name="lyrics_ai_test_network_error" tools:ignore="MissingTranslation">The API connection failed or timed out.</string>
     <string name="lyrics_ai_balance_title" tools:ignore="MissingTranslation">API balance</string>
     <string name="lyrics_ai_token_total" tools:ignore="MissingTranslation">Total on this device: %1$s tokens</string>
     <string name="lyrics_ai_usage" tools:ignore="MissingTranslation">Usage and balance</string>
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Input %1$s · Output %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Check</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Checking balance…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Balance and thinking controls require the official DeepSeek API.</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Balance checks require the official DeepSeek API.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">This API key was rejected.</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Could not check the balance. Try again.</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Insufficient balance for API calls</string>
@@ -378,4 +388,8 @@
     <string name="upgrade_provider_title">Turn off the legacy lyrics provider</string>
     <string name="upgrade_provider_message">If you enabled %1$s before upgrading, open LSPosed → Modules, turn it off, and restart your phone to avoid two providers supplying lyrics.</string>
     <string name="upgrade_provider_hold">Press and hold to confirm</string>
+    <string name="tuning_hdr_lyric_highlight" tools:ignore="MissingTranslation">HDR highlight</string>
+    <string name="tuning_hdr_lyric_highlight_summary" tools:ignore="MissingTranslation">Boost the current lyric on HDR-capable displays when HDR headroom is available.</string>
+    <string name="tuning_hdr_lyric_brightness" tools:ignore="MissingTranslation">HDR brightness</string>
+    <string name="tuning_hdr_lyric_brightness_value" tools:ignore="MissingTranslation">%1$.1f×</string>
 </resources>

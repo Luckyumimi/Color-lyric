@@ -329,7 +329,7 @@
     <string name="lyrics_ai_tokens">入力 %1$s �� 出力 %2$s</string>
     <string name="lyrics_ai_check_balance">確認</string>
     <string name="lyrics_ai_balance_loading">残高を確認中…</string>
-    <string name="lyrics_ai_balance_official">残高と思考レベルの確認には DeepSeek の公式 API が必要です。</string>
+    <string name="lyrics_ai_balance_official">残高の確認には DeepSeek の公式 API が必要です。</string>
     <string name="lyrics_ai_balance_key_invalid">この API キーは拒否されました。</string>
     <string name="lyrics_ai_balance_failed">残高を確認できませんでした。もう一度お試しください。</string>
     <string name="lyrics_ai_balance_empty">API を呼び出すための残高が不足しています</string>

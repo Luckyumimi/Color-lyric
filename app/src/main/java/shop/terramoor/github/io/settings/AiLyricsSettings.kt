@@ -15,11 +15,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSettingsConstants
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsConfig
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AiThinking
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsTranslator as Translator
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import io.github.suqi8.coui.kmp.basic.TextButton
@@ -34,6 +38,7 @@ import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.basic.TextFieldMode
 import java.text.NumberFormat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import shop.terramoor.github.io.R
 
@@ -54,6 +59,19 @@ internal fun AiLyricsSettings(
     val draft = AiLyricsConfig(
         baseUrl.trim(), apiKey.trim(), model.trim().ifEmpty { AiLyricsConfig.DEFAULT_MODEL }, prompt, thinking,
     )
+    val testScope = rememberCoroutineScope()
+    var testingModel by remember { mutableStateOf(false) }
+    val testResult = remember(draft.baseUrl, draft.key, draft.model, draft.thinking) {
+        mutableStateOf<Translator.Result?>(null)
+    }
+    val testSummary = when (val result = testResult.value) {
+        is Translator.Result.Success -> stringResource(R.string.lyrics_ai_test_success)
+        is Translator.Result.HttpError -> stringResource(R.string.lyrics_ai_test_http_error, result.code)
+        Translator.Result.InvalidConfig -> stringResource(R.string.lyrics_ai_test_invalid_config)
+        Translator.Result.InvalidResponse -> stringResource(R.string.lyrics_ai_test_invalid_response)
+        Translator.Result.NetworkError -> stringResource(R.string.lyrics_ai_test_network_error)
+        null -> null
+    }
     val uri = LocalUriHandler.current
     val snapshot by BuiltinLyricsEvents.snapshot.collectAsState()
     val usage = snapshot.fields
@@ -94,8 +112,7 @@ internal fun AiLyricsSettings(
                     stringResource(R.string.lyrics_ai_thinking_off), stringResource(R.string.lyrics_ai_thinking_low),
                     stringResource(R.string.lyrics_ai_thinking_high), stringResource(R.string.lyrics_ai_thinking_max),
                 ),
-                selectedIndex = draft.effectiveThinking.ordinal,
-                enabled = draft.supportsThinking,
+                selectedIndex = thinking.ordinal,
             ) { thinking = AiThinking.entries[it] }
         }
     }
@@ -113,6 +130,35 @@ internal fun AiLyricsSettings(
                     TextField(model, { model = it.take(160) }, fieldModifier, backgroundMode = TextFieldMode.Rectangle,
                         label = stringResource(R.string.lyrics_ai_model), singleLine = true, showClearButton = true)
                 }
+            }
+            item {
+                BasicComponent(
+                    title = stringResource(R.string.lyrics_ai_model_test),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    summary = if (testingModel) stringResource(R.string.lyrics_ai_test_running) else testSummary,
+                    endActions = {
+                        TextButton(
+                            text = stringResource(R.string.lyrics_ai_test_button),
+                            enabled = draft.isReady() && !testingModel,
+                            minWidth = ButtonDefaults.MinWidthSmall,
+                            minHeight = ButtonDefaults.MinHeightSmall,
+                            insideMargin = ButtonDefaults.InsideMarginSmall,
+                            onClick = {
+                                if (!testingModel) {
+                                    testingModel = true
+                                    testResult.value = null
+                                    testScope.launch {
+                                        try {
+                                            testResult.value = withContext(Dispatchers.IO) { Translator.testModel(draft) }
+                                        } finally {
+                                            testingModel = false
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    },
+                )
             }
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {

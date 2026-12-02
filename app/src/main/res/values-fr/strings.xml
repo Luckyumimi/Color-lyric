@@ -330,7 +330,7 @@
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Entrée %1$s · Sortie %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Vérifier</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Vérification du solde…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Les contrôles d’équilibre et de réflexion nécessitent le DeepSeek API officiel.</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">La consultation du solde nécessite l’API officielle de DeepSeek.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Cette clé API a été rejetée.</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Impossible de vérifier le solde. Essayer à nouveau.</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Solde insuffisant pour les appels API</string>

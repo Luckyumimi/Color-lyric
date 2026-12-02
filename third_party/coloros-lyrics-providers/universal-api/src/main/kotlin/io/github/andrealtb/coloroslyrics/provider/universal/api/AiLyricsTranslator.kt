@@ -1,12 +1,15 @@
 package io.github.andrealtb.coloroslyrics.provider.universal.api
 
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -40,8 +43,8 @@ internal class AiLyricsConfig(
     val isOfficialDeepSeek: Boolean get() = endpoint()?.let { it.host == "api.deepseek.com" && it.port == 443 } == true
 
     val model: String = if (isOfficialDeepSeek && model == "deepseek-v4-flash") DEFAULT_MODEL else model
-    val supportsThinking: Boolean get() = isOfficialDeepSeek && model in setOf(DEFAULT_MODEL, "deepseek-v4-pro")
-    val effectiveThinking: AiThinking get() = if (supportsThinking) thinking else AiThinking.OFF
+    val usesDeepSeekThinkingSwitch: Boolean
+        get() = isOfficialDeepSeek && (model == DEFAULT_MODEL || model == "deepseek-v4-pro")
 
     fun isReady(): Boolean = endpoint() != null && key.isNotBlank() && key.length <= 2048 &&
         key.all { it in '!'..'~' } && model.isNotBlank() && model.length <= 160
@@ -82,15 +85,27 @@ internal class AiLyricsConfig(
 }
 
 internal object AiLyricsTranslator {
+    private const val CALL_TIMEOUT_SECONDS = 110L
+    private const val TRANSLATION_BUDGET_SECONDS = 180L
+    private const val MIN_RETRY_BUDGET_SECONDS = 15L
     private val timedLine = Regex("""^((?:\[\d{1,4}:\d{2}(?:[.:]\d{1,3})?])+)(.+)$""")
     private val client = OkHttpClient.Builder()
-        .callTimeout(35, TimeUnit.SECONDS)
-        .connectTimeout(6, TimeUnit.SECONDS)
+        .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(75, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .followRedirects(false)
         .build()
 
     data class Line(val timestamps: String, val text: String)
+
+    sealed interface Result {
+        data class Success(val content: String) : Result
+        data class HttpError(val code: Int, val retryAfter: String? = null) : Result
+        data object InvalidConfig : Result
+        data object InvalidResponse : Result
+        data object NetworkError : Result
+    }
 
     fun hasUsableSourceTranslation(payload: JSONObject, language: String, external: Boolean): Boolean {
         val existing = payload.optString("translationLyric").ifBlank { payload.optString("transLyric") }
@@ -110,7 +125,7 @@ internal object AiLyricsTranslator {
         val fields = JSONArray(listOf("line-timed-v2", config.endpoint().toString(), config.model, language,
             config.systemPrompt,
             JSONArray(lines.map { JSONArray(listOf(it.timestamps, it.text)) })))
-        if (config.effectiveThinking != AiThinking.OFF) fields.put(config.effectiveThinking.id)
+        if (config.thinking != AiThinking.OFF) fields.put(config.thinking.id)
         val material = fields.toString()
         return MessageDigest.getInstance("SHA-256").digest(material.toByteArray()).joinToString("") { "%02x".format(it) }
     }
@@ -120,15 +135,22 @@ internal object AiLyricsTranslator {
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", config.systemPrompt))
             .put(JSONObject().put("role", "user").put("content", input.toString()))
+        return chatBody(config, messages).put("response_format", JSONObject().put("type", "json_object"))
+    }
+
+    internal fun testRequestBody(config: AiLyricsConfig): JSONObject = chatBody(
+        config, JSONArray().put(JSONObject().put("role", "user").put("content", "hi")),
+    )
+
+    private fun chatBody(config: AiLyricsConfig, messages: JSONArray): JSONObject {
         val body = JSONObject().put("model", config.model)
             .put("max_tokens", 8192)
-            .put("response_format", JSONObject().put("type", "json_object"))
             .put("messages", messages)
-        if (config.supportsThinking) {
-            val effort = config.effectiveThinking
+        val effort = config.thinking
+        if (config.usesDeepSeekThinkingSwitch) {
             body.put("thinking", JSONObject().put("type", if (effort == AiThinking.OFF) "disabled" else "enabled"))
-            if (effort != AiThinking.OFF) body.put("reasoning_effort", effort.id)
         }
+        if (effort != AiThinking.OFF) body.put("reasoning_effort", effort.id)
         return body
     }
 
@@ -136,25 +158,80 @@ internal object AiLyricsTranslator {
         config: AiLyricsConfig,
         language: String,
         lines: List<Line>,
+        isCurrent: () -> Boolean,
         onUsage: (AiTokenUsage) -> Unit,
     ): String? {
-        if (!config.isReady() || lines.isEmpty()) return null
-        val requestBody = requestBody(config, language, lines)
-        val request = Request.Builder().url(checkNotNull(config.endpoint())).header("Authorization", "Bearer ${config.key}")
-            .post(requestBody.toString().toRequestBody("application/json".toMediaType())).build()
-        return runCatching {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val source = response.body.source()
-                if (source.request(512_001L)) return@use null
-                val result = JSONObject(source.readUtf8())
-                AiTokenUsage.read(result.optJSONObject("usage"))?.let(onUsage)
-                val choice = result.getJSONArray("choices").getJSONObject(0)
-                if (choice.optString("finish_reason") == "length") return@use null
-                align(lines, choice.getJSONObject("message").getString("content"))
-            }
-        }.getOrNull()
+        if (!config.isReady() || lines.isEmpty() || !isCurrent()) return null
+        val body = requestBody(config, language, lines)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TRANSLATION_BUDGET_SECONDS)
+        val first = requestChat(config, body, onUsage = onUsage)
+        val retryDelay = retryDelaySeconds(first)
+        val reply = if (retryDelay != null && isCurrent() &&
+            deadline - System.nanoTime() >= TimeUnit.SECONDS.toNanos(retryDelay + MIN_RETRY_BUDGET_SECONDS)
+        ) {
+            TimeUnit.SECONDS.sleep(retryDelay)
+            if (!isCurrent()) return null
+            val remaining = deadline - System.nanoTime()
+            if (remaining < TimeUnit.SECONDS.toNanos(MIN_RETRY_BUDGET_SECONDS)) return null
+            requestChat(config, body, minOf(remaining, TimeUnit.SECONDS.toNanos(CALL_TIMEOUT_SECONDS)), onUsage)
+        } else {
+            first
+        }
+        return (reply as? Result.Success)?.let { align(lines, it.content) }
     }
+
+    internal fun retryDelaySeconds(result: Result): Long? = when (result) {
+        Result.NetworkError -> 1L
+        is Result.HttpError -> when (result.code) {
+            408, 429, 500, 502, 503, 504, 524 -> if (result.retryAfter == null) 1L else {
+                result.retryAfter.trim().toLongOrNull()?.takeIf { it in 0L..5L }?.coerceAtLeast(1L)
+            }
+            else -> null
+        }
+        else -> null
+    }
+
+    fun testModel(config: AiLyricsConfig): Result = requestChat(config, testRequestBody(config)) {}
+
+    private fun requestChat(
+        config: AiLyricsConfig,
+        requestBody: JSONObject,
+        timeoutNanos: Long = TimeUnit.SECONDS.toNanos(CALL_TIMEOUT_SECONDS),
+        onUsage: (AiTokenUsage) -> Unit,
+    ): Result {
+        if (!config.isReady()) return Result.InvalidConfig
+        val jsonBody = requestBody.toString().toRequestBody("application/json".toMediaType())
+        // Keep automatic HTTP follow-ups from replaying a billable POST.
+        val singleUseBody = object : RequestBody() {
+            override fun contentType() = jsonBody.contentType()
+            override fun contentLength() = jsonBody.contentLength()
+            override fun isOneShot() = true
+            override fun writeTo(sink: BufferedSink) = jsonBody.writeTo(sink)
+        }
+        val request = Request.Builder().url(checkNotNull(config.endpoint())).header("Authorization", "Bearer ${config.key}")
+            .post(singleUseBody).build()
+        return try {
+            val call = client.newCall(request)
+            call.timeout().timeout(timeoutNanos, TimeUnit.NANOSECONDS)
+            call.execute().use { response ->
+                if (!response.isSuccessful) return@use Result.HttpError(response.code, response.header("Retry-After"))
+                val source = response.body.source()
+                if (source.request(512_001L)) return@use Result.InvalidResponse
+                readChatReply(source.readUtf8(), onUsage)
+            }
+        } catch (_: IOException) {
+            Result.NetworkError
+        }
+    }
+
+    internal fun readChatReply(payload: String, onUsage: (AiTokenUsage) -> Unit): Result = runCatching {
+        val result = JSONObject(payload)
+        AiTokenUsage.read(result.optJSONObject("usage"))?.let(onUsage)
+        val choice = result.getJSONArray("choices").getJSONObject(0)
+        if (choice.optString("finish_reason") == "length") return@runCatching Result.InvalidResponse
+        val content = choice.getJSONObject("message").opt("content") as? String
+        if (content.isNullOrBlank()) Result.InvalidResponse else Result.Success(content)
+    }.getOrDefault(Result.InvalidResponse)
 
     fun align(lines: List<Line>, content: String): String? = runCatching {
         val translations = JSONObject(content).getJSONArray("translations")

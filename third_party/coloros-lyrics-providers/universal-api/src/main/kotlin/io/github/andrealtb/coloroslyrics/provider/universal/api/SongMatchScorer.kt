@@ -19,7 +19,9 @@ object SongMatchScorer {
         candidateTitle: String,
         candidateArtist: String,
         candidateDurationMs: Long?,
-        rankIndex: Int = 0
+        rankIndex: Int = 0,
+        targetAlbum: String? = null,
+        candidateAlbum: String? = null,
     ): Double {
         val cleanTargetTitle = cleanText(targetTitle)
         val cleanCandidateTitle = cleanText(candidateTitle)
@@ -52,7 +54,11 @@ object SongMatchScorer {
         if (targetArtists.isNotEmpty() && candidateArtists.isNotEmpty()) {
             artistScore = bestArtistScore(targetArtists, candidateArtists)
             // Only a proven, complete mismatch is a hard rejection.
-            if (artistScore < 0.35) return 0.0
+            if (artistScore < 0.35) {
+                if (!sameEdition(targetTitle, candidateTitle, targetAlbum, candidateAlbum,
+                        targetDurationMs, candidateDurationMs)) return 0.0
+                artistScore = 0.75
+            }
         }
 
         var durationBonus = 0.0
@@ -162,6 +168,17 @@ object SongMatchScorer {
         }
         return names
     }
+
+    /** Exact title and album plus close duration can corroborate different artist spellings. */
+    internal fun sameEdition(
+        title: String, otherTitle: String, album: String?, otherAlbum: String?,
+        durationMs: Long?, otherDurationMs: Long?,
+    ): Boolean = sameName(title, otherTitle) && sameName(album.orEmpty(), otherAlbum.orEmpty()) &&
+        durationMs != null && otherDurationMs != null && durationMs > 0 && otherDurationMs > 0 &&
+        kotlin.math.abs(durationMs - otherDurationMs) <= 3_000
+
+    internal fun sameName(left: String, right: String): Boolean =
+        cleanText(left).let { it.isNotEmpty() && it == cleanText(right) }
 
     private fun cleanText(text: String): String {
         return text.lowercase()

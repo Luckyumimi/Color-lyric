@@ -81,7 +81,7 @@ sealed interface CandidateLyricsResult {
             result != null && hasNoLyricHint(result.format) -> NoLyrics
             result != null && SongMatchScorer.hasExplicitNoLyricNotice(result.lyric) -> NoLyrics
             result != null && SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric) -> Unconfirmed
-            result != null && result.lyric.isNotBlank() -> Found(result)
+            result != null && StructuredLyrics.parseLrc(result.lyric).isNotEmpty() -> Found(result)
             else -> Unconfirmed
         }
     }

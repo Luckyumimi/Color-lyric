@@ -330,7 +330,7 @@
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Eingabe %1$s · Ausgabe %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Überprüfen</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Guthaben prüfen…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Gleichgewichts- und Denkkontrollen erfordern das offizielle DeepSeek API.</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Die Guthabenabfrage erfordert die offizielle DeepSeek-API.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Dieser API-Schlüssel wurde abgelehnt.</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Der Kontostand konnte nicht überprüft werden. Versuchen Sie es erneut.</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Unzureichendes Guthaben für API-Anrufe</string>

@@ -12,7 +12,7 @@ import org.junit.Test
 
 class AiLyricsTranslatorTest {
     @Test
-    fun thinkingLevelPersistsAndOnlyAffectsOfficialDeepSeekRequests() {
+    fun thinkingLevelPersistsAndAppliesToRelayAndOfficialRequests() {
         val lines = AiLyricsTranslator.lines("[00:01]First")
         val default = AiLyricsConfig.decode(null)
         for (effort in listOf(AiThinking.LOW, AiThinking.HIGH, AiThinking.MAX)) {
@@ -26,8 +26,48 @@ class AiLyricsTranslatorTest {
                 AiLyricsTranslator.cacheKey(restored, "zh-CN", lines))
         }
         val relay = AiLyricsConfig("https://example.com/v1", "test", default.model, thinking = AiThinking.MAX)
-        assertFalse(AiLyricsTranslator.requestBody(relay, "zh-CN", lines).has("reasoning_effort"))
+        val relayBody = AiLyricsTranslator.requestBody(relay, "zh-CN", lines)
+        assertEquals("max", relayBody.getString("reasoning_effort"))
+        assertFalse(relayBody.has("thinking"))
+        val relayOff = AiLyricsConfig(relay.baseUrl, relay.key, relay.model)
+        val offBody = AiLyricsTranslator.requestBody(relayOff, "zh-CN", lines)
+        assertFalse(offBody.has("reasoning_effort"))
+        assertFalse(offBody.has("thinking"))
+        assertNotEquals(AiLyricsTranslator.cacheKey(relayOff, "zh-CN", lines),
+            AiLyricsTranslator.cacheKey(relay, "zh-CN", lines))
         assertFalse(AiLyricsConfig("https://api.deepseek.com:444", "test", default.model).isOfficialDeepSeek)
+    }
+
+    @Test
+    fun modelTestSendsOnlyHiAndAcceptsAPlainTextReply() {
+        val config = AiLyricsConfig("https://example.com/v1", "sample", "model-x", "private prompt", AiThinking.HIGH)
+        val request = AiLyricsTranslator.testRequestBody(config)
+        assertEquals("model-x", request.getString("model"))
+        assertEquals("high", request.getString("reasoning_effort"))
+        assertFalse(request.has("response_format"))
+        val messages = request.getJSONArray("messages")
+        assertEquals(1, messages.length())
+        assertEquals("user", messages.getJSONObject(0).getString("role"))
+        assertEquals("hi", messages.getJSONObject(0).getString("content"))
+        assertEquals(AiLyricsTranslator.Result.Success("Hello!"), AiLyricsTranslator.readChatReply(
+            """{"choices":[{"finish_reason":"stop","message":{"content":"Hello!"}}]}""",
+        ) {})
+        assertEquals(AiLyricsTranslator.Result.InvalidResponse, AiLyricsTranslator.readChatReply(
+            """{"choices":[{"finish_reason":"length","message":{"content":"Hello"}}]}""",
+        ) {})
+    }
+
+    @Test
+    fun retriesTemporaryGatewayErrorsWithinTheBudget() {
+        fun delay(code: Int, retryAfter: String? = null) =
+            AiLyricsTranslator.retryDelaySeconds(AiLyricsTranslator.Result.HttpError(code, retryAfter))
+        assertEquals(1L, AiLyricsTranslator.retryDelaySeconds(AiLyricsTranslator.Result.NetworkError))
+        assertEquals(1L, delay(502))
+        assertEquals(4L, delay(429, "4"))
+        assertNull(delay(429, "60"))
+        assertNull(delay(401))
+        assertNull(delay(404))
+        assertNull(AiLyricsTranslator.retryDelaySeconds(AiLyricsTranslator.Result.InvalidResponse))
     }
 
     @Test

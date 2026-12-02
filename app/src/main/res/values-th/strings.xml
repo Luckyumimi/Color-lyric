@@ -328,7 +328,7 @@
     <string name="lyrics_ai_tokens">อินพุต %1$s · เอาต์พุต %2$s</string>
     <string name="lyrics_ai_check_balance">ตรวจสอบ</string>
     <string name="lyrics_ai_balance_loading">กำลังตรวจสอบยอดเงิน…</string>
-    <string name="lyrics_ai_balance_official">การตรวจสอบยอดเงินและการคิดต้องใช้ API อย่างเป็นทางการของ DeepSeek</string>
+    <string name="lyrics_ai_balance_official">การตรวจสอบยอดเงินต้องใช้ API อย่างเป็นทางการของ DeepSeek</string>
     <string name="lyrics_ai_balance_key_invalid">คีย์ API นี้ถูกปฏิเสธ</string>
     <string name="lyrics_ai_balance_failed">ตรวจสอบยอดเงินไม่ได้ โปรดลองอีกครั้ง</string>
     <string name="lyrics_ai_balance_empty">ยอดเงินไม่เพียงพอสำหรับเรียก API</string>

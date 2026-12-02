@@ -139,6 +139,20 @@ internal fun TuningPage(
                         enabled = ready,
                     )
                 }
+                item {
+                    TactileSwitchPreference(
+                        title = stringResource(R.string.tuning_hdr_lyric_highlight),
+                        checked = settings.hdrLyricHighlight,
+                        enabled = ready,
+                        onCheckedChange = { app.set(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, it) },
+                    )
+                }
+                animatedPreferenceRows("hdrBrightnessOptions", settings.hdrLyricHighlight) {
+                    item(R.string.tuning_hdr_lyric_brightness) {
+                        slider(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, R.string.tuning_hdr_lyric_brightness,
+                            R.string.tuning_hdr_lyric_brightness_value, ready)
+                    }
+                }
                 item(R.string.lyric_alignment) {
                     TuningDropdown(
                         title = stringResource(R.string.lyric_alignment),
@@ -489,7 +503,9 @@ private fun TuningSlider(
     val sliderMin = if (textureBrightness) 1f else range.first.toFloat()
     SliderPreference(
         title = stringResource(title),
-        valueText = stringResource(format, value.coerceAtLeast(sliderMin.toInt())),
+        valueText = if (option == CapsuleTuning.HDR_LYRIC_BRIGHTNESS) {
+            stringResource(format, value / 100f)
+        } else stringResource(format, value.coerceAtLeast(sliderMin.toInt())),
         endActions = if (showReset) {
             {
                 val colors = COUITheme.colorScheme
@@ -512,7 +528,7 @@ private fun TuningSlider(
         value = value.toFloat().coerceAtLeast(sliderMin),
         valueRange = sliderMin..range.last.toFloat(),
         steps = if (textureBrightness) 0 else ((range.last - range.first) / option.step - 1).coerceAtLeast(0),
-        showKeyPoints = true,
+        showKeyPoints = option != CapsuleTuning.HDR_LYRIC_BRIGHTNESS,
         keyPoints = if (textureBrightness) listOf(1f, 25f, 50f, 75f, 100f) else null,
         material = true,
         enabled = enabled,

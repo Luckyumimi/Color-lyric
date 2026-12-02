@@ -329,7 +329,7 @@
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Masukan %1$s · Keluaran %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Memeriksa</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Memeriksa saldo…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Pengaturan saldo dan tingkat berpikir memerlukan API resmi DeepSeek.</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">Pengecekan saldo memerlukan API resmi DeepSeek.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Kunci API ini ditolak.</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Tidak dapat memeriksa saldo. Coba lagi.</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Saldo tidak mencukupi untuk panggilan API</string>

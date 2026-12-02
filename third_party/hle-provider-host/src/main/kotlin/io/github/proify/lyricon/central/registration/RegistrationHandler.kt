@@ -49,6 +49,11 @@ internal class RegistrationHandler(
                 return
             }
 
+            // Both Centrals receive the SystemUI broadcast. Leave our outbound registration
+            // for the original Lyricon Central so its Binder becomes the provider's endpoint.
+            if (info.providerPackageName == shop.terramoor.github.io.BuildConfig.APPLICATION_ID &&
+                info.processName == "system_server") return
+
             connection = providers.getOrCreate(binder, info)
             Log.d(TAG, "Provider registered: $info")
             ProviderFlowDiagnostics.log("registration_callback_begin", info) {

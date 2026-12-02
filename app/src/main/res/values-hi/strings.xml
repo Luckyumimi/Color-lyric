@@ -329,7 +329,7 @@
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">इनपुट %1$s · आउटपुट %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">जाँच करना</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">शेष राशि की जांच हो रही है…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">बैलेंस और सोच स्तर की सेटिंग के लिए आधिकारिक DeepSeek API आवश्यक है।</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">बैलेंस देखने के लिए आधिकारिक DeepSeek API ज़रूरी है।</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">यह API कुंजी अस्वीकार कर दी गई थी।</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">शेष राशि की जांच नहीं हो सकी। फिर कोशिश करें।</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">API कॉल के लिए अपर्याप्त शेष राशि</string>

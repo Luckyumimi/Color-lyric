@@ -67,7 +67,9 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
                     NetEaseSearchResponseParser.title(song),
                     NetEaseSearchResponseParser.artist(song),
                     NetEaseSearchResponseParser.durationMs(song).takeIf { it > 0L },
-                    rankIndex = i
+                    rankIndex = i,
+                    targetAlbum = query.album,
+                    candidateAlbum = NetEaseSearchResponseParser.album(song),
                 )
                 scored += id to score
             }

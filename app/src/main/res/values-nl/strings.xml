@@ -329,7 +329,7 @@
     <string name="lyrics_ai_tokens">Ingang %1$s · Uitgang %2$s</string>
     <string name="lyrics_ai_check_balance">Rekening</string>
     <string name="lyrics_ai_balance_loading">Saldo controleren…</string>
-    <string name="lyrics_ai_balance_official">Balans- en denkcontroles vereisen de officiële DeepSeek API.</string>
+    <string name="lyrics_ai_balance_official">Voor het opvragen van het saldo is de officiële DeepSeek API nodig.</string>
     <string name="lyrics_ai_balance_key_invalid">Deze API-sleutel is afgewezen.</string>
     <string name="lyrics_ai_balance_failed">Kon het saldo niet controleren. Probeer het opnieuw.</string>
     <string name="lyrics_ai_balance_empty">Onvoldoende saldo voor API-oproepen</string>

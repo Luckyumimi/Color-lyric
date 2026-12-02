@@ -16,6 +16,29 @@ import shop.terramoor.github.io.settings.SecondRowContent
 import shop.terramoor.github.io.settings.parseNativeMediaPackageInput
 
 class CapsuleBackupTest {
+    @Test fun hdrBrightnessRoundsToTenthsAndSurvivesBackupRestore() {
+        val option = CapsuleTuning.HDR_LYRIC_BRIGHTNESS
+        assertEquals(150, CapsuleSettings()[option])
+        assertEquals(100, option.normalize(80))
+        assertEquals(400, option.normalize(500))
+        val settings = CapsuleSettings().withTuning(mapOf(option to option.normalize(246)))
+        val encoded = CapsuleBackup.encode(settings)
+        assertEquals(250, CapsuleBackup.decode(encoded.byteInputStream())[option])
+        val old = JSONObject(encoded)
+        old.getJSONObject("settings").remove(option.key)
+        assertEquals(150, CapsuleBackup.decode(old.toString().byteInputStream())[option])
+    }
+
+    @Test fun hdrHighlightIsOptInAndSurvivesBackupRestore() {
+        val defaults = CapsuleSettings()
+        assertFalse(defaults.hdrLyricHighlight)
+        val encoded = CapsuleBackup.encode(defaults.copy(hdrLyricHighlight = true))
+        assertTrue(CapsuleBackup.decode(encoded.byteInputStream()).hdrLyricHighlight)
+        val old = JSONObject(encoded)
+        old.getJSONObject("settings").remove(CapsuleSettings.HDR_LYRIC_HIGHLIGHT)
+        assertFalse(CapsuleBackup.decode(old.toString().byteInputStream()).hdrLyricHighlight)
+    }
+
     @Test fun nativeMediaPackageInputAcceptsMultipleSeparatorsAndDeduplicates() {
         val pasted = "com.music.one,com.music.two，com.music.one\norg.example.play com.music.four；com.music.five"
         assertEquals(setOf("com.music.one", "com.music.two", "org.example.play", "com.music.four", "com.music.five"),

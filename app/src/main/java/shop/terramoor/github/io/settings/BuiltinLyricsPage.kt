@@ -246,6 +246,8 @@ internal fun BuiltinLyricsPage(
     var aiCacheRequestId by remember { mutableStateOf(0L) }
     var handledRevision by remember { mutableStateOf(cache.revision) }
     val failedMessage = stringResource(R.string.lyrics_hub_failed)
+    val noMatchingLyricsMessage = stringResource(R.string.lyrics_hub_matching_lyrics_unavailable)
+    var bindFallbackSource by remember { mutableStateOf<String?>(null) }
     val doneMessage = stringResource(R.string.lyrics_hub_done)
     val markFailedMessage = stringResource(R.string.lyrics_mark_no_lyrics_failed)
     val markModuleMessage = stringResource(R.string.lyrics_mark_no_lyrics_module)
@@ -328,6 +330,7 @@ internal fun BuiltinLyricsPage(
             if (pending) {
                 pending = false
                 aiCacheRequestId = 0L
+                bindFallbackSource = null
                 notify(failedMessage)
             }
         }
@@ -400,7 +403,15 @@ internal fun BuiltinLyricsPage(
                     else BuiltinLyricsEvents.requestCachePage(context, cacheTerm, ai = cache.ai)
                 }
             }
-            "bind" -> notify(if (cache.success) doneMessage else failedMessage)
+            "bind" -> {
+                val source = bindFallbackSource
+                bindFallbackSource = null
+                notify(when {
+                    !cache.success -> failedMessage
+                    source != null -> context.getString(R.string.lyrics_hub_matching_lyrics_used, source)
+                    else -> doneMessage
+                })
+            }
         }
     }
     routeTransition.AnimatedContent(
@@ -899,11 +910,14 @@ internal fun BuiltinLyricsPage(
                             val duration = if (targetTitle.isBlank()) row.durationMs else searchTargetDuration
                             scope.launch {
                                 try {
-                                    val key = row.inspectionKey()
-                                    val previous = session.progress.first { state ->
-                                        !state.recognizing || key in state.inspections ||
-                                            state.candidates.take(20).none { it.inspectionKey() == key }
-                                    }.inspections[key]
+                                    suspend fun existingInspection(candidate: SearchCandidate): CandidateLyricsResult? {
+                                        val key = candidate.inspectionKey()
+                                        return session.progress.first { state ->
+                                            !state.recognizing || key in state.inspections ||
+                                                state.candidates.take(20).none { it.inspectionKey() == key }
+                                        }.inspections[key]
+                                    }
+                                    val previous = existingInspection(row)
                                     if (generation != searchGeneration) return@launch
                                     val inspection = previous?.takeUnless { it == CandidateLyricsResult.Unconfirmed }
                                         ?: withContext(SongLyricsSearches.inspectionDispatcher) {
@@ -911,12 +925,24 @@ internal fun BuiltinLyricsPage(
                                         }
                                     if (generation != searchGeneration) return@launch
                                     session.record(row, inspection)
-                                    if (inspection !is CandidateLyricsResult.Found) {
-                                        notify(failedMessage)
+                                    val fallback = if (inspection is CandidateLyricsResult.Found) null else {
+                                        findManualLyricsFallback(row, session.progress.value.candidates, selectedSources,
+                                            known = ::existingInspection,
+                                            inspect = { candidate ->
+                                                withContext(SongLyricsSearches.inspectionDispatcher) {
+                                                    LyricsSourceAggregator.shared.inspectCandidate(candidate, preferTtml)
+                                                }.also { session.record(candidate, it) }
+                                            })
+                                    }
+                                    if (generation != searchGeneration) return@launch
+                                    val resolved = inspection as? CandidateLyricsResult.Found ?: fallback?.second
+                                    if (resolved == null) {
+                                        notify(noMatchingLyricsMessage)
                                     } else {
+                                        bindFallbackSource = fallback?.first?.source
                                         pending = true
                                         requestGeneration++
-                                        BuiltinLyricsEvents.bindManual(context, title, artist, inspection.lyric, duration)
+                                        BuiltinLyricsEvents.bindManual(context, title, artist, resolved.lyric, duration)
                                     }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled

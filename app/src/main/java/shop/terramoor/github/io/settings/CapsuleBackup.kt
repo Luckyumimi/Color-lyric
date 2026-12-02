@@ -35,6 +35,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.LYRIC_ALIGNMENT, settings.lyricAlignment.name)
             .put(CapsuleSettings.CAMERA_FADE, settings.cameraFade)
             .put(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
+            .put(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
             .put(CapsuleSettings.MOTION, settings.motion.name)
             .put(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
             .put(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
@@ -64,6 +65,8 @@ internal object CapsuleBackup {
             }
             if (version < option.since) return@associateWith option.default
             if (version < 3 && option == CapsuleTuning.ISLAND_WIDTH) return@associateWith 202 // Historical width for backups before v3.
+            // Older v17 backups and settings broadcasts do not contain the HDR slider.
+            if (option == CapsuleTuning.HDR_LYRIC_BRIGHTNESS && !data.has(option.key)) return@associateWith option.default
             (data.get(option.key) as? Int)?.takeIf { it in option.range && option.normalize(it) == it }
                 ?: error("Invalid tuning")
         }
@@ -100,6 +103,7 @@ internal object CapsuleBackup {
             else LyricAlignment.valueOf(data.getString(CapsuleSettings.LYRIC_ALIGNMENT)),
             cameraFade = flag(CapsuleSettings.CAMERA_FADE),
             trueFullScreen = data.opt(CapsuleSettings.TRUE_FULL_SCREEN) as? Boolean ?: lyrics.trueFullScreen,
+            hdrLyricHighlight = data.opt(CapsuleSettings.HDR_LYRIC_HIGHLIGHT) as? Boolean ?: lyrics.hdrLyricHighlight,
             motion = LineMotion.fromStored(data.getString(CapsuleSettings.MOTION)) ?: error("Invalid line motion"),
             noLyricsMode = NoLyricsMode.valueOf(data.getString(CapsuleSettings.NO_LYRICS)),
             pauseBehavior = if (version >= 14) PauseBehavior.valueOf(data.getString(CapsuleSettings.PAUSE_BEHAVIOR))
@@ -148,6 +152,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putString(CapsuleSettings.LYRIC_ALIGNMENT, settings.lyricAlignment.name)
     putBoolean(CapsuleSettings.CAMERA_FADE, settings.cameraFade)
     putBoolean(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
+    putBoolean(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
     putString(CapsuleSettings.MOTION, settings.motion.name)
     putString(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
     putString(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)

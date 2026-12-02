@@ -5,6 +5,10 @@ import shop.terramoor.github.io.settings.keepCandidateForDuration
 import shop.terramoor.github.io.settings.matchesDurationWithinSecond
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
 import io.github.andrealtb.coloroslyrics.provider.universal.api.SearchCandidate
+import io.github.andrealtb.coloroslyrics.provider.universal.api.CandidateLyricsResult
+import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult
+import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator.SourceId
+import shop.terramoor.github.io.settings.findManualLyricsFallback
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -16,6 +20,38 @@ import shop.terramoor.github.io.settings.reorderEnabledLyricSources
 import shop.terramoor.github.io.settings.collectManualCandidates
 
 class LyricsPagePolicyTest {
+    @Test
+    fun manualFallbackUsesPriorityAndReusesMatchingNeteaseLyrics() = runBlocking {
+        val clicked = SearchCandidate("qq", "A.I.U", "カラスヤサボウ", "文学少女インセイン", SourceId.QQ.label,
+            durationMs = 237_986)
+        val netease = clicked.copy(id = "netease", source = SourceId.NETEASE.label, artist = "烏屋茶房")
+        val apple = clicked.copy(id = "apple", source = SourceId.APPLE_MUSIC.label)
+        val wrongAlbum = netease.copy(id = "wrong", album = "Another album")
+        val disabled = clicked.copy(id = "disabled", source = SourceId.KUGOU.label)
+        val found = CandidateLyricsResult.Found(LyricResult(clicked.title, netease.artist,
+            "[00:02.00]First line", source = "universal/netease"))
+        val attempts = mutableListOf<String>()
+        val fallback = findManualLyricsFallback(clicked, listOf(disabled, wrongAlbum, netease, apple),
+            listOf(SourceId.QQ, SourceId.APPLE_MUSIC, SourceId.NETEASE),
+            known = { if (it == netease || it == disabled) found else null },
+            inspect = { attempts += it.id; CandidateLyricsResult.Unconfirmed })
+        assertEquals(listOf("apple"), attempts)
+        assertEquals(netease to found, fallback)
+    }
+
+    @Test
+    fun manualFallbackHasThreeProbeLimitAndSkipsDifferentVersions() = runBlocking {
+        val clicked = SearchCandidate("qq", "Song", "Artist", "Album", SourceId.QQ.label, durationMs = 180_000)
+        val candidates = listOf(clicked.copy(id = "live", title = "Song (Live)", source = SourceId.NETEASE.label),
+            clicked.copy(id = "different-length", durationMs = 190_000, source = SourceId.NETEASE.label)) +
+            List(5) { clicked.copy(id = "candidate-$it", source = SourceId.NETEASE.label) }
+        val attempts = mutableListOf<String>()
+        val fallback = findManualLyricsFallback(clicked, candidates, listOf(SourceId.NETEASE),
+            known = { null }, inspect = { attempts += it.id; CandidateLyricsResult.Unconfirmed })
+        assertEquals(listOf("candidate-0", "candidate-1", "candidate-2"), attempts)
+        assertEquals(null, fallback)
+    }
+
     @Test
     fun durationUsesWholeTrackAndAllowsUnknownResults() {
         assertEquals(true, keepCandidateForDuration(180_000L, 170_000L))

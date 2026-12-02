@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
         <package android:name="com.android.systemui" />
+        <package android:name="io.github.proify.lyricon" />
         <package android:name="com.oplus.systemui.plugins" />
         <package android:name="com.astraflow.tool" />
         <package android:name="io.github.andrealtb.coloroslyrics.provider.universal" />
@@ -23,6 +24,7 @@
         android:roundIcon="@mipmap/color_lyric_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.TerraMoor">
+        <meta-data android:name="lyricon_module" android:value="true" />
         <provider android:name="io.github.libxposed.service.XposedProvider" tools:node="remove" />
         <provider
             android:name="io.github.libxposed.service.TrustedXposedProvider"

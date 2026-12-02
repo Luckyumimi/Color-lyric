@@ -47,6 +47,7 @@ import shop.terramoor.github.io.lyrics.provider.ExternalLyricsCallbacks
 import shop.terramoor.github.io.lyrics.provider.ExternalLyricsPublication
 import shop.terramoor.github.io.lyrics.provider.ExternalLyricsTrackMatcher
 import shop.terramoor.github.io.lyrics.provider.ExternalLyricsRelay
+import shop.terramoor.github.io.lyrics.provider.LyriconOutput
 import shop.terramoor.github.io.lyrics.provider.ExternalLyricsSource
 import shop.terramoor.github.io.lyrics.provider.SuperLyricServiceSource
 
@@ -139,6 +140,8 @@ class UniversalModuleEntry : XposedModule() {
     private var externalSource: ExternalLyricsSource? = null
     @Volatile
     private var externalReceiverActive = false
+    private var lyriconOutput: LyriconOutput? = null
+    private var lyriconPlaybackField: Field? = null
     private val providerModeGeneration = java.util.concurrent.atomic.AtomicLong()
     private val superLyricRetryScheduled = java.util.concurrent.atomic.AtomicBoolean()
     private val inFlightFetches = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -198,6 +201,7 @@ class UniversalModuleEntry : XposedModule() {
     private data class ActiveAiTranslation(val source: String, val config: AiLyricsConfig, val language: String, val text: String)
     private val activeAiTranslations = android.util.LruCache<String, ActiveAiTranslation>(24)
     private val aiFailures = android.util.LruCache<String, Long>(128)
+    private var aiFailureConfig: AiLyricsConfig? = null // Accessed only by the AI worker.
     @Volatile
     private var autoTranslateEnabled: Boolean = loadAutoTranslateEnabled()
     @Volatile
@@ -274,6 +278,7 @@ class UniversalModuleEntry : XposedModule() {
         val userField = fieldOrNull(recordClass, "mUserId")
         val metadataField = fieldOrNull(recordClass, "mMetadata")
         val playbackField = fieldOrNull(recordClass, "mPlaybackState")
+        lyriconPlaybackField = playbackField
         val contextField = fieldOrNull(recordClass, "mContext")
         val lockField = fieldOrNull(recordClass, "mLock")
         val pushMetadataUpdateMethod = runCatching {
@@ -352,6 +357,7 @@ class UniversalModuleEntry : XposedModule() {
                 miguIdentities.remove(sessionId)
                 trackBySession.remove(sessionId)?.let(::dropTrackState)
                 scheduledIdentitySettle.remove(sessionId)
+                if (lyriconOutput != null) publishSnapshot(null)
             }
         }
         StructuredDiagnostics.logInfo(
@@ -519,7 +525,7 @@ class UniversalModuleEntry : XposedModule() {
                 }
             }
             val source = if (selectedMode == PROVIDER_MODE_LYRICON) {
-                ExternalLyricsRelay.lyriconReceiver { it !in disabledLyriconProviders }
+                ExternalLyricsRelay.lyriconReceiver { it != moduleApplicationInfo.packageName && it !in disabledLyriconProviders }
             } else SuperLyricServiceSource(moduleApplicationInfo.packageName, metadataReplayExecutor::execute) { status ->
                 dispatchCurrent {
                     if (superLyricConnection != status) {
@@ -1565,9 +1571,31 @@ class UniversalModuleEntry : XposedModule() {
             )
             latestSnapshotText = formatted
             latestArtworkIdentity = descriptor?.let { it.sessionInstanceId to it.trackGeneration }
-            (context ?: currentSystemContext())?.let { sendSnapshotBroadcast(it, formatted, force = force) }
+            (context ?: currentSystemContext())?.let {
+                updateLyriconOutput(it, descriptor)
+                sendSnapshotBroadcast(it, formatted, force = force)
+            }
             snapshot
         }
+
+    private fun updateLyriconOutput(context: Context, track: TrackDescriptor?) {
+        val update = if (providerMode == PROVIDER_MODE_BUILTIN && track != null && track.userId == 0 &&
+            track.ownerPackage in boundPackages && (track.playbackState == PlaybackStates.PLAYING || track.playbackState == PlaybackStates.PAUSED)) {
+            val (title, artist) = displayIdentity(track)
+            val key = "${track.ownerPackage}|${track.trackGeneration}"
+            val payload = realLyricsByPackage[key] ?: nativeLyricsByTrack[key]
+            val playback = activeRecords[track.sessionInstanceId]?.let { record ->
+                runCatching { lyriconPlaybackField?.get(record) as? PlaybackState }.getOrNull()
+            }
+            if (!title.isNullOrBlank() && payload != null && playback != null && playback.state == track.playbackState) {
+                LyriconOutput.Update(track, title, artist.orEmpty(), payload, playback)
+            } else null
+        } else null
+        if (update != null && lyriconOutput == null) {
+            lyriconOutput = LyriconOutput(context, moduleApplicationInfo.packageName)
+        }
+        lyriconOutput?.submit(update)
+    }
 
     /** The resolved identity, falling back to the title/artist the lyric lookup actually used. */
     private fun displayIdentity(descriptor: TrackDescriptor): Pair<String?, String?> {
@@ -1960,7 +1988,7 @@ class UniversalModuleEntry : XposedModule() {
                             generation = generation
                         )
                         if (!lookupIsCurrent()) return@execute
-                        val report = aggregator.fetchFirst(query, searchPolicy.sources, preferWordTiming = searchPolicy.wordTiming,
+                        val report = aggregator.fetchFirst(query, searchPolicy.sources,
                             preferTtml = searchPolicy.ttmlFirst, shouldContinue = ::lookupIsCurrent)
                         if (!lookupIsCurrent()) return@execute
                         val result = report.result
@@ -2332,14 +2360,18 @@ class UniversalModuleEntry : XposedModule() {
                     val key = AiLyricsTranslator.cacheKey(config, language, lines)
                     val cached = runCatching { AiLyricCache.getByKey(key)?.let(::JSONObject) }.getOrNull()
                     val translated = cached?.optString("translationLyric")?.takeIf(String::isNotBlank) ?: run {
+                        if (aiFailureConfig !== config) {
+                            aiFailures.evictAll()
+                            aiFailureConfig = config
+                        }
                         if ((aiFailures.get(key) ?: 0L) > SystemClock.elapsedRealtime()) return@execute
-                        val fetched = AiLyricsTranslator.translate(config, language, lines) { usage ->
+                        val fetched = AiLyricsTranslator.translate(config, language, lines, ::isCurrent) { usage ->
                             aiUsage += usage
                             runCatching { writeAiFile(aiUsageFile, aiUsage.encode()) }
                             metadataReplayExecutor.execute { publishSnapshot(null) }
                         }
                         if (fetched == null) {
-                            aiFailures.put(key, SystemClock.elapsedRealtime() + 60_000L)
+                            if (isCurrent()) aiFailures.put(key, SystemClock.elapsedRealtime() + 60_000L)
                             return@execute
                         }
                         fetched

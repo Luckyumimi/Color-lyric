@@ -1,12 +1,12 @@
 package io.github.andrealtb.coloroslyrics.provider.universal.api
 
-import android.util.Base64
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.util.Base64
 import java.util.Locale
 import io.github.andrealtb.coloroslyrics.provider.parser.qrc.decrypt.QrcDecrypter
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalDiagnostics
@@ -66,7 +66,7 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
         var bestMode = "title+artist"
         var ranked: List<Pair<JSONObject, Double>> = emptyList()
 
-        for ((mode, keyword) in attempts) {
+        for ((mode, keyword) in attempts.distinctBy { it.second }) {
             if (keyword.isBlank()) continue
             val songs = searchSongs(query.generation, keyword, mode) ?: continue
             val scored = mutableListOf<Pair<JSONObject, Double>>()
@@ -118,8 +118,8 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
     private fun searchSongs(generation: Long, keyword: String, mode: String): JSONArray? {
         val strategies = listOf<Pair<String, () -> JSONArray?>>(
             "desktop" to { searchSongsDesktop(generation, keyword, mode, MUSICU_URL) },
-            "lite-post" to { searchSongsLitePost(generation, keyword, mode) },
             "desktop-shu6" to { searchSongsDesktop(generation, keyword, mode, MUSICU_DESKTOP_URL) },
+            "lite-post" to { searchSongsLitePost(generation, keyword, mode) },
             "lite-get" to { searchSongsLiteGet(generation, keyword, mode) },
             "web" to { searchSongsWeb(generation, keyword, mode) }
         )
@@ -270,10 +270,15 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
     }
 
     private fun fetch(songMid: String, songId: Long, query: TrackQuery): LyricResult? {
-        // The mobile client comm is refused on some networks; the desktop comm still answers.
-        val json = requestLyric(songMid, songId, query, qqComm())
-            ?: requestLyric(songMid, songId, query, desktopComm())
-            ?: return null
+        // QQ can return HTTP 200 with a placeholder or unusable lyric body.
+        // A request succeeds only when its original lyrics contain timed lines.
+        return parseLyric(requestLyric(songMid, songId, query, qqComm()), songMid, query)
+            ?: parseLyric(requestLyric(songMid, songId, query, desktopComm()), songMid, query)
+            ?: parseLyric(requestLyric(songMid, songId, query, desktopComm(), wordTimed = false), songMid, query)
+    }
+
+    private fun parseLyric(json: JSONObject?, songMid: String, query: TrackQuery): LyricResult? {
+        if (json == null) return null
         val data = json.optJSONObject("req_0")?.optJSONObject("data")
             ?: json.optJSONObject("req")?.optJSONObject("data")
         if (data == null) {
@@ -281,16 +286,18 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
             return null
         }
 
-        val qrcText = decodeQqLyricPayload(data.optString("lyric").ifBlank { data.optString("qrc") })
+        val lyricText = decodeQqLyricPayload(data.optString("lyric"))
+        val qrc = StructuredLyrics.parseQrc(lyricText).ifEmpty {
+            decodeQqLyricPayload(data.optString("qrc")).let(StructuredLyrics::parseQrc)
+        }
+        val original = qrc.ifEmpty { StructuredLyrics.parseLrc(lyricText) }
+        if (original.isEmpty()) {
+            UniversalDiagnostics.sourceEmpty(name, query.generation, 0L, "structuredEmpty lyricChars=" + lyricText.length)
+            return null
+        }
         val transText = decodeQqLyricPayload(data.optString("trans"))
         val romaText = decodeQqLyricPayload(data.optString("roma"))
         val pronunciation = StructuredLyrics.parseLrc(romaText).ifEmpty { StructuredLyrics.parseQrc(romaText) }
-        val qrc = StructuredLyrics.parseQrc(qrcText)
-        val original = qrc.ifEmpty { StructuredLyrics.parseLrc(qrcText) }
-        if (original.isEmpty()) {
-            UniversalDiagnostics.sourceEmpty(name, query.generation, 0L, "structuredEmpty qrcChars=" + qrcText.length)
-            return null
-        }
 
         val isChineseSystem = Locale.getDefault().language == "zh"
         val transLines = StructuredLyrics.parseLrc(transText).ifEmpty { StructuredLyrics.parseQrc(transText) }
@@ -325,7 +332,8 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
         songMid: String,
         songId: Long,
         query: TrackQuery,
-        comm: JSONObject
+        comm: JSONObject,
+        wordTimed: Boolean = true
     ): JSONObject? {
         val payload = JSONObject().apply {
             put("comm", comm)
@@ -335,14 +343,14 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
                 put("param", JSONObject().apply {
                     put("songMID", songMid)
                     put("songID", songId)
-                    put("songName", Base64.encodeToString(query.title.toByteArray(), Base64.NO_WRAP))
-                    put("singerName", Base64.encodeToString(query.artist.toByteArray(), Base64.NO_WRAP))
+                    put("songName", Base64.getEncoder().encodeToString(query.title.toByteArray()))
+                    put("singerName", Base64.getEncoder().encodeToString(query.artist.toByteArray()))
                     query.album?.takeIf { it.isNotBlank() }?.let {
-                        put("albumName", Base64.encodeToString(it.toByteArray(), Base64.NO_WRAP))
+                        put("albumName", Base64.getEncoder().encodeToString(it.toByteArray()))
                     }
                     query.durationMs?.takeIf { it > 0L }?.let { put("interval", (it + 500L) / 1000L) }
-                    put("crypt", 1)
-                    put("qrc", 1)
+                    put("crypt", if (wordTimed) 1 else 0)
+                    put("qrc", if (wordTimed) 1 else 0)
                     put("roma", 1)
                     put("trans", 1)
                     put("cv", 2111)
@@ -355,7 +363,7 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
                 })
             })
         }
-        return runCatching { postJson(query.generation, "lyric", payload) }.getOrNull()
+        return runCatching { postJson(query.generation, if (wordTimed) "lyric" else "lyric-lrc", payload) }.getOrNull()
     }
 
     private fun postJson(
@@ -396,7 +404,7 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
     private fun decodeBase64OrSelf(value: String): String {
         if (value.isBlank()) return ""
         return runCatching {
-            String(Base64.decode(value, Base64.DEFAULT), Charsets.UTF_8)
+            String(Base64.getDecoder().decode(value.filterNot(Char::isWhitespace)), Charsets.UTF_8)
         }.getOrDefault(value)
     }
 

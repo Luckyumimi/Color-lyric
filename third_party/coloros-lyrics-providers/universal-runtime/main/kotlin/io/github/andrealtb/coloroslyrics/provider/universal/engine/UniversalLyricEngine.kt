@@ -53,7 +53,6 @@ class UniversalLyricEngine(
             val report = aggregator.fetchFirst(
                 query.copy(generation = generation),
                 priority,
-                preferWordTiming = UniversalSettingsConstants.WORD_TIMING_ENABLED,
                 preferTtml = io.github.andrealtb.coloroslyrics.provider.universal.UniversalFeatureConfig.TTML_FIRST
             )
             val result = report.result

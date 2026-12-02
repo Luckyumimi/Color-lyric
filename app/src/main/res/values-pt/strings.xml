@@ -332,7 +332,7 @@
     <string name="lyrics_ai_tokens" tools:ignore="MissingTranslation">Entrada %1$s · Saída %2$s</string>
     <string name="lyrics_ai_check_balance" tools:ignore="MissingTranslation">Verificar</string>
     <string name="lyrics_ai_balance_loading" tools:ignore="MissingTranslation">Verificando saldo…</string>
-    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">O saldo e os controles de raciocínio exigem a API oficial do DeepSeek.</string>
+    <string name="lyrics_ai_balance_official" tools:ignore="MissingTranslation">A consulta de saldo requer a API oficial do DeepSeek.</string>
     <string name="lyrics_ai_balance_key_invalid" tools:ignore="MissingTranslation">Esta chave de API foi recusada.</string>
     <string name="lyrics_ai_balance_failed" tools:ignore="MissingTranslation">Não foi possível verificar o saldo. Tente novamente.</string>
     <string name="lyrics_ai_balance_empty" tools:ignore="MissingTranslation">Saldo insuficiente para chamadas à API</string>

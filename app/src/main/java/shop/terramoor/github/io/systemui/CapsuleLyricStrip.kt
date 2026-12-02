@@ -109,6 +109,7 @@ internal class CapsuleLyricStrip(
         artworkArea: RectF? = null,
         trackInfoMarquee: TrackInfoDisplayMarquee? = null,
         trackInfoSettled: Boolean = true,
+        hdrRatio: Float = 1f,
     ): Long? {
         val current = frame ?: return null
         if (right <= left || bottom <= top || opacity <= 0f) return null
@@ -148,6 +149,10 @@ internal class CapsuleLyricStrip(
         val incomingY = travel * (1f - easing)
         val incomingOpacity = opacity * if (crossfade) easing else 1f
         val countdown = current.countdown
+        val useHdr = hdrRatio > 1f && canvas.isHardwareAccelerated && current.supportsHdrHighlight()
+        // A swapped translation keeps the original lyric highlighted in the second lane.
+        firstRow.hdrRatio = if (useHdr && current.rows.translationRow != TranslationRow.FIRST) hdrRatio else 1f
+        secondRow.hdrRatio = if (useHdr && current.rows.translationRow == TranslationRow.FIRST) hdrRatio else 1f
         if (countdown != null) {
             if (position >= countdown.endMs) return null
             if (phase >= 1f) return drawCountdown(countdown, firstRow, secondRow, position, 0f, opacity)
@@ -329,6 +334,8 @@ internal class CapsuleLyricStrip(
         private val textureMatrix = Matrix()
         val textureArea = RectF()
         var textureOffsetX = 0f
+        var hdrRatio = 1f
+        private val hdrInk by lazy(LazyThreadSafetyMode.NONE) { LyricHdrInk() }
         private val textureCrop = Rect()
         private var words = emptyList<LyricWord>()
         private var wordSource = emptyList<LyricWord>()
@@ -604,7 +611,7 @@ internal class CapsuleLyricStrip(
                         sx = 0f
                         sy = 0f
                     }
-                    drawLayout(target, measured, shift, crossing, unsungOffsetPx, lift) { dx, dy, brightness, sweep ->
+                    drawLayout(target, measured, shift, crossing, unsungOffsetPx, lift) { dx, dy, brightness, sweep, lit ->
                         paint.alpha = (inkAlpha * brightness).toInt()
                         if (textured) {
                             textureMatrix.setScale(sx / scale, sy / scale)
@@ -616,6 +623,14 @@ internal class CapsuleLyricStrip(
                             paint.shader = shader
                         } else paint.shader = gradientShader
                         if (sweep) paint.shader = wordSweep.applyTo(paint.shader, color)
+                        if (hdrRatio > 1f && lit) {
+                            paint.shader = hdrInk.apply(
+                                paint.shader ?: wordSweep.solidShader(color), hdrRatio,
+                                if (sweep) wordSweep.gradientStart else 0f,
+                                if (sweep) wordSweep.featherWidth else 0f,
+                                movingInk = textured || sweep,
+                            )
+                        }
                         target.translate(x + dx, y + dy)
                         if (scale != 1f) target.scale(scale, scale)
                     }
@@ -630,24 +645,24 @@ internal class CapsuleLyricStrip(
         private fun drawLayout(
             canvas: Canvas, measured: StaticLayout, shift: CameraWordShift?, crossing: CameraWordFade?,
             unsungOffsetPx: Float, lift: Float,
-            prepare: (dx: Float, dy: Float, alpha: Float, sweep: Boolean) -> Unit,
+            prepare: (dx: Float, dy: Float, alpha: Float, sweep: Boolean, lit: Boolean) -> Unit,
         ) {
             val length = measured.text.length
             val active = words.getOrNull(wordIndex)
             if (!hasGlow && shift == null && crossing == null && (words.isEmpty() || active?.until == length && wordFraction == 1f)) {
-                prepare(0f, 0f, 1f, false)
+                prepare(0f, 0f, 1f, false, true)
                 measured.draw(canvas)
                 return
             }
 
-            fun drawRange(from: Int, until: Int, alpha: Float, dy: Float, sweep: Boolean = false) {
+            fun drawRange(from: Int, until: Int, inkAlpha: Float, dy: Float, sweep: Boolean = false) {
                 if (from >= until) return
                 val split = shift?.split?.coerceIn(from, until) ?: until
                 fun drawPart(first: Int, last: Int, dx: Float, alpha: Float) {
                     if (first >= last || alpha <= 0f) return
                     val save = canvas.save()
                     try {
-                        prepare(dx, dy, alpha, sweep)
+                        prepare(dx, dy, alpha, sweep, sweep || inkAlpha == 1f)
                         drawWithGlow(canvas, measured, first, last, sweep)
                     } finally {
                         canvas.restoreToCount(save)
@@ -657,16 +672,16 @@ internal class CapsuleLyricStrip(
                     if (first >= last) return
                     val unit = crossing?.unit
                     if (unit == null || unit.until <= first || unit.from >= last) {
-                        drawPart(first, last, dx, alpha)
+                        drawPart(first, last, dx, inkAlpha)
                         return
                     }
                     val startFade = maxOf(first, unit.from)
                     val endFade = minOf(last, unit.until)
-                    drawPart(first, startFade, dx, alpha)
+                    drawPart(first, startFade, dx, inkAlpha)
                     if (crossing.majorityOnRight == (textureOffsetX > 0f)) {
-                        drawPart(startFade, endFade, dx, alpha * crossing.opacity)
+                        drawPart(startFade, endFade, dx, inkAlpha * crossing.opacity)
                     }
-                    drawPart(endFade, last, dx, alpha)
+                    drawPart(endFade, last, dx, inkAlpha)
                 }
                 drawBand(from, split, shift?.offset?.takeIf { !shift.shiftsSuffix } ?: 0f)
                 drawBand(split, until, shift?.offset?.takeIf { shift.shiftsSuffix } ?: 0f)
@@ -819,8 +834,10 @@ private class WordHighlightSweep(private val maxFeatherWidth: Float) {
     private var source: Shader? = null
     private var composed: ComposeShader? = null
 
-    private var gradientStart = 0f
-    private var featherWidth = 1f
+    var gradientStart = 0f
+        private set
+    var featherWidth = 1f
+        private set
 
     fun opacityAt(x: Float): Float {
         val fraction = ((x - gradientStart) / featherWidth).coerceIn(0f, 1f)
@@ -848,12 +865,14 @@ private class WordHighlightSweep(private val maxFeatherWidth: Float) {
         return ComposeShader(original, mask, PorterDuff.Mode.DST_IN).also { composed = it }
     }
 
-    private fun solidShader(color: Int): Shader {
+    fun solidShader(color: Int): Shader {
         solidInk?.takeIf { solidColor == color }?.let { return it }
         solidColor = color
         val opaque = color or Color.BLACK
         return LinearGradient(0f, 0f, 1f, 0f, opaque, opaque, Shader.TileMode.CLAMP).also { solidInk = it }
     }
 }
+
+internal fun LyricFrame.supportsHdrHighlight(): Boolean = !isTrackInfo && countdown == null
 
 private fun lerp(start: Float, end: Float, fraction: Float): Float = start + (end - start) * fraction

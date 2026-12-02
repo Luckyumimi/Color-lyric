@@ -329,7 +329,7 @@
     <string name="lyrics_ai_tokens">Đầu vào %1$s · Đầu ra %2$s</string>
     <string name="lyrics_ai_check_balance">Kiểm tra</string>
     <string name="lyrics_ai_balance_loading">Đang kiểm tra số dư…</string>
-    <string name="lyrics_ai_balance_official">Chức năng kiểm tra số dư và điều chỉnh mức suy luận chỉ dùng được với API DeepSeek chính thức.</string>
+    <string name="lyrics_ai_balance_official">Chức năng kiểm tra số dư chỉ dùng được với API DeepSeek chính thức.</string>
     <string name="lyrics_ai_balance_key_invalid">Khóa API này bị từ chối.</string>
     <string name="lyrics_ai_balance_failed">Không thể kiểm tra số dư. Hãy thử lại.</string>
     <string name="lyrics_ai_balance_empty">Số dư không đủ để gọi API</string>

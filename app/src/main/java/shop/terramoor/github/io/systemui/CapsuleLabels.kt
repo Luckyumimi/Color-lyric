@@ -26,6 +26,7 @@ internal class CapsuleLabels(
     onFontFailure: (Throwable) -> Unit = {},
 ) {
     private val capsule = target.capsule
+    private val hdrWindow = CapsuleHdrWindow(capsule)
     private val density = capsule.resources.displayMetrics.density
     private val japaneseFont: JapaneseLyricFont = JapaneseLyricFont(capsule.context, modulePackage, onFontFailure) {
         displaySettings?.let { strip.update(displayLine, it, ink); capsule.invalidate() }
@@ -149,6 +150,10 @@ internal class CapsuleLabels(
         displayLine = line
         displayTrackIdentity = trackIdentity
         displaySettings = settings
+        val hdrRatio = if (settings.hdrLyricHighlight && line?.supportsHdrHighlight() == true) {
+            settings[CapsuleTuning.HDR_LYRIC_BRIGHTNESS] / 100f
+        } else 1f
+        hdrWindow.setRequestedRatio(hdrRatio)
         japaneseFont.requestCustom(settings.customLyricFontId.takeIf { settings.japaneseLyricFont })
         enforceNativeVisibility()
         dimAlpha = alpha(settings[CapsuleTuning.ARTWORK_DIM])
@@ -277,7 +282,8 @@ internal class CapsuleLabels(
                 }
                 return strip.draw(canvas, left, area.top, right, area.bottom,
                     lens, position, artworkArea = artworkArea,
-                    trackInfoMarquee = trackInfoMarquee, trackInfoSettled = settled)
+                    trackInfoMarquee = trackInfoMarquee, trackInfoSettled = settled,
+                    hdrRatio = hdrWindow.highlightRatio())
             }
             val redrawDelay = if (inkLayers.size > 1 && inkLayers.keys.any { it.texture != null }) {
                 var delay: Long? = null
@@ -428,6 +434,7 @@ internal class CapsuleLabels(
     }
 
     fun close() {
+        hdrWindow.setRequestedRatio(1f)
         suspendViewport()
         val previousSettings = displaySettings ?: return
         displaySettings = null

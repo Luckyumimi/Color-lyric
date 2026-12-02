@@ -17,11 +17,12 @@ internal enum class CapsuleTuning(
     TEXTURE_BRIGHTNESS("texture_brightness", 0..100, 70, since = 11),
     TEXTURE_CONTRAST("texture_contrast", 0..200, 100, since = 11),
     TEXTURE_SATURATION("texture_saturation", 0..200, 200, since = 11),
-    TEXTURE_BLUR("texture_blur", 0..100, 100, since = 11);
+    TEXTURE_BLUR("texture_blur", 0..100, 100, since = 11),
+    HDR_LYRIC_BRIGHTNESS("hdr_lyric_brightness", 100..400, 150, 10);
 
     fun normalize(value: Int): Int {
         val bounded = value.coerceIn(range)
-        if (this != TINT_STRENGTH) return bounded
+        if (this != TINT_STRENGTH && this != HDR_LYRIC_BRIGHTNESS) return bounded
         return range.first + ((bounded - range.first) / step.toDouble()).roundToInt() * step
     }
 }
@@ -76,6 +77,7 @@ internal data class CapsuleSettings(
     val lyricAlignment: LyricAlignment = LyricAlignment.LEFT,
     val cameraFade: Boolean = true,
     val trueFullScreen: Boolean = false,
+    val hdrLyricHighlight: Boolean = false,
     val motion: LineMotion = LineMotion.UP,
     val noLyricsMode: NoLyricsMode = DEFAULT_NO_LYRICS_MODE,
     val pauseBehavior: PauseBehavior = PauseBehavior.KEEP_CURRENT,
@@ -134,6 +136,7 @@ internal data class CapsuleSettings(
         const val LYRIC_ALIGNMENT = "lyric_alignment"
         const val CAMERA_FADE = "camera_fade"
         const val TRUE_FULL_SCREEN = "true_full_screen"
+        const val HDR_LYRIC_HIGHLIGHT = "hdr_lyric_highlight"
         const val MOTION = "line_motion"
         const val NO_LYRICS = "no_lyrics_mode"
         const val PAUSE_BEHAVIOR = "pause_behavior"
@@ -170,6 +173,7 @@ internal data class CapsuleSettings(
                 lyricAlignment = prefs.enumValue(LYRIC_ALIGNMENT, defaults.lyricAlignment),
                 cameraFade = prefs.getBoolean(CAMERA_FADE, defaults.cameraFade),
                 trueFullScreen = prefs.getBoolean(TRUE_FULL_SCREEN, defaults.trueFullScreen),
+                hdrLyricHighlight = prefs.getBoolean(HDR_LYRIC_HIGHLIGHT, defaults.hdrLyricHighlight),
                 motion = LineMotion.fromStored(prefs.getString(MOTION, null)) ?: defaults.motion,
                 noLyricsMode = prefs.enumValue(NO_LYRICS, defaults.noLyricsMode),
                 pauseBehavior = prefs.enumValue(PAUSE_BEHAVIOR, defaults.pauseBehavior),

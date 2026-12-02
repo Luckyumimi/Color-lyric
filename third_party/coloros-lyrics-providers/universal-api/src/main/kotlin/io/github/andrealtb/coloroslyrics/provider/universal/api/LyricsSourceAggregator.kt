@@ -111,28 +111,17 @@ class LyricsSourceAggregator(
     }
 
     /**
-     * Fetches the best lyric for [query] under the user's source order.
-     *
-     * Priority is the contract: a lower-ranked source may only win when the higher-ranked one had
-     * nothing usable. Without [preferWordTiming] the first source that returns real lyrics wins
-     * outright; with it the first word-timed answer wins, and a line-timed answer from a higher
-     * priority source still beats a line-timed answer from a lower one.
-     *
-     * A pure-music/credits-only payload never short-circuits the walk, so an "instrumental" entry
-     * in one catalogue cannot block a real lyric in the next one.
-     *
-     * With [preferTtml] the enabled sources that deliver TTML are asked first (keeping their
-     * relative order) and a delivered TTML wins outright; when none has one, the usual winner is
-     * converted to TTML. Sources the user disabled stay disabled.
+     * Walks the configured order until a source returns usable synced lyrics.
+     * Instrumental entries are kept as a last resort. Optional TTML conversion runs
+     * on the selected result after source selection.
      */
     fun fetchFirst(
         query: TrackQuery,
         priority: List<SourceId> = SourceId.entries.filterNot { it == SourceId.LRCLIB },
-        preferWordTiming: Boolean = false,
         preferTtml: Boolean = false,
         shouldContinue: () -> Boolean = { true },
     ): FetchReport = bounded {
-        val report = fetchInOrder(query, priority, preferWordTiming, preferTtml, shouldContinue)
+        val report = fetchInOrder(query, priority, shouldContinue)
         val result = report.result ?: return@bounded report
         if (!preferTtml || SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) return@bounded report
         report.copy(result = TtmlLyricWriter.withConvertedTtml(result))
@@ -141,20 +130,15 @@ class LyricsSourceAggregator(
     private fun fetchInOrder(
         query: TrackQuery,
         priority: List<SourceId>,
-        preferWordTiming: Boolean,
-        preferTtml: Boolean,
         shouldContinue: () -> Boolean,
     ): FetchReport {
-        val ordered = priority.distinct().let { ids ->
-            if (preferTtml) ids.sortedBy { if (source(it).deliversTtml) 0 else 1 } else ids
-        }
+        val ordered = priority.distinct()
         if (ordered.isEmpty()) {
             return FetchReport(result = null, transientFailure = false, attemptCount = 0, reason = "priorityEmpty")
         }
         val priorityText = ordered.joinToString(",") { it.name }
         var transientFailure = false
         val reasons = mutableListOf<String>()
-        var lineFallback: LyricResult? = null
         var instrumentalFallback: LyricResult? = null
 
         for (id in ordered) {
@@ -174,7 +158,7 @@ class LyricsSourceAggregator(
                 reasons += id.name + ":exception:" + exceptionName
                 continue
             }
-            if (result == null || result.lyric.isBlank()) {
+            if (result == null || StructuredLyrics.parseLrc(result.lyric).isEmpty()) {
                 UniversalDiagnostics.sourceEmpty(id.name, query.generation, elapsed, "blankOrUnmatched")
                 reasons += id.name + ":empty"
                 continue
@@ -187,36 +171,15 @@ class LyricsSourceAggregator(
                 continue
             }
 
-            val score = qualityScore(result)
-            reasons += id.name + ":hit:" + score
             val wordTimed = WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)
-            if (preferTtml && result.format == LyricFormats.TTML) {
-                return FetchReport(
-                    result = result,
-                    transientFailure = false,
-                    attemptCount = reasons.size,
-                    reason = "hit:" + id.name + ":ttml"
-                )
-            }
-            if (!preferWordTiming || wordTimed) {
-                return FetchReport(
-                    result = result,
-                    transientFailure = false,
-                    attemptCount = reasons.size,
-                    reason = "hit:" + id.name + if (wordTimed) ":wordTimed" else ":line"
-                )
-            }
-            if (lineFallback == null) lineFallback = result
-        }
-
-        lineFallback?.let {
             return FetchReport(
-                result = it,
+                result = result,
                 transientFailure = false,
-                attemptCount = reasons.size,
-                reason = "fallback:" + it.source
+                attemptCount = reasons.size + 1,
+                reason = "hit:" + id.name + if (wordTimed) ":wordTimed" else ":line"
             )
         }
+
         instrumentalFallback?.let {
             return FetchReport(
                 result = it,
@@ -231,12 +194,5 @@ class LyricsSourceAggregator(
             attemptCount = reasons.size,
             reason = if (reasons.isEmpty()) "noSources" else reasons.joinToString(";")
         )
-    }
-
-    private fun qualityScore(result: LyricResult): Int {
-        var score = 1
-        if (WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)) score += 100
-        if (!result.translationLyric.isNullOrBlank()) score += 10
-        return score
     }
 }

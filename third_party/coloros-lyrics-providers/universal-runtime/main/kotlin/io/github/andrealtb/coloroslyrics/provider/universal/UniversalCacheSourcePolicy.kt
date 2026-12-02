@@ -11,7 +11,7 @@ internal object UniversalCacheSourcePolicy {
     private const val POLICY_KEY = "colorLyricSearchPolicy"
 
     data class SearchPolicy(val sources: List<SourceId>, val wordTiming: Boolean, val ttmlFirst: Boolean) {
-        private val stamp = "1:$wordTiming:$ttmlFirst:${sources.joinToString(",") { it.name }}"
+        private val stamp = "2:$wordTiming:$ttmlFirst:${sources.joinToString(",") { it.name }}"
 
         fun record(json: JSONObject) { json.put(POLICY_KEY, stamp) }
 

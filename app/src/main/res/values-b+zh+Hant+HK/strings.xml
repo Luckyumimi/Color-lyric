@@ -92,6 +92,8 @@
     <string name="lyrics_hub_ttml_field">TTML</string>
     <string name="lyrics_hub_done">已完成</string>
     <string name="lyrics_hub_failed">操作失敗，請檢查歌詞格式和模塊狀態</string>
+    <string name="lyrics_hub_matching_lyrics_used">已改用%1$s的歌詞</string>
+    <string name="lyrics_hub_matching_lyrics_unavailable">已啟用的來源暫無這個版本的同步歌詞</string>
     <string name="lyrics_mark_no_lyrics_failed">無法保存「無歌詞」標記</string>
     <string name="lyrics_mark_no_lyrics_module">歌詞模塊未響應。更新或啓用模塊後，請重啓手機。</string>
     <string name="lyrics_hub_add_player">添加其他播放器</string>
@@ -326,13 +328,21 @@
     <string name="lyrics_ai_thinking_high">高</string>
     <string name="lyrics_ai_thinking_max">最高</string>
     <string name="lyrics_ai_connection">接口配置</string>
+    <string name="lyrics_ai_model_test">模型連線</string>
+    <string name="lyrics_ai_test_button">測試模型</string>
+    <string name="lyrics_ai_test_running">正在傳送 hi…</string>
+    <string name="lyrics_ai_test_success">已收到模型回覆。</string>
+    <string name="lyrics_ai_test_http_error">請求失敗（HTTP %1$d）。</string>
+    <string name="lyrics_ai_test_invalid_config">請檢查 API 網址、金鑰和模型。</string>
+    <string name="lyrics_ai_test_invalid_response">API 未傳回完整的文字回覆。</string>
+    <string name="lyrics_ai_test_network_error">連線失敗或請求逾時。</string>
     <string name="lyrics_ai_balance_title">API 餘額</string>
     <string name="lyrics_ai_token_total">本機累計 %1$s tokens</string>
     <string name="lyrics_ai_usage">用量與餘額</string>
     <string name="lyrics_ai_tokens">輸入 %1$s · 輸出 %2$s</string>
     <string name="lyrics_ai_check_balance">查詢</string>
     <string name="lyrics_ai_balance_loading">正在查詢餘額…</string>
-    <string name="lyrics_ai_balance_official">餘額查詢和思考等級適用於 DeepSeek 官方 API。</string>
+    <string name="lyrics_ai_balance_official">餘額查詢適用於 DeepSeek 官方 API。</string>
     <string name="lyrics_ai_balance_key_invalid">API 密鑰校驗失敗。</string>
     <string name="lyrics_ai_balance_failed">暫時無法查詢餘額，請重試。</string>
     <string name="lyrics_ai_balance_empty">餘額不足，無法調用 API</string>
@@ -377,4 +387,8 @@
     <string name="upgrade_provider_title">關閉舊版歌詞 Provider</string>
     <string name="upgrade_provider_message">如果升級前已啟用「%1$s」，請開啟 LSPosed → 模組，關閉該模組後重新啟動手機，避免兩個來源同時提供歌詞。</string>
     <string name="upgrade_provider_hold">長按確認</string>
+    <string name="tuning_hdr_lyric_highlight">HDR 高亮</string>
+    <string name="tuning_hdr_lyric_highlight_summary">螢幕支援 HDR 且有亮度餘裕時，增強當前歌詞的高亮亮度。</string>
+    <string name="tuning_hdr_lyric_brightness">HDR 亮度</string>
+    <string name="tuning_hdr_lyric_brightness_value">%1$.1f×</string>
 </resources>

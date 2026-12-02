@@ -329,7 +329,7 @@
     <string name="lyrics_ai_tokens">입력 %1$s · 출력 %2$s</string>
     <string name="lyrics_ai_check_balance">확인</string>
     <string name="lyrics_ai_balance_loading">잔액 확인 중…</string>
-    <string name="lyrics_ai_balance_official">잔액 및 추론 수준을 확인하려면 DeepSeek 공식 API가 필요합니다.</string>
+    <string name="lyrics_ai_balance_official">잔액을 확인하려면 DeepSeek 공식 API가 필요합니다.</string>
     <string name="lyrics_ai_balance_key_invalid">이 API 키가 거부되었습니다.</string>
     <string name="lyrics_ai_balance_failed">잔액을 확인할 수 없습니다. 다시 시도하세요.</string>
     <string name="lyrics_ai_balance_empty">API 호출 잔액이 부족합니다</string>

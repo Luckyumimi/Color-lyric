@@ -329,7 +329,7 @@
     <string name="lyrics_ai_tokens">Ingresso %1$s · Uscita %2$s</string>
     <string name="lyrics_ai_check_balance">Controllo</string>
     <string name="lyrics_ai_balance_loading">Controllo del saldo…</string>
-    <string name="lyrics_ai_balance_official">I controlli di equilibrio e pensiero richiedono lo DeepSeek API ufficiale.</string>
+    <string name="lyrics_ai_balance_official">La verifica del saldo richiede l’API ufficiale di DeepSeek.</string>
     <string name="lyrics_ai_balance_key_invalid">Questa chiave API è stata rifiutata.</string>
     <string name="lyrics_ai_balance_failed">Impossibile controllare il saldo. Riprova.</string>
     <string name="lyrics_ai_balance_empty">Saldo insufficiente per le chiamate API</string>
