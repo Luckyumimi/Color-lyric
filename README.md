@@ -48,6 +48,20 @@
 - 在线歌词：[Apple Music](https://music.apple.com/)、[QQ Music](https://y.qq.com/)、[NetEase Cloud Music](https://music.163.com/)、[Kugou Music](https://www.kugou.com/)、[Better Lyrics](https://betterlyrics.org/)、[Unison](https://unison.betterlyrics.org/)、[Paxsenix](https://lyrics.paxsenix.org/)、[LRCLIB](https://lrclib.net/)、[LyricsPlus](https://lyricsplus.binimum.org/)、[lrc.red](https://lrc.red/)、[Karalyr](https://www.karalyr.com/)、[AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db)、[LunaBeat / TTML Hub](https://2755337087.github.io/ttml-hub/)。
 - 开源依赖：[libxposed API](https://github.com/libxposed/api)、[libxposed Service](https://github.com/libxposed/service)、[DexKit](https://github.com/LuckyPray/DexKit)、[KavaRef](https://github.com/HighCapable/KavaRef)、[AndroidX / Jetpack Compose](https://github.com/androidx/androidx)、[kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)、[OkHttp](https://github.com/lysine-dev/okhttp)、[Brotli](https://github.com/google/brotli)。
 
+## Star 增长
+
+<a href="https://www.star-history.com/#Luckyumimi/Color-lyric&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Luckyumimi/Color-lyric&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Luckyumimi/Color-lyric&type=Date" />
+    <img alt="Star 增长趋势" src="https://api.star-history.com/svg?repos=Luckyumimi/Color-lyric&type=Date" />
+  </picture>
+</a>
+
+## 访问统计
+
+![访问计数](https://hits.sh/github.com/Luckyumimi/Color-lyric.svg?label=visits)
+
 ## 许可证
 
 [Apache License 2.0](LICENSE)。第三方许可见[通用歌词获取器声明](third_party/coloros-lyrics-providers/NOTICE)和 [HLE 插件宿主说明](third_party/hle-provider-host/README.md)。

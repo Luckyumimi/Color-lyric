@@ -168,9 +168,9 @@ internal open class LyricCacheDatabase(
     fun page(offset: Int, query: String = ""): Page {
         val database = database()
         val term = query.trim().take(200)
-        val needle = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        val needle = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         val matching = if (term.isEmpty()) "expires_at IS NULL" else
-            "expires_at IS NULL AND (title LIKE ? ESCAPE '\' OR artist LIKE ? ESCAPE '\')"
+            "expires_at IS NULL AND (title LIKE ? ESCAPE '!' OR artist LIKE ? ESCAPE '!')"
         val args = if (term.isEmpty()) emptyArray() else arrayOf(needle, needle)
         val rows = mutableListOf<Entry>()
         val translations = legacyTranslations != null

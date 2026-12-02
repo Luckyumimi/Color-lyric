@@ -72,11 +72,13 @@ class LyricCacheDatabaseTest {
                 cache.put(title, "Artist", lyric(title).toString())
             }
             cache.put("Solo 100%_", "Another Artist", lyric("Solo 100%_").put("artist", "Another Artist").toString())
+            cache.put("Alert!", "Artist", lyric("Alert!").toString())
             assertEquals(100, cache.page(0).rows.size)
             assertEquals(listOf("Song 101"), cache.page(0, "song 101").rows.map { it.title })
             assertEquals(102, cache.page(0, "song").total)
             assertEquals(listOf("Song 100", "Song 101"), cache.page(100, "song").rows.map { it.title })
             assertEquals(listOf("Solo 100%_"), cache.page(0, "%_").rows.map { it.title })
+            assertEquals(listOf("Alert!"), cache.page(0, "!").rows.map { it.title })
             assertEquals(1, cache.page(0, "another artist").total)
             assertEquals(0, cache.page(0, "missing").total)
         }
