@@ -373,8 +373,11 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
                     if (text.isBlank()) continue
                     val wordStart = word.optLong("timestamp").takeIf { it > 0L } ?: start
                     val wordEnd = word.optLong("endtime").takeIf { it > wordStart } ?: end
-                    words += TimedWord(wordStart, wordEnd, text)
+                    // Paxsenix: part=false is a whole word followed by a space; part=true joins the next piece.
+                    val shown = if (word.optBoolean("part", false)) text else "$text "
+                    words += TimedWord(wordStart, wordEnd, shown)
                 }
+                if (words.isNotEmpty()) words[words.lastIndex] = words.last().let { it.copy(text = it.text.trimEnd()) }
             }
             if (words.isEmpty()) {
                 val plain = line.optString("plain").ifBlank { if (textArray == null) line.optString("text") else "" }
