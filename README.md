@@ -42,12 +42,6 @@
 
 遇到问题可在「关于」导出诊断日志，并附上设备型号、系统和播放器版本、复现步骤及 LSPosed 日志提交到 [Issues](https://github.com/Luckyumimi/Color-lyric/issues)。QQ 群 `1102727864`。
 
-## 鸣谢
-
-- 上游项目：[COUI for Compose](https://github.com/suqi8/coui)、[ColorOS Live Lyrics Providers](https://github.com/Andrea-lyz/ColorOS-Live-Lyrics-Providers)、[LyricProvider](https://github.com/tomakino/LyricProvider)、[HyperLyrics Enhanced](https://github.com/juren233/HyperLyrics-Enhanced)、[HLE Providers](https://github.com/juren233/HLE-Providers)、[Lyricon](https://github.com/tomakino/lyricon)、[SuperLyric](https://github.com/HChenX/SuperLyric)、[SuperLyricApi](https://github.com/HChenX/SuperLyricApi)、[Apple Music-like Lyrics (AMLL)](https://github.com/amll-dev/applemusic-like-lyrics)。
-- 在线歌词：[Apple Music](https://music.apple.com/)、[QQ Music](https://y.qq.com/)、[NetEase Cloud Music](https://music.163.com/)、[Kugou Music](https://www.kugou.com/)、[Better Lyrics](https://betterlyrics.org/)、[Unison](https://unison.betterlyrics.org/)、[Paxsenix](https://lyrics.paxsenix.org/)、[LRCLIB](https://lrclib.net/)、[LyricsPlus](https://lyricsplus.binimum.org/)、[lrc.red](https://lrc.red/)、[Karalyr](https://www.karalyr.com/)、[AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db)、[LunaBeat / TTML Hub](https://2755337087.github.io/ttml-hub/)。
-- 开源依赖：[libxposed API](https://github.com/libxposed/api)、[libxposed Service](https://github.com/libxposed/service)、[DexKit](https://github.com/LuckyPray/DexKit)、[KavaRef](https://github.com/HighCapable/KavaRef)、[AndroidX / Jetpack Compose](https://github.com/androidx/androidx)、[kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)、[OkHttp](https://github.com/lysine-dev/okhttp)、[Brotli](https://github.com/google/brotli)。
-
 ## Star 增长
 
 <a href="https://www.star-history.com/#Luckyumimi/Color-lyric&Date">
@@ -61,6 +55,13 @@
 ## 👀 访问趋势
 
 ![访问计数](https://count.getloli.com/get/@Luckyumimi_Color-lyric?theme=minecraft)
+
+## 鸣谢
+
+- 上游项目：[COUI for Compose](https://github.com/suqi8/coui)、[ColorOS Live Lyrics Providers](https://github.com/Andrea-lyz/ColorOS-Live-Lyrics-Providers)、[LyricProvider](https://github.com/tomakino/LyricProvider)、[HyperLyrics Enhanced](https://github.com/juren233/HyperLyrics-Enhanced)、[HLE Providers](https://github.com/juren233/HLE-Providers)、[Lyricon](https://github.com/tomakino/lyricon)、[SuperLyric](https://github.com/HChenX/SuperLyric)、[SuperLyricApi](https://github.com/HChenX/SuperLyricApi)、[Apple Music-like Lyrics (AMLL)](https://github.com/amll-dev/applemusic-like-lyrics)。
+- 在线歌词：[Apple Music](https://music.apple.com/)、[QQ Music](https://y.qq.com/)、[NetEase Cloud Music](https://music.163.com/)、[Kugou Music](https://www.kugou.com/)、[Better Lyrics](https://betterlyrics.org/)、[Unison](https://unison.betterlyrics.org/)、[Paxsenix](https://lyrics.paxsenix.org/)、[LRCLIB](https://lrclib.net/)、[LyricsPlus](https://lyricsplus.binimum.org/)、[lrc.red](https://lrc.red/)、[Karalyr](https://www.karalyr.com/)、[AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db)、[LunaBeat / TTML Hub](https://2755337087.github.io/ttml-hub/)。
+- 开源依赖：[libxposed API](https://github.com/libxposed/api)、[libxposed Service](https://github.com/libxposed/service)、[DexKit](https://github.com/LuckyPray/DexKit)、[KavaRef](https://github.com/HighCapable/KavaRef)、[AndroidX / Jetpack Compose](https://github.com/androidx/androidx)、[kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)、[OkHttp](https://github.com/lysine-dev/okhttp)、[Brotli](https://github.com/google/brotli)。
+
 
 ## 许可证
 
