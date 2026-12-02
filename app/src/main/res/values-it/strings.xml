@@ -142,7 +142,7 @@
     <string name="lyrics_provider_selection_summary">Utilizzato quando il metodo di acquisizione è il provider di testi.</string>
     <string name="lyrics_provider_builtin">Integrato</string>
     <string name="lyrics_provider_builtin_summary">Hook del giocatore e fonti di testi online selezionate</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (supporto in attesa)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Utilizza lyricInfo già pubblicato nella sessione multimediale attiva</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Iscriviti al servizio principale Lyricon in System UI</string>

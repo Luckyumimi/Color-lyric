@@ -142,7 +142,7 @@
     <string name="lyrics_provider_selection_summary">ใช้เมื่อเลือกวิธีรับเนื้อเพลงเป็นผู้ให้บริการเนื้อเพลง</string>
     <string name="lyrics_provider_builtin">ในตัว</string>
     <string name="lyrics_provider_builtin_summary">Hook ของเครื่องเล่นและแหล่งเนื้อเพลงออนไลน์ที่เลือก</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (ยังไม่รองรับ)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">ใช้ lyricInfo ที่เผยแพร่ในเซสชันสื่อที่กำลังทำงาน</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">สมัครใช้บริการหลัก Lyricon ใน UI ระบบ</string>

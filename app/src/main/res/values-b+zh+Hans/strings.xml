@@ -4,7 +4,7 @@
     <string name="lyrics_provider_selection_summary">获取方式设为「歌词提供者」时，使用这里选中的提供者。</string>
     <string name="lyrics_provider_builtin">内置歌词获取</string>
     <string name="lyrics_provider_builtin_summary">使用播放器 Hook，并按设置的曲库来源获取歌词</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo（待适配）</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">使用当前媒体会话已发布的 lyricInfo 歌词</string>
     <string name="lyrics_provider_lyricon">词幕</string>
     <string name="lyrics_provider_lyricon_summary">从内置词幕服务接收歌词</string>

@@ -142,7 +142,7 @@
     <string name="lyrics_provider_selection_summary">Używane, gdy metodą pozyskiwania jest dostawca tekstów.</string>
     <string name="lyrics_provider_builtin">Wbudowany</string>
     <string name="lyrics_provider_builtin_summary">Haki odtwarzacza i wybrane źródła tekstów online</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (oczekujące na wsparcie)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Użyj lyricInfo już opublikowanego w aktywnej sesji medialnej</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Subskrybuj podstawową usługę Lyricon w System UI</string>

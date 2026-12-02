@@ -12,7 +12,7 @@
     <string name="lyrics_provider_selection_summary">獲取方式設為「歌詞提供者」時，使用這裏選中的提供者。</string>
     <string name="lyrics_provider_builtin">內置歌詞獲取</string>
     <string name="lyrics_provider_builtin_summary">使用播放器 Hook，並按設置的曲庫來源獲取歌詞</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo（待適配）</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">使用當前媒體會話已發佈的 lyricInfo 歌詞</string>
     <string name="lyrics_provider_lyricon">詞幕</string>
     <string name="lyrics_provider_lyricon_summary">從內置詞幕服務接收歌詞</string>

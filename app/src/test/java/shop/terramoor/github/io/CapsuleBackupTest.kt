@@ -124,7 +124,7 @@ class CapsuleBackupTest {
             assertEquals(8, settings[CapsuleTuning.SECOND_ROW_SIZE])
             assertEquals(95, settings[CapsuleTuning.FIRST_ROW_OPACITY])
             assertEquals(70, settings[CapsuleTuning.SECOND_ROW_OPACITY])
-            assertEquals(14, settings[CapsuleTuning.BLUR])
+            assertEquals(10, settings[CapsuleTuning.BLUR])
             assertEquals(25, settings[CapsuleTuning.ARTWORK_DIM])
             val exported = JSONObject(CapsuleBackup.encode(settings)).getJSONObject("settings")
             assertFalse(exported.has("translation"))

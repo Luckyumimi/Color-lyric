@@ -142,7 +142,7 @@
     <string name="lyrics_provider_selection_summary">Digunakan apabila kaedah pemerolehan ialah pembekal Lirik.</string>
     <string name="lyrics_provider_builtin">terbina dalam</string>
     <string name="lyrics_provider_builtin_summary">Cangkuk pemain dan sumber lirik dalam talian yang dipilih</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (Sokongan belum selesai)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Gunakan lyricInfo yang telah diterbitkan dalam sesi media aktif</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Langgan perkhidmatan teras Lyricon di System UI</string>

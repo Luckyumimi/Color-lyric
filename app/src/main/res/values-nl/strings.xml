@@ -142,7 +142,7 @@
     <string name="lyrics_provider_selection_summary">Wordt gebruikt wanneer de acquisitiemethode de Lyrics-provider is.</string>
     <string name="lyrics_provider_builtin">Ingebouwd</string>
     <string name="lyrics_provider_builtin_summary">Player hooks en de geselecteerde online songtekstbronnen</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (in afwachting van ondersteuning)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Gebruik lyricInfo die al gepubliceerd is in de actieve mediasessie</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Abonneer u op de kernservice Lyricon in System UI</string>

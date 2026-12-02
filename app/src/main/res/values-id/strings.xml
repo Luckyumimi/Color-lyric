@@ -142,7 +142,7 @@
     <string name="lyrics_provider_selection_summary">Digunakan ketika metode akuisisi adalah penyedia Lirik.</string>
     <string name="lyrics_provider_builtin">Bawaan</string>
     <string name="lyrics_provider_builtin_summary">Kait pemain dan sumber lirik online yang dipilih</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (Dukungan tertunda)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Gunakan info lirik yang sudah dipublikasikan di sesi media aktif</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Berlangganan layanan inti Lyricon di System UI</string>

@@ -152,7 +152,7 @@
     <string name="lyrics_provider_selection_summary">取得方法で「歌詞プロバイダー」を選んだときに使用します。</string>
     <string name="lyrics_provider_builtin">内蔵</string>
     <string name="lyrics_provider_builtin_summary">プレーヤーのフックと選択したオンライン歌詞ソース</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo（未対応）</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">再生中のメディアセッションで公開済みの lyricInfo を使用します</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">System UI の Lyricon コアサービスを購読します</string>

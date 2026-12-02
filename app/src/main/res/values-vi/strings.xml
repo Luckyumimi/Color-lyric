@@ -174,7 +174,7 @@
     <string name="lyrics_provider_selection_summary">Sử dụng khi phương thức lấy lời được đặt là Nguồn cung cấp lời.</string>
     <string name="lyrics_provider_builtin">Tích hợp sẵn</string>
     <string name="lyrics_provider_builtin_summary">Dùng hook trình phát và các nguồn lời trực tuyến đã chọn</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (Đang chờ hỗ trợ)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Dùng lyricInfo đã được phát hành trong phiên phương tiện hiện tại</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Đăng ký nhận lời từ dịch vụ Lyricon tích hợp trong SystemUI</string>

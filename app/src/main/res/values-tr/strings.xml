@@ -143,7 +143,7 @@
     <string name="lyrics_provider_selection_summary">Şarkı sözü sağlayıcısı edinme yöntemi seçildiğinde kullanılır.</string>
     <string name="lyrics_provider_builtin">Yerleşik</string>
     <string name="lyrics_provider_builtin_summary">Oynatıcı kancaları ve seçili çevrimiçi şarkı sözü kaynakları</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (henüz desteklenmiyor)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Etkin medya oturumunda sunulan lyricInfo bilgisini kullanır</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Sistem Arayüzü’ndeki Lyricon ana hizmetine abone olur</string>

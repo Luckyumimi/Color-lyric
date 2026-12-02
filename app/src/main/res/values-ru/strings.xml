@@ -143,7 +143,7 @@
     <string name="lyrics_provider_selection_summary">Используется, если выбран способ получения «Источник текстов песен».</string>
     <string name="lyrics_provider_builtin">Встроенный</string>
     <string name="lyrics_provider_builtin_summary">Хуки плееров и выбранные онлайн-источники текстов</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (пока не поддерживается)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Использует lyricInfo из активного медиасеанса</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Подключается к основному сервису Lyricon в системном интерфейсе</string>

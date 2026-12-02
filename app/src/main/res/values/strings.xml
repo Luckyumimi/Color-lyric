@@ -5,7 +5,7 @@
     <string name="lyrics_provider_selection_summary">Used when the acquisition method is Lyrics provider.</string>
     <string name="lyrics_provider_builtin">Built-in</string>
     <string name="lyrics_provider_builtin_summary">Player hooks and the selected online lyric sources</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (Pending support)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Use lyricInfo already published in the active media session</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Subscribe to the Lyricon core service in System UI</string>

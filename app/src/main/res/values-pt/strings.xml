@@ -143,7 +143,7 @@
     <string name="lyrics_provider_selection_summary">Usado quando o método de obtenção é «Fonte de letras».</string>
     <string name="lyrics_provider_builtin">Integrado</string>
     <string name="lyrics_provider_builtin_summary">Hooks do player e fontes de letras online selecionadas</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (em desenvolvimento)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Usa o lyricInfo já publicado na sessão de mídia ativa</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Assina o serviço principal Lyricon na interface do sistema</string>

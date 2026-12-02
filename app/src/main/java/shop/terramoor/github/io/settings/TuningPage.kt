@@ -2,6 +2,7 @@ package shop.terramoor.github.io.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -142,20 +144,6 @@ internal fun TuningPage(
                         title = stringResource(R.string.double_line_lyrics),
                         enabled = ready,
                     )
-                }
-                item {
-                    TactileSwitchPreference(
-                        title = stringResource(R.string.tuning_hdr_lyric_highlight),
-                        checked = settings.hdrLyricHighlight,
-                        enabled = ready,
-                        onCheckedChange = { app.set(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, it) },
-                    )
-                }
-                animatedPreferenceRows("hdrBrightnessOptions", settings.hdrLyricHighlight) {
-                    item(R.string.tuning_hdr_lyric_brightness) {
-                        slider(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, R.string.tuning_hdr_lyric_brightness,
-                            R.string.tuning_hdr_lyric_brightness_value, ready)
-                    }
                 }
                 item(R.string.lyric_alignment) {
                     TuningDropdown(
@@ -408,6 +396,20 @@ internal fun TuningPage(
                                 onCheckedChange = { app.set(CapsuleSettings.WORD_LIFT, it) },
                             )
                         }
+                        item {
+                            TactileSwitchPreference(
+                                title = stringResource(R.string.tuning_hdr_lyric_highlight),
+                                checked = settings.hdrLyricHighlight,
+                                enabled = ready && settings.wordLyrics,
+                                onCheckedChange = { app.set(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, it) },
+                            )
+                        }
+                        animatedPreferenceRows("hdrBrightnessOptions", settings.hdrLyricHighlight && settings.wordLyrics) {
+                            item(R.string.tuning_hdr_lyric_brightness) {
+                                slider(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, R.string.tuning_hdr_lyric_brightness,
+                                    R.string.tuning_hdr_lyric_brightness_value, ready && settings.wordLyrics)
+                            }
+                        }
                     }
                     item {
                         TactileSwitchPreference(
@@ -526,28 +528,35 @@ internal fun TuningSlider(
     val sliderMin = if (textureBrightness) 1f else range.first.toFloat()
     SliderPreference(
         title = stringResource(title),
-        valueText = if (option == CapsuleTuning.HDR_LYRIC_BRIGHTNESS) {
-            stringResource(format, value / 100f)
-        } else stringResource(format, value.coerceAtLeast(sliderMin.toInt())),
-        endActions = if (showReset) {
-            {
-                val colors = COUITheme.colorScheme
-                IconButton(
-                    onClick = onReset,
-                    enabled = canReset,
-                    backgroundColor = Color.Transparent,
-                    minWidth = 36.dp,
-                    minHeight = 36.dp,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_restore_rounded),
-                        contentDescription = stringResource(R.string.reset_slider, stringResource(title)),
-                        tint = if (canReset) colors.labelTertiary else colors.disabledNeutral,
-                        modifier = Modifier.size(20.dp),
-                    )
+        endActions = {
+            // Keep the title row the same size while the value crosses its default.
+            Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                if (showReset) {
+                    val colors = COUITheme.colorScheme
+                    IconButton(
+                        onClick = onReset,
+                        enabled = canReset,
+                        backgroundColor = Color.Transparent,
+                        minWidth = 28.dp,
+                        minHeight = 28.dp,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_restore_rounded),
+                            contentDescription = stringResource(R.string.reset_slider, stringResource(title)),
+                            tint = if (canReset) colors.labelTertiary else colors.disabledNeutral,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
-        } else null,
+            Text(
+                text = if (option == CapsuleTuning.HDR_LYRIC_BRIGHTNESS) {
+                    stringResource(format, value / 100f)
+                } else stringResource(format, value.coerceAtLeast(sliderMin.toInt())),
+                fontSize = COUITheme.textStyles.bodyS.fontSize,
+                color = if (enabled) COUITheme.colorScheme.labelSecondary else COUITheme.colorScheme.disabledNeutral,
+            )
+        },
         value = (if (continuousDelay) sliderValue else value.toFloat()).coerceAtLeast(sliderMin),
         valueRange = sliderMin..range.last.toFloat(),
         steps = if (textureBrightness || continuousDelay) 0 else ((range.last - range.first) / option.step - 1).coerceAtLeast(0),

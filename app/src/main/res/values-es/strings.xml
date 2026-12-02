@@ -143,7 +143,7 @@
     <string name="lyrics_provider_selection_summary">Se utiliza cuando el método de adquisición es el proveedor de letras.</string>
     <string name="lyrics_provider_builtin">Incorporado</string>
     <string name="lyrics_provider_builtin_summary">Ganchos del reproductor y las fuentes de letras en línea seleccionadas</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (Soporte pendiente)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Utilice lyricInfo ya publicado en la sesión de medios activa.</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Suscríbase al servicio principal Lyricon en System UI</string>

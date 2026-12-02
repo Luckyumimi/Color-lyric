@@ -143,7 +143,7 @@
     <string name="lyrics_provider_selection_summary">가져오기 방식으로 ‘가사 제공자’를 선택했을 때 사용합니다.</string>
     <string name="lyrics_provider_builtin">기본 제공</string>
     <string name="lyrics_provider_builtin_summary">플레이어 후크와 선택한 온라인 가사 소스</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (지원 예정)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">현재 미디어 세션에 이미 게시된 lyricInfo 사용</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">시스템 UI에서 Lyricon 핵심 서비스를 구독합니다</string>

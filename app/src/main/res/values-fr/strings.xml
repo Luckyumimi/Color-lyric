@@ -143,7 +143,7 @@
     <string name="lyrics_provider_selection_summary">Utilisé lorsque la méthode d\'acquisition est le fournisseur de paroles.</string>
     <string name="lyrics_provider_builtin">Intégré</string>
     <string name="lyrics_provider_builtin_summary">Crochets des joueurs et sources de paroles en ligne sélectionnées</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (support en attente)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Utiliser lyricInfo déjà publié dans la session média active</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Abonnez-vous au service principal Lyricon dans System UI</string>

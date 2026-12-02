@@ -143,7 +143,7 @@
     <string name="lyrics_provider_selection_summary">Wird verwendet, wenn die Erfassungsmethode „Lyrics Provider“ ist.</string>
     <string name="lyrics_provider_builtin">Eingebaut</string>
     <string name="lyrics_provider_builtin_summary">Player-Hooks und die ausgewählten Online-Lyric-Quellen</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (Ausstehende Unterstützung)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">Verwenden Sie lyricInfo, das bereits in der aktiven Mediensitzung veröffentlicht wurde</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">Abonnieren Sie den Lyricon-Kerndienst in System UI</string>

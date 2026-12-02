@@ -142,7 +142,7 @@
     <string name="lyrics_provider_selection_summary">इसका उपयोग तब किया जाता है जब अधिग्रहण विधि गीत प्रदाता हो।</string>
     <string name="lyrics_provider_builtin">में निर्मित</string>
     <string name="lyrics_provider_builtin_summary">प्लेयर हुक और चयनित ऑनलाइन गीत स्रोत</string>
-    <string name="lyrics_provider_lyricinfo">LyricInfo (लंबित समर्थन)</string>
+    <string name="lyrics_provider_lyricinfo">LyricInfo</string>
     <string name="lyrics_provider_lyricinfo_summary">सक्रिय मीडिया सत्र में पहले से प्रकाशित lyricInfo का उपयोग करें</string>
     <string name="lyrics_provider_lyricon">Lyricon</string>
     <string name="lyrics_provider_lyricon_summary">System UI में Lyricon कोर सेवा की सदस्यता लें</string>

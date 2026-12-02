@@ -69,6 +69,11 @@ internal object CapsuleBackup {
             // Older v17 backups and settings broadcasts do not contain the HDR slider.
             if (option in setOf(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, CapsuleTuning.LYRIC_DELAY) && !data.has(option.key)) return@associateWith option.default
             if (option == CapsuleTuning.LYRIC_DELAY) return@associateWith option.normalize(data.getInt(option.key))
+            // Backups created before the blur limit was lowered may contain values up to 24.
+            if (option == CapsuleTuning.BLUR) {
+                val value = (data.get(option.key) as? Int)?.takeIf { it in 0..24 } ?: error("Invalid tuning")
+                return@associateWith option.normalize(value)
+            }
             (data.get(option.key) as? Int)?.takeIf { it in option.range && option.normalize(it) == it }
                 ?: error("Invalid tuning")
         }
