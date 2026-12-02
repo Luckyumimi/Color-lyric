@@ -68,6 +68,19 @@ class LyricTimelineTest {
         assertNull(paused.delayTo(4800, 5000))
     }
 
+    @Test fun lyricDelayShiftsBoundariesAndRespectsPauseAndTrackEnd() {
+        val clock = PlaybackClock(2000, 1000, 1f, true, 6000, lyricDelayMs = 1000)
+        assertEquals(1000L, clock.position(1000))
+        assertEquals(1000L, clock.delayTo(clock.position(1000), 2000))
+        assertEquals(-1000L, clock.copy(basePositionMs = 0, moving = false).position(1000))
+        assertNull(clock.delayTo(5000, 5001))
+        val early = clock.copy(lyricDelayMs = -1000)
+        assertEquals(3000L, early.position(1000))
+        assertEquals(7000L, early.position(10000))
+        assertNull(early.delayTo(7000, 7001))
+        assertNull(early.copy(moving = false).delayTo(3000, 4000))
+    }
+
     @Test fun payloadTitleGuardsAgainstPreviousSong() {
         assertTrue(LyricPayload.titlesMatch("Ａ Song", "a  song", true))
         assertFalse(LyricPayload.titlesMatch("Next", "Previous", true))

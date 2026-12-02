@@ -345,7 +345,7 @@ internal class CapsuleRuntime(
             return
         }
         val presentation = LyricPresentation(timeline, settings)
-        val clock = watch.playbackClock()
+        val clock = watch.playbackClock().copy(lyricDelayMs = settings[CapsuleTuning.LYRIC_DELAY].toLong())
         val now = SystemClock.elapsedRealtime()
         val uptime = SystemClock.uptimeMillis()
         val position = clock.position(now)
@@ -1110,7 +1110,7 @@ internal class CapsuleRuntime(
                 else "Waiting for timed lyrics from the active session")
             return
         }
-        val clock = watch.playbackClock()
+        val clock = watch.playbackClock().copy(lyricDelayMs = settings[CapsuleTuning.LYRIC_DELAY].toLong())
         val now = SystemClock.elapsedRealtime()
         val uptime = SystemClock.uptimeMillis()
         val position = clock.position(now)

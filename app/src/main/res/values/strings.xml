@@ -392,4 +392,7 @@
     <string name="tuning_hdr_lyric_highlight_summary" tools:ignore="MissingTranslation">Boost the current lyric on HDR-capable displays when HDR headroom is available.</string>
     <string name="tuning_hdr_lyric_brightness" tools:ignore="MissingTranslation">HDR brightness</string>
     <string name="tuning_hdr_lyric_brightness_value" tools:ignore="MissingTranslation">%1$.1f×</string>
+    <string name="lyric_word_lift">Word lift</string>
+    <string name="lyric_delay">Lyrics delay</string>
+    <string name="lyric_delay_value">%1$d ms</string>
 </resources>

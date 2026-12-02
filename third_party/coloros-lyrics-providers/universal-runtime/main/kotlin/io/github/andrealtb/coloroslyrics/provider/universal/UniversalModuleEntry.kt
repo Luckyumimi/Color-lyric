@@ -74,6 +74,7 @@ class UniversalModuleEntry : XposedModule() {
         private const val PROVIDER_MODE_BUILTIN = "builtin"
         private const val PROVIDER_MODE_LYRICON = "lyricon"
         private const val PROVIDER_MODE_SUPER_LYRIC = "super_lyric"
+        private const val PROVIDER_MODE_LYRIC_INFO = "lyric_info"
         private const val PROVIDER_MODE_FILE_PATH = "/data/system/colorlyric_universal_provider_mode.txt"
     }
 
@@ -2235,6 +2236,7 @@ class UniversalModuleEntry : XposedModule() {
     private fun normalizeProviderMode(mode: String?): String = when (mode) {
         PROVIDER_MODE_SUPER_LYRIC -> PROVIDER_MODE_SUPER_LYRIC
         PROVIDER_MODE_LYRICON -> PROVIDER_MODE_LYRICON
+        PROVIDER_MODE_LYRIC_INFO -> PROVIDER_MODE_LYRIC_INFO
         else -> PROVIDER_MODE_BUILTIN
     }
 

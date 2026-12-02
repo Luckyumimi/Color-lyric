@@ -5,7 +5,7 @@ import shop.terramoor.github.io.R
 internal enum class LyricsProviderMode(val id: String, val title: Int, val selectable: Boolean = true) {
     BUILTIN("builtin", R.string.lyrics_hub_network),
     SUPER_LYRIC("super_lyric", R.string.lyrics_provider_superlyric),
-    LYRIC_INFO("lyric_info", R.string.lyrics_provider_lyricinfo, selectable = false),
+    LYRIC_INFO("lyric_info", R.string.lyrics_provider_lyricinfo),
     LYRICON("lyricon", R.string.lyrics_provider_lyricon);
 
     companion object {

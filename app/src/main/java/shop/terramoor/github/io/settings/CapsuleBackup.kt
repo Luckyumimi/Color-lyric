@@ -19,6 +19,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.SECOND_ROW_CONTENT, settings.secondRowContent.name)
             .put(CapsuleSettings.SWAP_TRANSLATION, settings.swapTranslation)
             .put(CapsuleSettings.WORD_LYRICS, settings.wordLyrics)
+            .put(CapsuleSettings.WORD_LIFT, settings.wordLift)
             .put(CapsuleSettings.LYRIC_BOLD, settings.lyricBold)
             .put(CapsuleSettings.JAPANESE_LYRIC_FONT, settings.japaneseLyricFont)
             .put(CapsuleSettings.CAMERA_WORD_AVOIDANCE, settings.cameraWordAvoidance)
@@ -66,7 +67,8 @@ internal object CapsuleBackup {
             if (version < option.since) return@associateWith option.default
             if (version < 3 && option == CapsuleTuning.ISLAND_WIDTH) return@associateWith 202 // Historical width for backups before v3.
             // Older v17 backups and settings broadcasts do not contain the HDR slider.
-            if (option == CapsuleTuning.HDR_LYRIC_BRIGHTNESS && !data.has(option.key)) return@associateWith option.default
+            if (option in setOf(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, CapsuleTuning.LYRIC_DELAY) && !data.has(option.key)) return@associateWith option.default
+            if (option == CapsuleTuning.LYRIC_DELAY) return@associateWith option.normalize(data.getInt(option.key))
             (data.get(option.key) as? Int)?.takeIf { it in option.range && option.normalize(it) == it }
                 ?: error("Invalid tuning")
         }
@@ -77,6 +79,7 @@ internal object CapsuleBackup {
             secondRowContent = SecondRowContent.valueOf(data.getString(CapsuleSettings.SECOND_ROW_CONTENT)),
             swapTranslation = if (version >= 12) flag(CapsuleSettings.SWAP_TRANSLATION) else false,
             wordLyrics = version >= 13 && flag(CapsuleSettings.WORD_LYRICS),
+            wordLift = data.opt(CapsuleSettings.WORD_LIFT) as? Boolean ?: true,
             lyricBold = version < 16 || flag(CapsuleSettings.LYRIC_BOLD),
             japaneseLyricFont = version >= 15 && flag(CapsuleSettings.JAPANESE_LYRIC_FONT),
             cameraWordAvoidance = version >= 13 && flag(CapsuleSettings.CAMERA_WORD_AVOIDANCE),
@@ -125,6 +128,7 @@ internal fun SharedPreferences.Editor.writeLyricSettings(settings: CapsuleSettin
     putString(CapsuleSettings.SECOND_ROW_CONTENT, settings.secondRowContent.name)
     putBoolean(CapsuleSettings.SWAP_TRANSLATION, settings.swapTranslation)
     putBoolean(CapsuleSettings.WORD_LYRICS, settings.wordLyrics)
+    putBoolean(CapsuleSettings.WORD_LIFT, settings.wordLift)
     putBoolean(CapsuleSettings.LYRIC_BOLD, settings.lyricBold)
     putBoolean(CapsuleSettings.JAPANESE_LYRIC_FONT, settings.japaneseLyricFont)
     putBoolean(CapsuleSettings.CAMERA_WORD_AVOIDANCE, settings.cameraWordAvoidance)

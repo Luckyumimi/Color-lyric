@@ -45,9 +45,9 @@ internal class CapsuleLyricStrip(
     var customTypeface: (Boolean, Boolean) -> Typeface? = { _, _ -> null }
     private val lyricTypeface = Typeface.create(Typeface.DEFAULT, 600, false)
     private val boldTypeface = Typeface.create(Typeface.DEFAULT, 700, false)
-    private val firstRow = Lane(density, rowUnsungOffsetPx = density)
+    private val firstRow = Lane(density, defaultUnsungOffsetPx = density)
     private val secondRow = Lane(density)
-    private val priorFirstRow = Lane(density, rowUnsungOffsetPx = density)
+    private val priorFirstRow = Lane(density, defaultUnsungOffsetPx = density)
     private val priorSecondRow = Lane(density)
     private var frame: LyricFrame? = null
     private var motion = LineMotion.UP
@@ -65,6 +65,8 @@ internal class CapsuleLyricStrip(
 
     fun update(frame: LyricFrame?, settings: CapsuleSettings, ink: LyricInk = LyricInk.WHITE) {
         this.frame = frame
+        firstRow.wordLiftEnabled = settings.wordLift
+        priorFirstRow.wordLiftEnabled = settings.wordLift
         motion = settings.motion
         lyricAlignment = settings.lyricAlignment
         trueFullScreen = settings.trueFullScreen
@@ -314,7 +316,9 @@ internal class CapsuleLyricStrip(
 
     private fun pairTop(center: Float, first: Lane, second: Lane) = center - (first.height + second.height) / 2f
 
-    private class Lane(density: Float, private val rowUnsungOffsetPx: Float = 0f) {
+    private class Lane(density: Float, private val defaultUnsungOffsetPx: Float = 0f) {
+        var wordLiftEnabled = true
+        private val rowUnsungOffsetPx: Float get() = if (wordLiftEnabled) defaultUnsungOffsetPx else 0f
         private val outerMask = OuterLyricMask()
         private val cameraBufferPx = CAMERA_FADE_RADIUS_DP * density
         private val wordSweep by lazy { WordHighlightSweep(WORD_SWEEP_FEATHER_DP * density) }

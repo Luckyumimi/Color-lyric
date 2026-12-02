@@ -38,8 +38,10 @@ internal object LyricPayload {
         val lyric = json.text("lyric")
         val raw = json.text("rawLyric")
         val ttml = json.text("ttml")
+        val translation = translationKeys.firstNotNullOfOrNull { json.text(it).takeIf(String::isNotBlank) }
+            ?: ttml.takeIf(String::isNotBlank)?.let { TtmlLyrics.translationLrc(it, Locale.getDefault()) }
         val timeline = Timeline.parse(lyric, raw,
-            translationKeys.firstNotNullOfOrNull { json.text(it).takeIf(String::isNotBlank) }.orEmpty(),
+            translation.orEmpty(),
             TtmlEnds.parse(ttml),
             TtmlWords.parse(ttml),
             titles = listOfNotNull(title, payloadTitle.takeIf(String::isNotBlank)),

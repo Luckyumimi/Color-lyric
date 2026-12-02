@@ -186,6 +186,9 @@ internal fun sourceName(id: String): String {
 internal fun BuiltinLyricsPage(
     modifier: Modifier,
     bottomClearance: Dp,
+    appState: TerraMoorApp.State,
+    app: TerraMoorApp,
+    pageVisible: Boolean,
     section: LyricsSection,
     navigationDepth: Int,
     navigate: (LyricsSection) -> Unit,
@@ -197,6 +200,10 @@ internal fun BuiltinLyricsPage(
     pageFrame: @Composable (LyricsSection, @Composable () -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = rememberCouiHaptic()
+    DisposableEffect(app, pageVisible, section) {
+        onDispose { if (pageVisible && section == LyricsSection.HOME) app.finishTuning() }
+    }
     val scope = rememberCoroutineScope()
     val snapshotState by BuiltinLyricsEvents.snapshot.collectAsState()
     val snapshot = snapshotState.fields
@@ -566,7 +573,9 @@ internal fun BuiltinLyricsPage(
                             HubNavigation(stringResource(R.string.lyrics_hub_view_all)) { navigate(LyricsSection.RECENT) }
                         }
                     }
-                    SettingsGroup(stringResource(R.string.lyrics_hub_manage)) {
+                }
+                SettingsGroup(stringResource(R.string.lyrics_hub_manage)) {
+                    if (settings.providerMode == LyricsProviderMode.BUILTIN) {
                         HubNavigation(stringResource(R.string.lyrics_hub_search)) {
                             openSearch(snapshot["title"].orEmpty().takeUnless { it == "(missing)" }.orEmpty(),
                                 snapshot["artist"].orEmpty().takeUnless { it == "(missing)" }.orEmpty(), currentDuration)
@@ -577,7 +586,23 @@ internal fun BuiltinLyricsPage(
                         HubNavigation(stringResource(R.string.lyrics_hub_players)) { navigate(LyricsSection.PLAYERS) }
                         HubDivider()
                         HubNavigation(stringResource(R.string.lyrics_hub_apple)) { reloadSettings(); navigate(LyricsSection.APPLE) }
+                        HubDivider()
                     }
+                    val option = CapsuleTuning.LYRIC_DELAY
+                    val ready = appState.connection == TerraMoorApp.Connection.READY
+                    val delay = appState.settings[option].coerceIn(option.range)
+                    TuningSlider(option, R.string.lyric_delay, R.string.lyric_delay_value, delay, option.range, ready,
+                        onChange = { next ->
+                            if (next != delay) {
+                                app.previewTuning(option, next)
+                                haptic(CouiHapticEffect.Strength)
+                            }
+                        },
+                        onFinish = app::finishTuning,
+                        canReset = ready,
+                        showReset = delay != option.default,
+                        onReset = { haptic(CouiHapticEffect.Strength); app.reset(option) },
+                    )
                 }
                 SettingsGroup(stringResource(R.string.lyrics_hub_settings)) {
                     HubNavigation(

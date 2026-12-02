@@ -272,6 +272,7 @@ internal data class PlaybackClock(
     val speed: Float,
     val moving: Boolean,
     val durationMs: Long,
+    val lyricDelayMs: Long = 0L,
 ) {
     fun position(nowMs: Long): Long {
         val elapsed = if (moving && speed.isFinite() && speed > 0 && updatedAtMs > 0) {
@@ -279,12 +280,12 @@ internal data class PlaybackClock(
         } else 0L
         val base = basePositionMs.coerceAtLeast(0)
         val projected = base + elapsed.coerceAtMost(Long.MAX_VALUE - base)
-        return if (durationMs > 0) projected.coerceAtMost(durationMs) else projected
+        return (if (durationMs > 0) projected.coerceAtMost(durationMs) else projected) - lyricDelayMs
     }
 
     fun delayTo(positionMs: Long, nextMs: Long): Long? {
         if (!moving || updatedAtMs <= 0 || !speed.isFinite() || speed <= 0 || nextMs <= positionMs) return null
-        if (durationMs > 0 && nextMs > durationMs) return null
+        if (durationMs > 0 && nextMs > durationMs - lyricDelayMs) return null
         return kotlin.math.ceil((nextMs - positionMs) / speed.toDouble()).toLong().coerceAtLeast(1)
     }
 }

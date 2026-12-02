@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -395,6 +399,16 @@ internal fun TuningPage(
                             enabled = ready,
                         )
                     }
+                    animatedPreferenceRows("wordLiftOptions", settings.wordLyrics) {
+                        item {
+                            TactileSwitchPreference(
+                                title = stringResource(R.string.lyric_word_lift),
+                                checked = settings.wordLift,
+                                enabled = ready,
+                                onCheckedChange = { app.set(CapsuleSettings.WORD_LIFT, it) },
+                            )
+                        }
+                    }
                     item {
                         TactileSwitchPreference(
                             checked = settings.introDots,
@@ -486,7 +500,7 @@ private fun AnimatedPreferenceRows(expanded: Boolean, content: CardListGroupScop
 }
 
 @Composable
-private fun TuningSlider(
+internal fun TuningSlider(
     option: CapsuleTuning,
     @StringRes title: Int,
     @StringRes format: Int,
@@ -500,6 +514,15 @@ private fun TuningSlider(
     onReset: () -> Unit,
 ) {
     val textureBrightness = option == CapsuleTuning.TEXTURE_BRIGHTNESS
+    val continuousDelay = option == CapsuleTuning.LYRIC_DELAY
+    var sliderValue by remember(option) { mutableFloatStateOf(value.toFloat()) }
+    var lastSent by remember(option) { mutableIntStateOf(value) }
+    LaunchedEffect(value, option) {
+        if (value != lastSent) {
+            sliderValue = value.toFloat()
+            lastSent = value
+        }
+    }
     val sliderMin = if (textureBrightness) 1f else range.first.toFloat()
     SliderPreference(
         title = stringResource(title),
@@ -525,15 +548,23 @@ private fun TuningSlider(
                 }
             }
         } else null,
-        value = value.toFloat().coerceAtLeast(sliderMin),
+        value = (if (continuousDelay) sliderValue else value.toFloat()).coerceAtLeast(sliderMin),
         valueRange = sliderMin..range.last.toFloat(),
-        steps = if (textureBrightness) 0 else ((range.last - range.first) / option.step - 1).coerceAtLeast(0),
-        showKeyPoints = option != CapsuleTuning.HDR_LYRIC_BRIGHTNESS,
+        steps = if (textureBrightness || continuousDelay) 0 else ((range.last - range.first) / option.step - 1).coerceAtLeast(0),
+        showKeyPoints = option != CapsuleTuning.HDR_LYRIC_BRIGHTNESS && option != CapsuleTuning.LYRIC_DELAY,
         keyPoints = if (textureBrightness) listOf(1f, 25f, 50f, 75f, 100f) else null,
         material = true,
         enabled = enabled,
-        onValueChange = { onChange(option.normalize(it.roundToInt()).coerceIn(range)) },
-        onValueChangeFinished = onFinish,
+        onValueChange = {
+            if (continuousDelay) sliderValue = it
+            val next = option.normalize(it.roundToInt()).coerceIn(range)
+            if (continuousDelay) lastSent = next
+            onChange(next)
+        },
+        onValueChangeFinished = {
+            if (continuousDelay) sliderValue = option.normalize(sliderValue.roundToInt()).toFloat()
+            onFinish()
+        },
         hapticEffect = SliderDefaults.SliderHapticEffect.None,
     )
 }

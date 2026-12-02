@@ -138,6 +138,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.DOUBLE_LINE -> current.copy(doubleLine = checked)
             CapsuleSettings.SWAP_TRANSLATION -> current.copy(swapTranslation = checked)
             CapsuleSettings.WORD_LYRICS -> current.copy(wordLyrics = checked)
+            CapsuleSettings.WORD_LIFT -> current.copy(wordLift = checked)
             CapsuleSettings.LYRIC_BOLD -> current.copy(lyricBold = checked)
             CapsuleSettings.JAPANESE_LYRIC_FONT -> current.copy(japaneseLyricFont = checked)
             CapsuleSettings.CAMERA_WORD_AVOIDANCE -> current.copy(cameraWordAvoidance = checked)

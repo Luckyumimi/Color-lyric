@@ -594,7 +594,7 @@ private fun SettingsPage(
                                         onChooseCustomFont, onClearCustomFont)
                                 }
                                 SettingsTab.SETTINGS -> BuiltinLyricsPage(
-                                    Modifier.fillMaxSize(), bottomClearance, lyricSection, lyricStack.size, ::openLyricSection,
+                                    Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab, lyricSection, lyricStack.size, ::openLyricSection,
                                     ::closeLyricSection, clearLyricCachePrompt, { clearLyricCachePrompt = false },
                                     cacheQuery.takeIf { cacheSearching }.orEmpty(), cacheSearchState,
                                     pageFrame = { section, content -> routeFrame(tab, section, content) },

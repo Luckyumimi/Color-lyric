@@ -18,11 +18,12 @@ internal enum class CapsuleTuning(
     TEXTURE_CONTRAST("texture_contrast", 0..200, 100, since = 11),
     TEXTURE_SATURATION("texture_saturation", 0..200, 200, since = 11),
     TEXTURE_BLUR("texture_blur", 0..100, 100, since = 11),
-    HDR_LYRIC_BRIGHTNESS("hdr_lyric_brightness", 100..400, 150, 10);
+    HDR_LYRIC_BRIGHTNESS("hdr_lyric_brightness", 100..400, 150, 10),
+    LYRIC_DELAY("lyric_delay_ms", -3000..3000, 0, 100);
 
     fun normalize(value: Int): Int {
         val bounded = value.coerceIn(range)
-        if (this != TINT_STRENGTH && this != HDR_LYRIC_BRIGHTNESS) return bounded
+        if (this != TINT_STRENGTH && this != HDR_LYRIC_BRIGHTNESS && this != LYRIC_DELAY) return bounded
         return range.first + ((bounded - range.first) / step.toDouble()).roundToInt() * step
     }
 }
@@ -60,6 +61,7 @@ internal data class CapsuleSettings(
     val secondRowContent: SecondRowContent = SecondRowContent.TRANSLATION,
     val swapTranslation: Boolean = false,
     val wordLyrics: Boolean = true,
+    val wordLift: Boolean = true,
     val lyricBold: Boolean = true,
     val japaneseLyricFont: Boolean = false,
     val customLyricFontId: String? = null,
@@ -108,6 +110,7 @@ internal data class CapsuleSettings(
         const val SECOND_ROW_CONTENT = "second_row_content"
         const val SWAP_TRANSLATION = "swap_translation"
         const val WORD_LYRICS = "word_lyrics"
+        const val WORD_LIFT = "word_lift"
         const val LYRIC_BOLD = "lyric_bold"
         const val JAPANESE_LYRIC_FONT = "japanese_lyric_font"
         const val CUSTOM_LYRIC_FONT_ID = "custom_lyric_font_id"
@@ -154,6 +157,7 @@ internal data class CapsuleSettings(
                 secondRowContent = prefs.enumValue(SECOND_ROW_CONTENT, defaults.secondRowContent),
                 swapTranslation = prefs.getBoolean(SWAP_TRANSLATION, defaults.swapTranslation),
                 wordLyrics = prefs.getBoolean(WORD_LYRICS, defaults.wordLyrics),
+                wordLift = prefs.getBoolean(WORD_LIFT, defaults.wordLift),
                 lyricBold = prefs.getBoolean(LYRIC_BOLD, defaults.lyricBold),
                 japaneseLyricFont = prefs.getBoolean(JAPANESE_LYRIC_FONT, defaults.japaneseLyricFont),
                 customLyricFontId = prefs.getString(CUSTOM_LYRIC_FONT_ID, null)?.takeIf(::isCustomFontId),

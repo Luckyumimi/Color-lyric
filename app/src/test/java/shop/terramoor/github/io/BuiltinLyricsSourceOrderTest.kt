@@ -118,8 +118,8 @@ class BuiltinLyricsSourceOrderTest {
     fun restoresSupportedExternalModesAndMigratesDisabledLyricInfo() {
         assertEquals(LyricsProviderMode.SUPER_LYRIC, LyricsProviderMode.fromId("super_lyric"))
         assertEquals(LyricsProviderMode.LYRICON, LyricsProviderMode.fromId("lyricon"))
-        assertEquals(LyricsProviderMode.BUILTIN, LyricsProviderMode.fromId("lyric_info"))
-        assertEquals(false, LyricsProviderMode.LYRIC_INFO.selectable)
+        assertEquals(LyricsProviderMode.LYRIC_INFO, LyricsProviderMode.fromId("lyric_info"))
+        assertEquals(true, LyricsProviderMode.LYRIC_INFO.selectable)
         assertEquals(LyricsProviderMode.BUILTIN, LyricsProviderMode.fromId(null))
     }
 }

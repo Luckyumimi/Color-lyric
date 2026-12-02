@@ -16,6 +16,25 @@ import shop.terramoor.github.io.settings.SecondRowContent
 import shop.terramoor.github.io.settings.parseNativeMediaPackageInput
 
 class CapsuleBackupTest {
+    @Test fun lyricTimingAndLiftSurviveBackupAndOldBackupsUseDefaults() {
+        val option = CapsuleTuning.LYRIC_DELAY
+        val settings = CapsuleSettings(wordLift = false).withTuning(mapOf(option to -1200))
+        val encoded = CapsuleBackup.encode(settings)
+        val restored = CapsuleBackup.decode(encoded.byteInputStream())
+        assertEquals(-1200, restored[option])
+        assertFalse(restored.wordLift)
+        val old = JSONObject(encoded)
+        old.getJSONObject("settings").remove(option.key)
+        old.getJSONObject("settings").remove(CapsuleSettings.WORD_LIFT)
+        val legacy = CapsuleBackup.decode(old.toString().byteInputStream())
+        assertEquals(0, legacy[option])
+        assertTrue(legacy.wordLift)
+        assertEquals(-3000, option.normalize(-5100))
+        assertEquals(3000, option.normalize(5100))
+        old.getJSONObject("settings").put(option.key, 5000)
+        assertEquals(3000, CapsuleBackup.decode(old.toString().byteInputStream())[option])
+    }
+
     @Test fun hdrBrightnessRoundsToTenthsAndSurvivesBackupRestore() {
         val option = CapsuleTuning.HDR_LYRIC_BRIGHTNESS
         assertEquals(150, CapsuleSettings()[option])

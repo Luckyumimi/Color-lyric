@@ -46,6 +46,24 @@ class LyricPresentationTest {
         assertEquals(LyricRows("原文", missingTranslationSingleLine = true), presentation.frameAt(3, 10000)?.rows)
     }
 
+    @Test fun lyricInfoUsesTtmlTranslationOnlyWhenSeparateTranslationIsMissing() {
+        val ttml = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
+                <body><div><p begin="00:00:01.000" end="00:00:03.000">First<span ttm:role="x-translation">Embedded</span></p></div></body>
+            </tt>
+        """.trimIndent()
+        val payload = JSONObject().put("lyric", "[00:01.00]First").put("ttml", ttml)
+            .put("translationLyric", " ")
+        fun displayedTranslation(): String? {
+            val timeline = checkNotNull(LyricPayload.parse(payload.toString(), null, false))
+            return LyricPresentation(timeline, CapsuleSettings(doubleLine = true, secondRowContent = SecondRowContent.TRANSLATION))
+                .frameAt(0, 3000L)?.rows?.second
+        }
+        assertEquals("Embedded", displayedTranslation())
+        payload.put("transLyric", "[00:01.00]Separate")
+        assertEquals("Separate", displayedTranslation())
+    }
+
     @Test fun ttmlUsesInlineReadingAndFillsOtherLinesFromTheHead() {
         val ttml = """
             <tt xmlns="http://www.w3.org/ns/ttml" xmlns:m="http://www.w3.org/ns/ttml#metadata" xmlns:i="http://music.apple.com/lyric-ttml-internal">
@@ -80,6 +98,18 @@ class LyricPresentationTest {
         val presentation = LyricPresentation(timeline, CapsuleSettings(secondRowContent = SecondRowContent.PRONUNCIATION))
         assertEquals("yume", presentation.frameAt(0, 5000)?.rows?.second)
         assertNull(presentation.frameAt(1, 5000)?.rows?.second)
+    }
+
+    @Test fun lyriconAcceptsLinesWithoutEndTimesAndRetainsTranslation() {
+        val song = Song(name = "Song", duration = 8000, lyrics = listOf(
+            RichLyricLine(begin = 1000, end = 0, text = "First", translation = "", secondary = "第一句"),
+            RichLyricLine(begin = 3000, end = 0, text = "Second", translation = "第二句"),
+        ))
+        val publication = checkNotNull(song.toPublication("com.salt.music"))
+        assertEquals(listOf(3000L, 8000L), publication.lines.map { it.end })
+        val encoded = checkNotNull(ColorOSLyricJsonEncoder.encode(publication.track, publication.lines, 1, publication.playerPackage))
+        val timeline = checkNotNull(LyricPayload.parse(encoded.jsonValue, "Song", false))
+        assertEquals(listOf("第一句", "第二句"), timeline.lines.map { it.translation })
     }
 
     @Test fun pronunciationCanKeepTwoRowsWithTheNextLyricWhenReadingIsMissing() {

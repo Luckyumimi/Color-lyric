@@ -9,9 +9,13 @@ internal fun Song.toPublication(playerPackage: String): ExternalLyricsPublicatio
     val title = name?.trim().orEmpty()
     val sourceLines = lyrics.orEmpty()
     if (title.isBlank() || sourceLines.isEmpty()) return null
-    val converted = sourceLines.mapNotNull { line ->
+    val converted = sourceLines.mapIndexedNotNull { index, line ->
         val text = line.text.orEmpty()
-        if (text.isBlank() || line.end <= line.begin) return@mapNotNull null
+        if (text.isBlank() || line.begin < 0L) return@mapIndexedNotNull null
+        val end = line.end.takeIf { it > line.begin }
+            ?: sourceLines.drop(index + 1).firstOrNull { it.begin > line.begin }?.begin
+            ?: duration.takeIf { it > line.begin }
+            ?: (line.begin + 3_000L)
         val words = line.words.orEmpty().mapNotNull { word ->
             val wordText = word.text.orEmpty()
             if (wordText.isEmpty() || word.end <= word.begin) null
@@ -19,11 +23,11 @@ internal fun Song.toPublication(playerPackage: String): ExternalLyricsPublicatio
         }
         RichLyricLine(
             begin = line.begin,
-            end = line.end,
-            duration = line.duration,
+            end = end,
+            duration = end - line.begin,
             text = text,
             words = words.takeIf { it.isNotEmpty() },
-            secondary = line.translation ?: line.secondary,
+            secondary = line.translation?.takeIf(String::isNotBlank) ?: line.secondary,
             pronunciation = line.roma,
             secondaryWords = line.translationWords.orEmpty().mapNotNull { word ->
                 val wordText = word.text.orEmpty()

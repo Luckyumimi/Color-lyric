@@ -391,4 +391,7 @@
     <string name="tuning_hdr_lyric_highlight_summary">屏幕支持 HDR 且有亮度余量时，增强当前歌词的高亮亮度。</string>
     <string name="tuning_hdr_lyric_brightness">HDR 亮度</string>
     <string name="tuning_hdr_lyric_brightness_value">%1$.1f×</string>
+    <string name="lyric_word_lift">逐字上浮</string>
+    <string name="lyric_delay">歌词延迟</string>
+    <string name="lyric_delay_value">%1$d 毫秒</string>
 </resources>
