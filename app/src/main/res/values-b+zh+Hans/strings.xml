@@ -16,6 +16,9 @@
     <string name="lyrics_hub_mode">获取方式</string>
     <string name="lyrics_hub_direct">播放器直取</string>
     <string name="lyrics_hub_network">联网搜索</string>
+    <string name="lyrics_source_qq">QQ 音乐</string>
+    <string name="lyrics_source_netease">网易云音乐</string>
+    <string name="lyrics_source_kugou">酷狗音乐</string>
     <string name="lyrics_hub_provider_mode">歌词提供者</string>
     <string name="lyrics_hub_direct_summary">优先使用播放器歌词，获取失败时搜索歌词</string>
     <string name="lyrics_hub_network_summary">按歌词源顺序搜索歌名、歌手和时长</string>

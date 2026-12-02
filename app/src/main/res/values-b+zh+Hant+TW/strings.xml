@@ -24,6 +24,9 @@
     <string name="lyrics_hub_mode">獲取方式</string>
     <string name="lyrics_hub_direct">播放器直取</string>
     <string name="lyrics_hub_network">聯網搜索</string>
+    <string name="lyrics_source_qq">QQ 音樂</string>
+    <string name="lyrics_source_netease">網易雲音樂</string>
+    <string name="lyrics_source_kugou">酷狗音樂</string>
     <string name="lyrics_hub_provider_mode">歌詞提供者</string>
     <string name="lyrics_hub_direct_summary">優先使用播放器歌詞，獲取失敗時搜索歌詞</string>
     <string name="lyrics_hub_network_summary">按歌詞源順序搜索歌名、歌手和時長</string>

@@ -169,12 +169,17 @@ private val knownPlayers = linkedMapOf(
     "com.lxwalnut.music.mobile" to "LX Music (Walnut)",
 )
 
-internal fun sourceName(id: String): String = when (id) {
-    "QQ" -> "QQ 音乐"
-    "NETEASE" -> "网易云音乐"
-    "KUGOU" -> "酷狗音乐"
-    "APPLE_MUSIC" -> "Apple Music"
-    else -> LyricsSourceAggregator.SourceId.entries.firstOrNull { it.name == id }?.label ?: id
+/** Display name of a lyric source, from its id (`QQ`) or its internal label (`QQ音乐`). */
+@Composable
+internal fun sourceName(id: String): String {
+    val source = LyricsSourceAggregator.SourceId.entries.firstOrNull { it.name == id || it.label == id }
+    return when (source) {
+        LyricsSourceAggregator.SourceId.QQ -> stringResource(R.string.lyrics_source_qq)
+        LyricsSourceAggregator.SourceId.NETEASE -> stringResource(R.string.lyrics_source_netease)
+        LyricsSourceAggregator.SourceId.KUGOU -> stringResource(R.string.lyrics_source_kugou)
+        null -> id
+        else -> source.label
+    }
 }
 
 @Composable
