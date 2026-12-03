@@ -37,7 +37,8 @@ internal enum class LineMotion {
             if (value == "DOWN") UP else entries.firstOrNull { it.name == value }
     }
 }
-internal enum class NoLyricsMode { EMPTY, TRACK }
+/** [NATIVE] hands the capsule back to the system when a track still has no timed lyrics after a short wait. */
+internal enum class NoLyricsMode { EMPTY, TRACK, NATIVE }
 internal enum class PauseBehavior { KEEP_CURRENT, RESTORE_NATIVE }
 internal enum class SecondRowContent { TRANSLATION, LYRIC, PRONUNCIATION }
 internal enum class LyricSwitchMode { AFTER_END, AT_NEXT_START }

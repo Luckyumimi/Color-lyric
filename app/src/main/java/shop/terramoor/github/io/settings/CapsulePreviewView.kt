@@ -116,7 +116,7 @@ internal class CapsulePreviewView(context: Context) : View(context) {
         if (activeFrame != index) {
             activeFrame = index
             val frame = if (lyrics == null) {
-                language.trackInfo(resources).takeIf { settings.noLyricsMode == NoLyricsMode.TRACK }
+                language.trackInfo(resources).takeIf { settings.noLyricsMode != NoLyricsMode.EMPTY }
             } else {
                 val trackRows = { language.sampleTrack(resources) }
                 val timed = lyrics.introAt(position, trackRows) ?: lyrics.frameAt(index, duration, trackRows)
