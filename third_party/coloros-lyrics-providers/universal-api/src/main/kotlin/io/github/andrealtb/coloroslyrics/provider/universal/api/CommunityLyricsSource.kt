@@ -34,20 +34,40 @@ internal class CommunityLyricsSource(
         val rows = search(if (id == LyricsSourceAggregator.SourceId.AMLL) query.title else term)
         val candidates = rows.mapNotNull { row ->
             if (row.artist.isBlank()) return@mapNotNull null
-            if (query.durationMs != null && row.durationMs > 0 &&
-                kotlin.math.abs(query.durationMs - row.durationMs) > 6_000) return@mapNotNull null
-            val score = SongMatchScorer.calculate(query.title, query.artist, query.durationMs?.takeIf { row.durationMs > 0 },
-                row.title, row.artist, row.durationMs.takeIf { it > 0 })
+            val gap = if (query.durationMs != null && row.durationMs > 0) row.durationMs - query.durationMs else 0L
+            if (gap < -DURATION_TOLERANCE_MS || gap > LISTED_SILENCE_LIMIT_MS) return@mapNotNull null
+            // A listed length can include trailing silence. Such rows are scored without the length
+            // and must prove it from the lyric file before they are used.
+            val unverified = gap > DURATION_TOLERANCE_MS
+            val score = SongMatchScorer.calculate(query.title, query.artist,
+                query.durationMs?.takeIf { row.durationMs > 0 && !unverified },
+                row.title, row.artist, row.durationMs.takeIf { it > 0 && !unverified })
             if (score < 0.82) return@mapNotNull null
             val sameAlbum = !query.album.isNullOrBlank() && normalized(query.album) == normalized(row.album)
-            row to (score + if (sameAlbum) 0.04 else 0.0)
-        }.sortedByDescending { it.second }
-        val best = candidates.firstOrNull() ?: return null
-        val runnerUp = candidates.getOrNull(1)
-        if (runnerUp != null && best.second - runnerUp.second < 0.015 &&
-            (best.first.durationMs != runnerUp.first.durationMs ||
-                normalized(best.first.album) != normalized(runnerUp.first.album))) return null
-        return fetchLyricByCandidate(best.first)
+            Ranked(row, score + if (sameAlbum) 0.04 else 0.0, unverified)
+        }.sortedByDescending { it.score }
+        var pool = candidates
+        while (pool.isNotEmpty()) {
+            val best = pool.first()
+            val runnerUp = pool.getOrNull(1)
+            if (runnerUp != null && best.score - runnerUp.score < 0.015 &&
+                (best.row.durationMs != runnerUp.row.durationMs ||
+                    normalized(best.row.album) != normalized(runnerUp.row.album))) return null
+            if (!best.unverified) return fetchLyricByCandidate(best.row)
+            fetchLyricByCandidate(best.row)?.takeIf { fitsTrack(it, query.durationMs) }?.let { return it }
+            pool = pool.drop(1)
+        }
+        return null
+    }
+
+    private class Ranked(val row: SearchCandidate, val score: Double, val unverified: Boolean)
+
+    /** True when the TTML states a length that fits the track and its lyrics start before the track ends. */
+    private fun fitsTrack(result: LyricResult, durationMs: Long?): Boolean {
+        if (durationMs == null) return false
+        val stated = result.ttml?.let(BODY_DURATION::find)?.groupValues?.get(1)?.let(TtmlLyrics::parseTime) ?: return false
+        val lastStart = StructuredLyrics.parseLrc(result.lyric).maxOfOrNull { it.startMs } ?: return false
+        return kotlin.math.abs(stated - durationMs) <= DURATION_TOLERANCE_MS && lastStart < durationMs
     }
 
     override fun searchCandidates(query: String): List<SearchCandidate> = search(query.trim())
@@ -209,6 +229,9 @@ internal class CommunityLyricsSource(
     }
 
     private companion object {
+        const val DURATION_TOLERANCE_MS = 6_000L
+        const val LISTED_SILENCE_LIMIT_MS = 30_000L
+        val BODY_DURATION = Regex("""<body\b[^>]*?\sdur="([^"]+)"""")
         val JSON = "application/json".toMediaType()
         val KEY = Regex("[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
         val ISRC = Regex("[A-Z]{2}[A-Z0-9]{3}[0-9]{7}")

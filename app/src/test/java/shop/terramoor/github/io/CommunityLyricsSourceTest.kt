@@ -74,6 +74,40 @@ class CommunityLyricsSourceTest {
         assertEquals(listOf("/search.json", "/search.json", "/s/USQX91300108.ttml", "/s/USQX91300108.lrc"), paths)
     }
 
+    @Test
+    fun redUsesLongerListingWhenItsLyricsStateTheTrackLength() {
+        // lrc.red lists the explicit recording with trailing silence (3:55); its TTML states 3:39.
+        val paths = mutableListOf<String>()
+        val aggregator = aggregator { path ->
+            paths += path
+            when (path) {
+                "/search.json" -> 200 to CAKE_SEARCH
+                "/s/USUM71514637.ttml" -> 200 to ttml("3:39.196", "3:31.036")
+                "/s/USUM71514636.ttml" -> 200 to ttml("3:39.142", "3:28.444")
+                else -> error(path)
+            }
+        }
+        val lyric = aggregator.source(SourceId.LRC_RED)
+            .fetchLyrics(TrackQuery("Cake By The Ocean", "DNCE", "DNCE", durationMs = 219_146))
+        assertEquals("USUM71514637", lyric?.sourceTrackId)
+        assertEquals(listOf("/search.json", "/s/USUM71514637.ttml"), paths)
+    }
+
+    @Test
+    fun redSkipsLongerListingWhenItsLyricsAreLongerToo() {
+        val aggregator = aggregator { path ->
+            when (path) {
+                "/search.json" -> 200 to CAKE_SEARCH
+                "/s/USUM71514637.ttml" -> 200 to ttml("3:54.920", "3:50.000")
+                "/s/USUM71514636.ttml" -> 200 to ttml("3:39.142", "3:28.444")
+                else -> error(path)
+            }
+        }
+        val lyric = aggregator.source(SourceId.LRC_RED)
+            .fetchLyrics(TrackQuery("Cake By The Ocean", "DNCE", "DNCE", durationMs = 219_146))
+        assertEquals("USUM71514636", lyric?.sourceTrackId)
+    }
+
     private fun aggregator(fixture: (String) -> Pair<Int, String>): LyricsSourceAggregator = LyricsSourceAggregator(
         client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
@@ -82,4 +116,16 @@ class CommunityLyricsSourceTest {
                 .message("fixture").body(body.toResponseBody()).build()
         }.build(),
     )
+
+    private companion object {
+        val CAKE_SEARCH = """{"hits":[
+            {"isrc":"USUM71514637","title":"Cake By The Ocean","artist":"DNCE","album":"DNCE","duration":234.92},
+            {"isrc":"USUM71514636","title":"Cake By the Ocean (クリーン・ヴァージョン)","artist":"DNCE","album":"DNCE","duration":218.44},
+            {"isrc":"USUM71608951","title":"Cake By The Ocean (Live)","artist":"DNCE","album":"DNCE","duration":292.76}]}"""
+
+        fun ttml(length: String, lastLine: String) =
+            """<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xml:lang="en">""" +
+                """<body dur="$length"><div><p begin="0:08.275" end="0:08.835">Oh, no</p>""" +
+                """<p begin="$lastLine" end="3:33.496">We'll eat cake by the ocean</p></div></body></tt>"""
+    }
 }

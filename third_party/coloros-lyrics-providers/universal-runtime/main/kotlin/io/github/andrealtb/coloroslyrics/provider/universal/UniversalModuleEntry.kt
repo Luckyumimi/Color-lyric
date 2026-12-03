@@ -1115,8 +1115,9 @@ class UniversalModuleEntry : XposedModule() {
             val lock = lockField?.get(record) ?: record
             val bytes = synchronized(lock) {
                 if (providerMode != PROVIDER_MODE_BUILTIN || !isCurrentSession(record, session)) return@synchronized 0
-                val realJson = realLyricsByPackage["$ownerPackage|$gen"]
-                if (realJson.isNullOrBlank() || NoLyricPolicy.isRetryableMiss(realJson)) return@synchronized 0
+                val stored = realLyricsByPackage["$ownerPackage|$gen"]
+                if (stored.isNullOrBlank() || NoLyricPolicy.isRetryableMiss(stored)) return@synchronized 0
+                val realJson = UniversalMetadataOverlayPolicy.forTrack(stored, session.descriptor.title, session.descriptor.artist)
                 val current = metadataField?.get(record) as? MediaMetadata ?: return@synchronized 0
                 val existing = current.getString("lyricInfo")
                 if (existing == realJson || UniversalMetadataOverlayPolicy.shouldPreserveExisting(existing, force) && existing != nativeLyricsByTrack["$ownerPackage|$gen"]) return@synchronized 0
