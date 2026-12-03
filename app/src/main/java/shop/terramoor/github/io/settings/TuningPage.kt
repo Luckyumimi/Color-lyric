@@ -439,7 +439,8 @@ internal fun TuningPage(
                     item {
                         TuningDropdown(
                             title = stringResource(R.string.section_no_lyrics),
-                            items = listOf(stringResource(R.string.no_lyrics_empty), stringResource(R.string.no_lyrics_track)),
+                            items = listOf(stringResource(R.string.no_lyrics_empty), stringResource(R.string.no_lyrics_track),
+                                stringResource(R.string.pause_restore_native)),
                             selectedIndex = NoLyricsMode.entries.indexOf(settings.noLyricsMode),
                             enabled = ready,
                             onSelectedIndexChange = { app.setNoLyrics(NoLyricsMode.entries[it]) },

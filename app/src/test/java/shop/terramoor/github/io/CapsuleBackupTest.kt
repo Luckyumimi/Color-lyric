@@ -11,6 +11,7 @@ import shop.terramoor.github.io.settings.CapsuleTuning
 import shop.terramoor.github.io.settings.LineMotion
 import shop.terramoor.github.io.settings.LyricTintMode
 import shop.terramoor.github.io.settings.MissingTranslationMode
+import shop.terramoor.github.io.settings.NoLyricsMode
 import shop.terramoor.github.io.settings.PauseBehavior
 import shop.terramoor.github.io.settings.SecondRowContent
 import shop.terramoor.github.io.settings.parseNativeMediaPackageInput
@@ -56,6 +57,11 @@ class CapsuleBackupTest {
         val old = JSONObject(encoded)
         old.getJSONObject("settings").remove(CapsuleSettings.HDR_LYRIC_HIGHLIGHT)
         assertFalse(CapsuleBackup.decode(old.toString().byteInputStream()).hdrLyricHighlight)
+    }
+
+    @Test fun restoreDefaultWithoutLyricsSurvivesBackupRestore() {
+        val settings = CapsuleSettings(noLyricsMode = NoLyricsMode.NATIVE)
+        assertEquals(NoLyricsMode.NATIVE, CapsuleBackup.decode(CapsuleBackup.encode(settings).byteInputStream()).noLyricsMode)
     }
 
     @Test fun nativeMediaPackageInputAcceptsMultipleSeparatorsAndDeduplicates() {
