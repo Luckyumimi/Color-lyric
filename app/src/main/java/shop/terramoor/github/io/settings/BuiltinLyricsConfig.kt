@@ -146,6 +146,7 @@ internal object BuiltinLyricsConfig {
             putExtra("ai_lyrics_config", readAi(context).encode())
             putExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_ENABLED, prefs.getBoolean(UniversalSettingsConstants.KEY_AUTO_TRANSLATE, false))
             putExtra(UniversalSnapshotStore.EXTRA_AUTO_TRANSLATE_LANG, prefs.getString(UniversalSettingsConstants.KEY_AUTO_TRANSLATE_LANG, "auto") ?: "auto")
+            putExtra("prefer_word_timed", prefs.getBoolean("prefer_word_timed", true))
             putExtra(UniversalSnapshotStore.EXTRA_WORD_TIMING_ENABLED, UniversalSettingsConstants.WORD_TIMING_ENABLED)
             putExtra(UniversalSnapshotStore.EXTRA_CLOCK_LINE_FALLBACK_ENABLED, UniversalSettingsConstants.CLOCK_LINE_FALLBACK_ENABLED)
             putExtra(UniversalSnapshotStore.EXTRA_RAW_LYRIC_ENABLED, UniversalSettingsConstants.RAW_LYRIC_ENABLED)

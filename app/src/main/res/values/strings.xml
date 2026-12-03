@@ -210,6 +210,7 @@
     <string name="show_cover">Show cover art</string>
     <string name="show_waveform">Show audio bars</string>
     <string name="section_lyric_behavior">Lyric behavior</string>
+    <string name="lyric_word_search_summary">Automatically searches available sources for word-timed lyrics.</string>
     <string name="lyric_word_highlight">Word-by-word lyrics</string>
     <string name="lyric_camera_word_avoidance">Keep lyrics whole beside the front camera (experimental)</string>
     <string name="lyric_japanese_font" tools:ignore="MissingTranslation">Use Japanese glyphs for Japanese lyrics</string>

@@ -140,6 +140,9 @@ class UniversalModuleEntry : XposedModule() {
     @Volatile private var superLyricDelivery = "waiting_for_lyrics"
     @Volatile
     private var providerMode: String = loadProviderMode()
+    @Volatile private var preferWordTimed = runCatching {
+        android.util.AtomicFile(java.io.File("/data/system/colorlyric_prefer_word_timed")).readFully().decodeToString() == "true"
+    }.getOrDefault(true)
     @Volatile private var externalNetworkFallback = runCatching {
         externalFallbackSettingsFile().readFully().decodeToString() == "true"
     }.getOrDefault(false)
@@ -1274,6 +1277,8 @@ class UniversalModuleEntry : XposedModule() {
                                     val requestedFallback = intent.getBooleanExtra(
                                         UniversalSnapshotStore.EXTRA_EXTERNAL_NETWORK_FALLBACK, externalNetworkFallback,
                                     )
+                                    val requestedWordPreference = intent.getBooleanExtra("prefer_word_timed", preferWordTimed)
+                                    val wordPreferenceChanged = requestedWordPreference != preferWordTimed
                                     val fallbackChanged = requestedFallback != externalNetworkFallback
                                     val priorityChanged = priority != sourcePriority
                                     val incomingAi = intent.getStringExtra("ai_lyrics_config")
@@ -1295,7 +1300,8 @@ class UniversalModuleEntry : XposedModule() {
                                             providerMode = requestedProviderMode
                                         }
                                         externalNetworkFallback = requestedFallback
-                                        if (priorityChanged || providerChanged || (fallbackChanged && providerMode != PROVIDER_MODE_BUILTIN)) {
+                                        preferWordTimed = requestedWordPreference
+                                        if (priorityChanged || providerChanged || wordPreferenceChanged || (fallbackChanged && providerMode != PROVIDER_MODE_BUILTIN)) {
                                             searchConfigRevision.incrementAndGet()
                                         }
                                         if (fallbackChanged && !requestedFallback) {
@@ -1310,6 +1316,9 @@ class UniversalModuleEntry : XposedModule() {
                                         if (autoTranslateChanged) persistAutoTranslateEnabled(autoTranslate)
                                         if (autoTranslateLangChanged) persistAutoTranslateLang(requestedAutoTranslateLang)
                                         if (providerChanged) persistProviderMode(requestedProviderMode)
+                                        if (wordPreferenceChanged) runCatching {
+                                            writeAiFile(android.util.AtomicFile(java.io.File("/data/system/colorlyric_prefer_word_timed")), requestedWordPreference.toString())
+                                        }
                                         if (fallbackChanged) runCatching {
                                             writeAiFile(externalFallbackSettingsFile(), requestedFallback.toString())
                                         }
@@ -1323,10 +1332,10 @@ class UniversalModuleEntry : XposedModule() {
                                     }
                                     io.github.andrealtb.coloroslyrics.provider.runtimediagnostics.ProviderRuntimeDiagnostics.configConsumed(
                                         debugEnabled, runCatching { intent.getLongExtra(UniversalSnapshotStore.EXTRA_CONFIG_REVISION, -1L) }.getOrDefault(-1L), "CONSUMED")
-                                    if (priorityChanged || providerChanged) {
+                                    if (priorityChanged || providerChanged || wordPreferenceChanged) {
                                         retryMissedTracks()
                                     }
-                                    if ((priorityChanged || providerChanged || fallbackChanged) &&
+                                    if ((priorityChanged || providerChanged || fallbackChanged || wordPreferenceChanged) &&
                                         externalNetworkFallback && providerMode != PROVIDER_MODE_BUILTIN
                                     ) {
                                         fallbackAttempts.clear()
@@ -2028,7 +2037,13 @@ class UniversalModuleEntry : XposedModule() {
         val record = activeRecords[track.sessionInstanceId] ?: return false
         val metadata = cachedMetadataField?.get(record) as? MediaMetadata ?: return false
         val metadataKey = LyricPayload.metadataKey(fallback.mode == PROVIDER_MODE_SUPER_LYRIC)
-        return !isTimedHostLyric(metadata.getString(metadataKey), selected.title, selected.artist)
+        val current = metadata.getString(metadataKey)
+        val ownFallback = externalOverlays[track.sessionInstanceId]?.takeIf {
+            it.fallback && it.trackKey == fallback.trackKey && it.publishedLyricInfo == current
+        }
+        if (ownFallback != null) return true
+        if (fallback.applied) return false
+        return !isTimedHostLyric(current, selected.title, selected.artist)
     }
 
     private fun applyExternalFallback(fallback: ExternalFallback, json: String): UniversalLyricPayloadPolicy.Result {
@@ -2052,9 +2067,12 @@ class UniversalModuleEntry : XposedModule() {
                 if (MetadataParcelGuard.assessSizes(payload.length, MetadataParcelGuard.measureParcelBytes(candidate)) !=
                     MetadataParcelGuard.Result.SAFE) return@recordLock false
                 metadataField.set(record, candidate)
+                val prior = externalOverlays[track.sessionInstanceId]?.takeIf {
+                    it.fallback && it.trackKey == fallback.trackKey && it.publishedLyricInfo == metadata.getString(metadataKey)
+                }
                 externalOverlays[track.sessionInstanceId] = ExternalOverlayState(
                     track.ownerPackage, track.sessionInstanceId, fallback.trackKey, metadataKey,
-                    metadata.getString(metadataKey), payload, fallback = true,
+                    if (prior != null) prior.originalLyricInfo else metadata.getString(metadataKey), payload, fallback = true,
                 )
                 realLyricsByPackage[fallback.trackKey] = payload
                 true
@@ -2170,6 +2188,7 @@ class UniversalModuleEntry : XposedModule() {
                         UniversalDiagnostics.cacheLookup("manual", generation, hit = false, noLyric = false)
 
                         val cached = loadCachedLyric(title, artist, album, durationMs, searchPolicy)
+                        var retainedLine = false
                         // A legacy automatic miss is retried instead of being replayed forever.
                         if (!cached.isNullOrBlank() && UniversalCacheSourcePolicy.canUse(cached, directMode = false) &&
                             !NoLyricPolicy.isRetryableMiss(cached)) {
@@ -2183,9 +2202,17 @@ class UniversalModuleEntry : XposedModule() {
                             }
                             val updated = updateGeneration(cached, generation, ownerPackage)
                             applyResult(cached)
-                            fetchBackoffUntil.remove(fetchKey)
                             UniversalDiagnostics.fetchFinished(ownerPackage, generation, "auto-cache", updated.length)
-                            return@execute
+                            val cachedPayload = runCatching { JSONObject(cached) }.getOrNull()
+                            val cachedWordTimed = cachedPayload?.let {
+                                io.github.andrealtb.coloroslyrics.provider.universal.api.WordTimedLyricConverter.hasRealWordTiming(
+                                    it.optString("rawLyric").ifBlank { it.optString("lyric") })
+                            } == true
+                            if (!preferWordTimed || cachedWordTimed) {
+                                fetchBackoffUntil.remove(fetchKey)
+                                return@execute
+                            }
+                            retainedLine = true
                         }
                         UniversalDiagnostics.cacheLookup("auto", generation, hit = false, noLyric = false)
 
@@ -2206,19 +2233,7 @@ class UniversalModuleEntry : XposedModule() {
                             generation = generation
                         )
                         if (!lookupIsCurrent()) return@execute
-                        val report = aggregator.fetchFirst(query, searchPolicy.sources,
-                            preferTtml = searchPolicy.ttmlFirst, shouldContinue = ::lookupIsCurrent)
-                        if (!lookupIsCurrent()) return@execute
-                        failed = report.transientFailure
-                        val result = report.result
-                        val instrumental = result != null && io.github.andrealtb.coloroslyrics.provider.universal.api.SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)
-                        val usable = result != null && result.lyric.isNotBlank() && !instrumental
-                        val outcome = NoLyricPolicy.decide(
-                            hasUsableLyric = usable,
-                            instrumental = instrumental,
-                            transientFailure = report.transientFailure && !usable
-                        )
-                        if (outcome == NoLyricPolicy.Outcome.PUBLISH_LYRICS && result != null) {
+                        fun encodeResult(result: io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult): String {
                             val plainLyric = UniversalLyricPayloadPolicy.stripWordTiming(result.lyric)
                             val alignedTranslation = run {
                                 val primary = io.github.andrealtb.coloroslyrics.provider.universal.api.StructuredLyrics.parseLrc(plainLyric)
@@ -2239,7 +2254,10 @@ class UniversalModuleEntry : XposedModule() {
                                 put("id", "")
                                 put("noLyric", false)
                                 put("lyric", plainLyric)
-                                if (!result.rawLyric.isNullOrBlank()) {
+                                val timedSource = result.rawLyric ?: result.lyric
+                                if (io.github.andrealtb.coloroslyrics.provider.universal.api.WordTimedLyricConverter.hasRealWordTiming(timedSource)) {
+                                    put("rawLyric", timedSource)
+                                } else if (!result.rawLyric.isNullOrBlank()) {
                                     put("rawLyric", result.rawLyric)
                                 }
                                 UniversalLyricPayloadPolicy.putTtmlAndFormat(this, result)
@@ -2258,28 +2276,47 @@ class UniversalModuleEntry : XposedModule() {
                                 put("sessionGeneration", generation)
                                 put("remark", "[ColorLyricBuiltin]")
                             }.toString()
-                            val json = baseJson
+                            return baseJson
 
-                            if (!lookupIsCurrent()) return@execute
-                            trackPayloads.withLock {
-                                if (lookupIsCurrent() && !trackPayloads.isManual(fetchKey) &&
-                                    loadManualBinding(title, artist, album, durationMs) == null) {
-                                    UniversalLyricCache.put(title, artist, json, versioned = true, generation = cacheGeneration)
+                        }
+                        fun publishCandidate(result: io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult) {
+                            if (!lookupIsCurrent()) return
+                            val json = encodeResult(result)
+                            synchronized(externalProviderLock) {
+                                trackPayloads.withLock {
+                                    if (lookupIsCurrent() && !trackPayloads.isManual("$ownerPackage|$generation") &&
+                                        loadManualBinding(title, artist, album, durationMs) == null) {
+                                        UniversalLyricCache.put(title, artist, json, versioned = true, generation = cacheGeneration)
+                                        if (lookupIsCurrent()) applyResult(json)
+                                    }
                                 }
                             }
-                            val published = applyResult(json)
+                        }
+                        val report = aggregator.fetchFirst(query, searchPolicy.sources,
+                            preferTtml = searchPolicy.ttmlFirst, shouldContinue = ::lookupIsCurrent,
+                            preferWordTimed = preferWordTimed, onFirstLine = { first ->
+                                if (!retainedLine && lookupIsCurrent()) {
+                                    publishCandidate(first)
+                                    retainedLine = true
+                                }
+                            })
+                        if (!lookupIsCurrent()) return@execute
+                        failed = report.transientFailure
+                        val result = report.result
+                        val instrumental = result != null && io.github.andrealtb.coloroslyrics.provider.universal.api.SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)
+                        val usable = result != null && result.lyric.isNotBlank() && !instrumental
+                        val outcome = NoLyricPolicy.decide(
+                            hasUsableLyric = usable,
+                            instrumental = instrumental,
+                            transientFailure = report.transientFailure && !usable
+                        )
+                        if (outcome == NoLyricPolicy.Outcome.PUBLISH_LYRICS && result != null) {
+                            val isWordTimed = io.github.andrealtb.coloroslyrics.provider.universal.api.WordTimedLyricConverter
+                                .hasRealWordTiming(result.rawLyric ?: result.lyric)
+                            if (!retainedLine || isWordTimed) publishCandidate(result)
                             fetchBackoffUntil.remove(fetchKey)
-                            UniversalDiagnostics.fetchFinished(ownerPackage, generation, result.source, json.length)
-                            UniversalDiagnostics.lyricInfoComposed(
-                                ownerPackage = ownerPackage,
-                                generation = generation,
-                                source = result.source,
-                                lyricChars = result.lyric.length,
-                                rawLyricAttached = published.rawAttached,
-                                translationAttached = translationEnabled && !alignedTranslation.isNullOrBlank(),
-                                wordTimingEnabled = wordTimingEnabled
-                            )
-                        } else {
+                            UniversalDiagnostics.fetchFinished(ownerPackage, generation, result.source, result.lyric.length)
+                        } else if (!retainedLine) {
                             val rejectReason = when {
                                 report.transientFailure -> "transient:" + report.reason
                                 instrumental -> "instrumentalOrCreditsOnly source=" + result.source

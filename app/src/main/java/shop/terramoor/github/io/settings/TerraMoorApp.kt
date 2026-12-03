@@ -127,6 +127,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
         }
         if (!inScope) discardWrites()
         preferences = prefs
+        if (inScope) BuiltinLyricsConfig.setBoolean(this, "prefer_word_timed", confirmed.wordLyrics)
         updateState(if (!inScope) State(Connection.NO_SCOPE, confirmed) else
             State(Connection.READY, initial ?: state.value.settings))
     }
@@ -362,6 +363,9 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             val stillConnected = preferences === prefs && state.value.connection == Connection.READY
             if (stillConnected && stored != null) {
                 confirmed = stored
+                if (before.wordLyrics != stored.wordLyrics) {
+                    BuiltinLyricsConfig.setBoolean(this@TerraMoorApp, "prefer_word_timed", stored.wordLyrics)
+                }
                 restartReminder.settingsCommitted(before, stored)
                 diagnostics.note("Remote settings committed, $stored")
                 if (before != stored) {

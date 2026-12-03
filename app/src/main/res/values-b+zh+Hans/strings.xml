@@ -208,6 +208,7 @@
     <string name="show_cover">显示歌曲封面</string>
     <string name="show_waveform">显示律动频段</string>
     <string name="section_lyric_behavior">歌词行为</string>
+    <string name="lyric_word_search_summary">会自动尝试获取到逐字歌词为止</string>
     <string name="lyric_word_highlight">逐字歌词</string>
     <string name="lyric_camera_word_avoidance">歌词整字避让前摄（实验）</string>
     <string name="lyric_japanese_font">日语歌词使用日标汉字</string>

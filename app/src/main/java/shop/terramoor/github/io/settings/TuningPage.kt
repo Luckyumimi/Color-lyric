@@ -384,6 +384,7 @@ internal fun TuningPage(
                             checked = settings.wordLyrics,
                             onCheckedChange = { app.set(CapsuleSettings.WORD_LYRICS, it) },
                             title = stringResource(R.string.lyric_word_highlight),
+                            summary = stringResource(R.string.lyric_word_search_summary),
                             enabled = ready,
                         )
                     }

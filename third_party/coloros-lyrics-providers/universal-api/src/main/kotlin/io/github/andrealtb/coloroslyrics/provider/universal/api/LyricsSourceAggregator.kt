@@ -120,8 +120,10 @@ class LyricsSourceAggregator(
         priority: List<SourceId> = SourceId.entries.filterNot { it == SourceId.LRCLIB },
         preferTtml: Boolean = false,
         shouldContinue: () -> Boolean = { true },
+        preferWordTimed: Boolean = false,
+        onFirstLine: (LyricResult) -> Unit = {},
     ): FetchReport = bounded {
-        val report = fetchInOrder(query, priority, shouldContinue)
+        val report = fetchInOrder(query, priority, shouldContinue, preferWordTimed, onFirstLine)
         val result = report.result ?: return@bounded report
         if (!preferTtml || SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) return@bounded report
         report.copy(result = TtmlLyricWriter.withConvertedTtml(result))
@@ -131,6 +133,8 @@ class LyricsSourceAggregator(
         query: TrackQuery,
         priority: List<SourceId>,
         shouldContinue: () -> Boolean,
+        preferWordTimed: Boolean,
+        onFirstLine: (LyricResult) -> Unit,
     ): FetchReport {
         val ordered = priority.distinct()
         if (ordered.isEmpty()) {
@@ -140,6 +144,7 @@ class LyricsSourceAggregator(
         var transientFailure = false
         val reasons = mutableListOf<String>()
         var instrumentalFallback: LyricResult? = null
+        var lineFallback: LyricResult? = null
 
         for (id in ordered) {
             if (!shouldContinue()) return FetchReport(null, false, reasons.size, "superseded")
@@ -172,6 +177,13 @@ class LyricsSourceAggregator(
             }
 
             val wordTimed = WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)
+            if (preferWordTimed && !wordTimed) {
+                if (lineFallback == null) {
+                    lineFallback = result
+                    onFirstLine(result)
+                }
+                continue
+            }
             return FetchReport(
                 result = result,
                 transientFailure = false,
@@ -180,6 +192,9 @@ class LyricsSourceAggregator(
             )
         }
 
+        lineFallback?.let {
+            return FetchReport(it, transientFailure, reasons.size, "lineFallback")
+        }
         instrumentalFallback?.let {
             return FetchReport(
                 result = it,
