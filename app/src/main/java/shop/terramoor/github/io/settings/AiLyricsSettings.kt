@@ -1,6 +1,7 @@
 package shop.terramoor.github.io.settings
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +41,7 @@ import java.text.NumberFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import shop.terramoor.github.io.R
 
 @Composable
@@ -47,6 +49,7 @@ internal fun AiLyricsSettings(
     context: Context,
     onChange: () -> Unit,
     onOpenCache: () -> Unit,
+    onOpenHistory: () -> Unit,
     targetLanguage: @Composable () -> Unit,
 ) {
     val initial = remember { BuiltinLyricsConfig.readAi(context) }
@@ -206,8 +209,38 @@ internal fun AiLyricsSettings(
         prompt = draft.prompt
         enabled = true
         onChange()
+        Toast.makeText(context, R.string.lyrics_ai_saved, Toast.LENGTH_SHORT).show()
+    }
+    val jobsJson = usage["aiTranslationJobs"]
+    val legacyJob = usage["aiTranslatingSong"].orEmpty()
+    val jobs = remember(jobsJson, legacyJob) {
+        runCatching {
+            val array = JSONArray(jobsJson ?: "[]")
+            List(array.length()) { index ->
+                val job = array.getJSONObject(index)
+                job.optString("title") to job.optString("artist")
+            }
+        }.getOrDefault(emptyList()).ifEmpty {
+            if (legacyJob.isBlank()) emptyList() else listOf(legacyJob to "")
+        }
     }
     SettingsPreferenceGroup(null) {
+        item {
+            BasicComponent(
+                title = stringResource(R.string.lyrics_ai_current),
+                summary = if (jobs.isEmpty()) stringResource(R.string.lyrics_ai_idle) else null,
+            )
+        }
+        jobs.forEach { (title, artist) ->
+            item {
+                BasicComponent(
+                    title = title.ifBlank { stringResource(R.string.lyrics_hub_no_track) },
+                    summary = artist.takeIf(String::isNotBlank),
+                    startAction = { HubTrackCover(title, artist) },
+                )
+            }
+        }
+        item { HubNavigation(stringResource(R.string.lyrics_translation_history), onClick = onOpenHistory) }
         item { HubNavigation(stringResource(R.string.lyrics_ai_cache), onClick = onOpenCache) }
     }
     SettingsPreferenceGroup(stringResource(R.string.lyrics_ai_usage)) {

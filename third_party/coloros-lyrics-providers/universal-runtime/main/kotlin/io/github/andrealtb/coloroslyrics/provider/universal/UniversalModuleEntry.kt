@@ -39,6 +39,7 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import org.json.JSONArray
 import org.json.JSONObject
 import shop.terramoor.github.io.lyrics.LyricPayload
 import shop.terramoor.github.io.lyrics.CapsuleLyricModeSync
@@ -59,6 +60,7 @@ class UniversalModuleEntry : XposedModule() {
         val metadataKey: String,
         val originalLyricInfo: String?,
         val publishedLyricInfo: String,
+        val fallback: Boolean = false,
     )
 
     companion object {
@@ -121,6 +123,11 @@ class UniversalModuleEntry : XposedModule() {
     private val trackPayloads = UniversalTrackPayloads()
     private val externalLyricsByTrack = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val externalProviderLock = Any()
+    private val externalReconcilePending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val fallbackTimers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val fallbackAttempts = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val lyricsHistoryRevision = java.util.concurrent.atomic.AtomicLong()
+    private val lyricsHistory = LyricsOperationHistory(java.io.File("/data/system/colorlyric_lyrics_history.db"))
     private val externalOverlays = java.util.concurrent.ConcurrentHashMap<String, ExternalOverlayState>()
     @Volatile
     private var activeExternalPackage: String? = null
@@ -133,6 +140,9 @@ class UniversalModuleEntry : XposedModule() {
     @Volatile private var superLyricDelivery = "waiting_for_lyrics"
     @Volatile
     private var providerMode: String = loadProviderMode()
+    @Volatile private var externalNetworkFallback = runCatching {
+        externalFallbackSettingsFile().readFully().decodeToString() == "true"
+    }.getOrDefault(false)
     @Volatile
     private var disabledLyriconProviders: Set<String> = runCatching {
         java.io.File("/data/system/colorlyric_disabled_lyricon_providers.txt").readLines().toSet()
@@ -187,18 +197,19 @@ class UniversalModuleEntry : XposedModule() {
     private var aiUsage = runCatching {
         AiTokenUsage.read(JSONObject(aiUsageFile.readFully().decodeToString()))
     }.getOrNull() ?: AiTokenUsage.ZERO
-    private val aiExecutor = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L,
-        java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.ArrayBlockingQueue(8)) { runnable ->
-        Thread(runnable, "ColorLyric-AI").apply { isDaemon = true }
-    }
     private data class PendingAiTranslation(
         val trackKey: String,
         val config: AiLyricsConfig,
         val language: String,
         val source: String,
         val external: ExternalAiTarget?,
+        val historyRetryId: String?,
+        val title: String,
+        val artist: String,
     )
-    private val aiPending = java.util.concurrent.ConcurrentHashMap.newKeySet<PendingAiTranslation>()
+    private val aiQueue = AiTranslationQueue<PendingAiTranslation> {
+        metadataReplayExecutor.execute { publishSnapshot(null) }
+    }
     private data class ActiveAiTranslation(val source: String, val config: AiLyricsConfig, val language: String, val text: String)
     private val activeAiTranslations = android.util.LruCache<String, ActiveAiTranslation>(24)
     private val aiFailures = android.util.LruCache<String, Long>(128)
@@ -337,10 +348,14 @@ class UniversalModuleEntry : XposedModule() {
                         UniversalDiagnostics.metadataHookFailed(ownerPackage, error)
                     }
                 }
-                val replacement = rewritten ?: return@intercept chain.proceed()
-                val newArgs = chain.args.toTypedArray()
-                newArgs[0] = replacement
-                val result = chain.proceed(newArgs)
+                val result = if (rewritten == null) chain.proceed() else {
+                    val newArgs = chain.args.toTypedArray()
+                    newArgs[0] = rewritten
+                    chain.proceed(newArgs)
+                }
+                if (providerMode != PROVIDER_MODE_BUILTIN) {
+                    queueExternalReconciliation(observationId(record))
+                }
                 result
             }
         hookAfter(setPlaybackState, "setPlaybackState") {
@@ -461,10 +476,7 @@ class UniversalModuleEntry : XposedModule() {
         val currentGen = session.descriptor.trackGeneration
         rememberSessionTrack(session)
         if (providerMode != PROVIDER_MODE_BUILTIN) {
-            if (usesExternalSubscriber()) {
-                val key = "$ownerPackage|$currentGen"
-                if (externalLyricsByTrack[key].isNullOrBlank()) latestExternalPublication?.let(::applyExternalPublication)
-            }
+            queueExternalReconciliation(session.descriptor.sessionInstanceId)
             return
         }
         overlayMetadata(record, session, cachedMetadataField, cachedLockField, cachedPushMetadataUpdateMethod)
@@ -493,7 +505,7 @@ class UniversalModuleEntry : XposedModule() {
         val key = "${descriptor.ownerPackage}|${descriptor.trackGeneration}"
         val previous = trackBySession.put(descriptor.sessionInstanceId, key)
         if (previous != null && previous != key) {
-            restoreExternalOverlay(descriptor.sessionInstanceId)
+            restoreExternalOverlay(descriptor.sessionInstanceId, discardOriginal = true)
             dropTrackState(previous)
         }
     }
@@ -501,6 +513,8 @@ class UniversalModuleEntry : XposedModule() {
     private fun dropTrackState(key: String) {
         realLyricsByPackage.remove(key)
         nativeLyricsByTrack.remove(key)
+        fallbackTimers.removeIf { it.endsWith("|$key") }
+        fallbackAttempts.removeIf { it.endsWith("|$key") }
         externalLyricsByTrack.remove(key)
         trackPayloads.remove(key)
         lookupIdentityByKey.remove(key)
@@ -603,6 +617,8 @@ class UniversalModuleEntry : XposedModule() {
             latestExternalPublication = null
             superLyricConnection = "idle"
             superLyricDelivery = "waiting_for_lyrics"
+            fallbackTimers.clear()
+            fallbackAttempts.clear()
             externalLyricsByTrack.clear()
             externalOverlays.keys.toList().forEach { restoreExternalOverlay(it) }
             externalOverlays.clear()
@@ -658,7 +674,7 @@ class UniversalModuleEntry : XposedModule() {
         val descriptor = selected.descriptor
         val previous = externalOverlays[descriptor.sessionInstanceId]
         if (previous != null && previous.trackKey != "${descriptor.ownerPackage}|${descriptor.trackGeneration}") {
-            restoreExternalOverlay(descriptor.sessionInstanceId)
+            restoreExternalOverlay(descriptor.sessionInstanceId, discardOriginal = true)
         }
         val hostTrack = TrackIdentity(
             id = publication.track.id,
@@ -764,14 +780,22 @@ class UniversalModuleEntry : XposedModule() {
     }
 
     private fun clearExternalPublication(packageName: String?) {
-        externalOverlays.values.filter { packageName.isNullOrBlank() || it.ownerPackage == packageName }
+        externalOverlays.values.filter { !it.fallback && (packageName.isNullOrBlank() || it.ownerPackage == packageName) }
             .map { it.sessionId }
             .forEach { restoreExternalOverlay(it) }
         if (packageName.isNullOrBlank() || packageName == activeExternalPackage) activeExternalPackage = null
+        repository.snapshot().selected?.descriptor?.let { track ->
+            // A source that stopped can use the fallback cache even if it won an earlier race.
+            val key = "${track.ownerPackage}|${track.trackGeneration}"
+            if (packageName.isNullOrBlank() || packageName == track.ownerPackage) {
+                fallbackAttempts.removeIf { it.endsWith("|$key") && it !in inFlightFetches }
+            }
+            scheduleExternalFallback(track)
+        }
         publishSnapshot(null)
     }
 
-    private fun restoreExternalOverlay(sessionId: String) {
+    private fun restoreExternalOverlay(sessionId: String, discardOriginal: Boolean = false) {
         val state = externalOverlays.remove(sessionId) ?: return
         externalLyricsByTrack.remove(state.trackKey)
         realLyricsByPackage.remove(state.trackKey)
@@ -782,7 +806,7 @@ class UniversalModuleEntry : XposedModule() {
             if (current.getString(state.metadataKey) != state.publishedLyricInfo) return@synchronized false
             cachedMetadataField?.set(
                 record,
-                MediaMetadata.Builder(current).putString(state.metadataKey, state.originalLyricInfo).build()
+                MediaMetadata.Builder(current).putString(state.metadataKey, state.originalLyricInfo.takeUnless { discardOriginal }).build()
             )
             true
         }
@@ -998,7 +1022,7 @@ class UniversalModuleEntry : XposedModule() {
             val external = previous?.takeIf { it.metadataKey == metadataKey && it.trackKey == cacheKey }
                 ?.publishedLyricInfo
             val isSelected = repository.snapshot().selected?.descriptor?.sessionInstanceId == observation.sessionInstanceId
-            if (usesExternalSubscriber() && isSelected && publication != null && external != null &&
+            if (usesExternalSubscriber() && isSelected && publication != null && external != null && previous?.fallback != true &&
                 ExternalLyricsTrackMatcher.matches(ownerPackage, incomingTitle, incomingArtist, durationMs, publication) &&
                 ExternalLyricsTrackMatcher.matches(ownerPackage, recordSession.descriptor.title,
                     recordSession.descriptor.artist, durationMs, publication)) {
@@ -1247,6 +1271,10 @@ class UniversalModuleEntry : XposedModule() {
                                     val requestedProviderMode = normalizeProviderMode(
                                         intent.getStringExtra(UniversalSnapshotStore.EXTRA_PROVIDER_MODE) ?: providerMode
                                     )
+                                    val requestedFallback = intent.getBooleanExtra(
+                                        UniversalSnapshotStore.EXTRA_EXTERNAL_NETWORK_FALLBACK, externalNetworkFallback,
+                                    )
+                                    val fallbackChanged = requestedFallback != externalNetworkFallback
                                     val priorityChanged = priority != sourcePriority
                                     val incomingAi = intent.getStringExtra("ai_lyrics_config")
                                     val aiChanged = incomingAi != null && incomingAi != aiConfig.encode()
@@ -1261,13 +1289,19 @@ class UniversalModuleEntry : XposedModule() {
                                     sourcePriority = priority
                                     autoTranslateEnabled = autoTranslate
                                     autoTranslateLang = requestedAutoTranslateLang
-                                    if (providerChanged) {
-                                        synchronized(externalProviderLock) {
+                                    synchronized(externalProviderLock) {
+                                        if (providerChanged) {
                                             providerModeGeneration.incrementAndGet()
                                             providerMode = requestedProviderMode
                                         }
+                                        externalNetworkFallback = requestedFallback
+                                        if (priorityChanged || providerChanged || (fallbackChanged && providerMode != PROVIDER_MODE_BUILTIN)) {
+                                            searchConfigRevision.incrementAndGet()
+                                        }
+                                        if (fallbackChanged && !requestedFallback) {
+                                            externalOverlays.values.filter { it.fallback }.forEach { restoreExternalOverlay(it.sessionId) }
+                                        }
                                     }
-                                    if (priorityChanged || providerChanged) searchConfigRevision.incrementAndGet()
                                     configExecutor.execute {
                                         if (priorityChanged) persistSourceConfig(priority)
                                         if (aiChanged && incomingAi != null) runCatching {
@@ -1276,6 +1310,9 @@ class UniversalModuleEntry : XposedModule() {
                                         if (autoTranslateChanged) persistAutoTranslateEnabled(autoTranslate)
                                         if (autoTranslateLangChanged) persistAutoTranslateLang(requestedAutoTranslateLang)
                                         if (providerChanged) persistProviderMode(requestedProviderMode)
+                                        if (fallbackChanged) runCatching {
+                                            writeAiFile(externalFallbackSettingsFile(), requestedFallback.toString())
+                                        }
                                         if (lyriconChanged) runCatching {
                                             java.io.File("/data/system/colorlyric_disabled_lyricon_providers.txt")
                                                 .writeText(disabled.sorted().joinToString("\n"))
@@ -1286,7 +1323,15 @@ class UniversalModuleEntry : XposedModule() {
                                     }
                                     io.github.andrealtb.coloroslyrics.provider.runtimediagnostics.ProviderRuntimeDiagnostics.configConsumed(
                                         debugEnabled, runCatching { intent.getLongExtra(UniversalSnapshotStore.EXTRA_CONFIG_REVISION, -1L) }.getOrDefault(-1L), "CONSUMED")
-                                    if (priorityChanged || providerChanged) retryMissedTracks()
+                                    if (priorityChanged || providerChanged) {
+                                        retryMissedTracks()
+                                    }
+                                    if ((priorityChanged || providerChanged || fallbackChanged) &&
+                                        externalNetworkFallback && providerMode != PROVIDER_MODE_BUILTIN
+                                    ) {
+                                        fallbackAttempts.clear()
+                                        repository.snapshot().selected?.descriptor?.let(::scheduleExternalFallback)
+                                    }
                                     if (autoTranslateChanged || autoTranslateLangChanged || aiChanged) {
                                         // Reload the complete saved payload for upgrades as well as downgrades.
                                         backgroundExecutor.execute(::refreshProcessingSettings)
@@ -1365,6 +1410,24 @@ class UniversalModuleEntry : XposedModule() {
         val ok = runCatching {
             if (ai && operation !in setOf("list", "get", "delete", "clear")) return@runCatching false
             when (operation) {
+                "translation-history", "fallback-history" -> {
+                    val kind = operation.removeSuffix("-history")
+                    if (kind == "translation") importTranslationHistory()
+                    response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, lyricsHistory.page(kind, offset).toString())
+                    response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, offset)
+                    true
+                }
+                "translation-history-result" -> {
+                    val payload = lyricsHistory.translation(key) ?: return@runCatching false
+                    val result = JSONObject().put("translationLyric", payload.optString("translationLyric").take(100_000))
+                    response.putExtra(UniversalSnapshotStore.EXTRA_CACHE_PAYLOAD, result.toString())
+                    true
+                }
+                "translation-history-retry" -> {
+                    val payload = lyricsHistory.translation(key) ?: return@runCatching false
+                    scheduleAiTranslation("", 0L, payload.toString(), historyRetryId = key,
+                        retryLanguage = payload.optString("translationLanguageTag"))
+                }
                 "list" -> {
                     val page = cache.page(offset, request.getStringExtra("cache_list_query").orEmpty())
                     val result = org.json.JSONArray()
@@ -1823,6 +1886,12 @@ class UniversalModuleEntry : XposedModule() {
             append("aiInputTokens=").append(usage.input).append('\n')
             append("aiOutputTokens=").append(usage.output).append('\n')
             append("aiTotalTokens=").append(usage.total).append('\n')
+            append("lyricsHistoryRevision=").append(lyricsHistoryRevision.get()).append('\n')
+            append("aiTranslationJobs=").append(JSONArray().apply {
+                aiQueue.snapshot().forEach { job ->
+                    put(JSONObject().put("title", job.title.take(180)).put("artist", job.artist.take(180)))
+                }
+            }.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")).append('\n')
             append("cachedSongs=").append(UniversalLyricCache.getCacheCount()).append('\n')
             append(UniversalFeatureConfig.snapshotLines())
             append(UniversalLyricHistory.snapshotLines(recentHistory))
@@ -1877,6 +1946,146 @@ class UniversalModuleEntry : XposedModule() {
         return runCatching { LyricPayload.inspect(payload, title, false, artist).timeline != null }.getOrDefault(false)
     }
 
+    private fun queueExternalReconciliation(sessionId: String) {
+        if (!externalReconcilePending.add(sessionId)) return
+        metadataReplayExecutor.execute {
+            externalReconcilePending.remove(sessionId)
+            repository.get(sessionId)?.descriptor?.let(::reconcileExternalMetadata)
+        }
+    }
+
+    private fun reconcileExternalMetadata(track: TrackDescriptor) {
+        synchronized(externalProviderLock) {
+            if (providerMode == PROVIDER_MODE_BUILTIN) return
+            val sessionId = track.sessionInstanceId
+            if (repository.get(sessionId)?.descriptor?.trackGeneration != track.trackGeneration) return
+            val key = "${track.ownerPackage}|${track.trackGeneration}"
+            if (externalOverlays[sessionId]?.let { it.trackKey != key } == true) {
+                restoreExternalOverlay(sessionId, discardOriginal = true)
+            }
+            if (repository.snapshot().selected?.descriptor?.sessionInstanceId != sessionId) return
+            if (externalLyricsByTrack[key].isNullOrBlank() || externalOverlays[sessionId]?.fallback == true) {
+                latestExternalPublication?.let(::applyExternalPublication)
+            }
+            val state = externalOverlays[sessionId]?.takeIf { it.fallback }
+            if (state != null) {
+                val record = activeRecords[sessionId] ?: return
+                val field = cachedMetadataField ?: return
+                val lock = cachedLockField?.get(record) ?: record
+                val changed = synchronized(lock) recordLock@{
+                    if (repository.get(sessionId)?.descriptor?.trackGeneration != track.trackGeneration) return@recordLock false
+                    val metadata = field.get(record) as? MediaMetadata ?: return@recordLock false
+                    val incoming = metadata.getString(state.metadataKey)
+                    if (incoming == state.publishedLyricInfo) return@recordLock false
+                    if (isTimedHostLyric(incoming, track.title, track.artist)) {
+                        if (externalOverlays.remove(sessionId, state)) realLyricsByPackage.remove(key, state.publishedLyricInfo)
+                        return@recordLock false
+                    }
+                    val candidate = MediaMetadata.Builder(metadata).putString(state.metadataKey, state.publishedLyricInfo).build()
+                    if (MetadataParcelGuard.assessSizes(state.publishedLyricInfo.length, MetadataParcelGuard.measureParcelBytes(candidate)) !=
+                        MetadataParcelGuard.Result.SAFE) return@recordLock false
+                    externalOverlays[sessionId] = state.copy(originalLyricInfo = incoming)
+                    field.set(record, candidate)
+                    true
+                }
+                if (changed) cachedPushMetadataUpdateMethod?.invoke(record)
+            }
+            scheduleExternalFallback(track)
+        }
+    }
+
+    private class ExternalFallback(val track: TrackDescriptor, val mode: String, val revision: Long) {
+        val trackKey = "${track.ownerPackage}|${track.trackGeneration}"
+        val jobKey = "$mode|$revision|${track.sessionInstanceId}|$trackKey"
+        var applied = false
+        var source = ""
+    }
+
+    private fun scheduleExternalFallback(track: TrackDescriptor) {
+        val mode = providerMode
+        if (!externalNetworkFallback || mode == PROVIDER_MODE_BUILTIN || track.title.isNullOrBlank() || !track.playing) return
+        if (repository.snapshot().selected?.descriptor?.sessionInstanceId != track.sessionInstanceId) return
+        val fallback = ExternalFallback(track, mode, searchConfigRevision.get())
+        if (fallback.jobKey in fallbackAttempts || !fallbackTimers.add(fallback.jobKey)) return
+        metadataReplayExecutor.schedule({
+            try {
+                if (!externalFallbackIsCurrent(fallback) || !fallbackAttempts.add(fallback.jobKey)) return@schedule
+                triggerBackgroundFetch(track.ownerPackage, track.title, track.artist.orEmpty(), track.album,
+                    track.durationMs, track.trackGeneration, fallback)
+            } finally {
+                fallbackTimers.remove(fallback.jobKey)
+            }
+        }, 10L, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    private fun externalFallbackIsCurrent(fallback: ExternalFallback): Boolean {
+        if (!externalNetworkFallback || providerMode != fallback.mode || searchConfigRevision.get() != fallback.revision) return false
+        val track = fallback.track
+        val selected = repository.snapshot().selected?.descriptor ?: return false
+        if (!ExternalLyricsFallbackPolicy.sameTrack(track, selected) || track.ownerPackage !in boundPackages) return false
+        // The subscriber and fallback share externalProviderLock for publication. An event
+        // that could not actually publish a usable payload must not block the fallback.
+        val record = activeRecords[track.sessionInstanceId] ?: return false
+        val metadata = cachedMetadataField?.get(record) as? MediaMetadata ?: return false
+        val metadataKey = LyricPayload.metadataKey(fallback.mode == PROVIDER_MODE_SUPER_LYRIC)
+        return !isTimedHostLyric(metadata.getString(metadataKey), selected.title, selected.artist)
+    }
+
+    private fun applyExternalFallback(fallback: ExternalFallback, json: String): UniversalLyricPayloadPolicy.Result {
+        val track = fallback.track
+        val original = JSONObject(json)
+            .put("sessionGeneration", track.trackGeneration).put("songId", "universal-${track.trackGeneration}")
+        val result = applyWordTimingPolicy(original, track.ownerPackage)
+        val payload = original.toString()
+        if (!ExternalLyricsFallbackPolicy.hasTimedLyrics(payload, track)) return result
+        val record = activeRecords[track.sessionInstanceId] ?: return result
+        val metadataField = cachedMetadataField ?: return result
+        val metadataKey = LyricPayload.metadataKey(fallback.mode == PROVIDER_MODE_SUPER_LYRIC)
+        val lock = cachedLockField?.get(record) ?: record
+        val changed = synchronized(externalProviderLock) {
+            synchronized(lock) recordLock@{
+                if (!externalFallbackIsCurrent(fallback) || activeRecords[track.sessionInstanceId] !== record) {
+                    return@recordLock false
+                }
+                val metadata = metadataField.get(record) as? MediaMetadata ?: return@recordLock false
+                val candidate = MediaMetadata.Builder(metadata).putString(metadataKey, payload).build()
+                if (MetadataParcelGuard.assessSizes(payload.length, MetadataParcelGuard.measureParcelBytes(candidate)) !=
+                    MetadataParcelGuard.Result.SAFE) return@recordLock false
+                metadataField.set(record, candidate)
+                externalOverlays[track.sessionInstanceId] = ExternalOverlayState(
+                    track.ownerPackage, track.sessionInstanceId, fallback.trackKey, metadataKey,
+                    metadata.getString(metadataKey), payload, fallback = true,
+                )
+                realLyricsByPackage[fallback.trackKey] = payload
+                true
+            }
+        }
+        if (changed) {
+            fallback.applied = true
+            fallback.source = original.optString("source")
+            cachedPushMetadataUpdateMethod?.invoke(record)
+            publishSnapshot(null)
+        }
+        return result
+    }
+
+    private fun recordExternalFallback(fallback: ExternalFallback, failed: Boolean) {
+        val track = fallback.track
+        val status = when {
+            fallback.applied -> "applied"
+            failed -> "failed"
+            !runCatching { externalFallbackIsCurrent(fallback) }.getOrDefault(false) -> "superseded"
+            else -> "miss"
+        }
+        runCatching {
+            lyricsHistory.record("fallback", java.util.UUID.randomUUID().toString(), status, JSONObject()
+                .put("songName", track.title).put("artist", track.artist).put("providerMode", fallback.mode)
+                .put("source", fallback.source))
+            lyricsHistoryRevision.incrementAndGet()
+            publishSnapshot(null)
+        }.onFailure { log(Log.WARN, "Color lyric", "Could not persist lyric fallback history", it) }
+    }
+
     private fun queueBackgroundFetch(
         ownerPackage: String, title: String, artist: String, album: String?, durationMs: Long?, generation: Long,
     ) {
@@ -1891,14 +2100,14 @@ class UniversalModuleEntry : XposedModule() {
         artist: String,
         album: String?,
         durationMs: Long?,
-        generation: Long
+        generation: Long,
+        fallback: ExternalFallback? = null,
     ) {
-        if (providerMode != PROVIDER_MODE_BUILTIN) return
-        if (ownerPackage !in boundPackages || providerMode != PROVIDER_MODE_BUILTIN) return
+        if (ownerPackage !in boundPackages || (fallback == null && providerMode != PROVIDER_MODE_BUILTIN)) return
         // Bluetooth projection changes TITLE every few seconds. Fetches are
         // keyed by the resolved session generation instead of display text,
         // with a short retry backoff for an empty/failed response.
-        val fetchKey = "$ownerPackage|$generation"
+        val fetchKey = fallback?.jobKey ?: "$ownerPackage|$generation"
         val cacheGeneration = UniversalLyricCache.writeGeneration()
         // A lookup can outlive the callback backoff: claim the track before changing it.
         if (!inFlightFetches.add(fetchKey)) return
@@ -1917,16 +2126,24 @@ class UniversalModuleEntry : XposedModule() {
         val fetchRevision = searchConfigRevision.get()
         val searchPolicy = currentSearchPolicy()
         fun lookupIsCurrent(): Boolean = fetchRevision == searchConfigRevision.get() &&
-            providerMode == PROVIDER_MODE_BUILTIN && ownerPackage in boundPackages &&
+            (fallback?.let(::externalFallbackIsCurrent) ?: (providerMode == PROVIDER_MODE_BUILTIN)) && ownerPackage in boundPackages &&
             repository.snapshot().sessions.any {
                 it.descriptor.ownerPackage == ownerPackage && it.descriptor.trackGeneration == generation
             }
 
+        fun applyResult(json: String, manual: Boolean = false, replay: Boolean = true): UniversalLyricPayloadPolicy.Result {
+            if (fallback != null) return applyExternalFallback(fallback, json)
+            return applyFetchedLyric(ownerPackage, generation, json, title, artist, replay, manual,
+                expectedRevision = if (manual) null else fetchRevision)
+        }
         try {
             backgroundExecutor.execute {
+                var attempted = false
+                var failed = false
                 try {
                     runCatching {
                         if (!lookupIsCurrent()) return@execute
+                        attempted = true
                         if (ownerPackage !in boundPackages || repository.snapshot().sessions.none {
                                 it.descriptor.ownerPackage == ownerPackage && it.descriptor.trackGeneration == generation
                             }) {
@@ -1940,12 +2157,12 @@ class UniversalModuleEntry : XposedModule() {
                             UniversalDiagnostics.cacheLookup("manual", generation, hit = true, noLyric = negative)
                             UniversalDiagnostics.fetchStarted(ownerPackage, generation, "manual-cache")
                             if (negative) {
-                                applyFetchedLyric(ownerPackage, generation, manual, title, artist, manual = true)
+                                applyResult(manual, manual = true)
                                 fetchBackoffUntil.remove(fetchKey)
                                 return@execute
                             }
                             val updated = updateGeneration(manual, generation, ownerPackage)
-                            applyFetchedLyric(ownerPackage, generation, manual, title, artist, manual = true)
+                            applyResult(manual, manual = true)
                             fetchBackoffUntil.remove(fetchKey)
                             UniversalDiagnostics.fetchFinished(ownerPackage, generation, "manual-cache", updated.length)
                             return@execute
@@ -1960,12 +2177,12 @@ class UniversalModuleEntry : XposedModule() {
                             UniversalDiagnostics.cacheLookup("auto", generation, hit = true, noLyric = negative)
                             UniversalDiagnostics.fetchStarted(ownerPackage, generation, "auto-cache")
                             if (negative) {
-                                applyFetchedLyric(ownerPackage, generation, cached, title, artist, expectedRevision = fetchRevision)
+                                applyResult(cached)
                                 fetchBackoffUntil.remove(fetchKey)
                                 return@execute
                             }
                             val updated = updateGeneration(cached, generation, ownerPackage)
-                            applyFetchedLyric(ownerPackage, generation, cached, title, artist, expectedRevision = fetchRevision)
+                            applyResult(cached)
                             fetchBackoffUntil.remove(fetchKey)
                             UniversalDiagnostics.fetchFinished(ownerPackage, generation, "auto-cache", updated.length)
                             return@execute
@@ -1992,6 +2209,7 @@ class UniversalModuleEntry : XposedModule() {
                         val report = aggregator.fetchFirst(query, searchPolicy.sources,
                             preferTtml = searchPolicy.ttmlFirst, shouldContinue = ::lookupIsCurrent)
                         if (!lookupIsCurrent()) return@execute
+                        failed = report.transientFailure
                         val result = report.result
                         val instrumental = result != null && io.github.andrealtb.coloroslyrics.provider.universal.api.SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)
                         val usable = result != null && result.lyric.isNotBlank() && !instrumental
@@ -2049,7 +2267,7 @@ class UniversalModuleEntry : XposedModule() {
                                     UniversalLyricCache.put(title, artist, json, versioned = true, generation = cacheGeneration)
                                 }
                             }
-                            val published = applyFetchedLyric(ownerPackage, generation, json, title, artist, expectedRevision = fetchRevision)
+                            val published = applyResult(json)
                             fetchBackoffUntil.remove(fetchKey)
                             UniversalDiagnostics.fetchFinished(ownerPackage, generation, result.source, json.length)
                             UniversalDiagnostics.lyricInfoComposed(
@@ -2073,18 +2291,19 @@ class UniversalModuleEntry : XposedModule() {
                                     val reason = NoLyricPolicy.autoReason(instrumental)
                                     val noLyricJson = NoLyricPolicy.payloadJson(title, artist, reason)
                                     // A provider miss is not a durable claim about this recording.
-                                    applyFetchedLyric(ownerPackage, generation, noLyricJson, title, artist, expectedRevision = fetchRevision)
+                                    applyResult(noLyricJson)
                                 }
                                 NoLyricPolicy.Outcome.AUTO_MISS -> {
                                     // A miss describes this attempt, not the track: keep it in memory so a
                                     // later callback with fuller metadata or a source-order change can retry.
                                     val missJson = NoLyricPolicy.missPayloadJson(title, artist, durationMs)
-                                    applyFetchedLyric(ownerPackage, generation, missJson, title, artist, replay = false, expectedRevision = fetchRevision)
+                                    applyResult(missJson, replay = false)
                                 }
                                 else -> fetchBackoffUntil[fetchKey] = SystemClock.elapsedRealtime() + 30_000L
                             }
                         }
                     }.onFailure { error ->
+                        failed = true
                         UniversalDiagnostics.fetchEmpty(
                             ownerPackage,
                             generation,
@@ -2093,8 +2312,12 @@ class UniversalModuleEntry : XposedModule() {
                         fetchBackoffUntil[fetchKey] = SystemClock.elapsedRealtime() + 30_000L
                     }
                 } finally {
+                    if (fallback != null) {
+                        if (attempted) recordExternalFallback(fallback, failed)
+                        else fallbackAttempts.remove(fallback.jobKey)
+                    }
                     inFlightFetches.remove(fetchKey)
-                    if (fetchRevision != searchConfigRevision.get() && ownerPackage in boundPackages &&
+                    if (fallback == null && fetchRevision != searchConfigRevision.get() && ownerPackage in boundPackages &&
                         repository.snapshot().sessions.any {
                             it.descriptor.ownerPackage == ownerPackage && it.descriptor.trackGeneration == generation
                         }) {
@@ -2210,6 +2433,8 @@ class UniversalModuleEntry : XposedModule() {
     private fun persistSourceConfig(priority: List<io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator.SourceId>) {
         runCatching { java.io.File("/data/system/colorlyric_universal_source_config.json").writeText(LyricsSourceConfigStore.encode(priority.map { it.name })) }
     }
+
+    private fun externalFallbackSettingsFile() = android.util.AtomicFile(java.io.File("/data/system/colorlyric_external_fallback"))
 
     private fun providerModeFile() = android.util.AtomicFile(java.io.File(PROVIDER_MODE_FILE_PATH))
 
@@ -2327,101 +2552,159 @@ class UniversalModuleEntry : XposedModule() {
     private fun translationTargetLanguage() =
         io.github.andrealtb.coloroslyrics.provider.universal.api.GoogleLyricsTranslator.resolveTargetLang(autoTranslateLang)
 
+    private fun translationHistoryId(payload: JSONObject): String = DiagnosticHasher.sha256(
+        org.json.JSONArray().put(payload.optString("songName")).put(payload.optString("artist"))
+            .put(payload.optLong("durationMs")).put(payload.optString("lyric"))
+            .put(payload.optString("translationLanguageTag")).toString(),
+    )
+
+    // Called on the command executor once. Very old entries with only translated text
+    // have no source lines to send again and cannot be carried forward.
+    private fun importTranslationHistory() {
+        if (lyricsHistory.hasMigration("ai-cache-v1")) return
+        val defaultLanguage = translationTargetLanguage()
+        AiLyricCache.forEachStoredTranslation { payload ->
+            if (payload.optString("lyric").isBlank() || payload.optString("translationLyric").isBlank()) return@forEachStoredTranslation
+            if (payload.optString("translationLanguageTag").isBlank()) payload.put("translationLanguageTag", defaultLanguage)
+            lyricsHistory.record("translation", translationHistoryId(payload), "success", payload,
+                insertOnly = true, updated = payload.optLong("colorLyricCachedAt"))
+        }
+        lyricsHistory.markMigration("ai-cache-v1")
+    }
+
     private fun scheduleAiTranslation(
         owner: String,
         generation: Long,
         original: String,
         external: ExternalAiTarget? = null,
-    ) {
+        historyRetryId: String? = null,
+        retryLanguage: String? = null,
+    ): Boolean {
         val config = aiConfig
-        if (!translationEnabled || !autoTranslateEnabled || !config.isReady()) return
-        val language = translationTargetLanguage()
+        val manualRetry = historyRetryId != null
+        if (!translationEnabled || (!manualRetry && !autoTranslateEnabled) || !config.isReady()) return false
+        val language = retryLanguage?.takeIf(String::isNotBlank) ?: translationTargetLanguage()
         val trackKey = "$owner|$generation"
-        activeAiTranslations.get(trackKey)?.let {
-            if (it.config === config && it.source == original && it.language == language) return
+        if (!manualRetry) activeAiTranslations.get(trackKey)?.let {
+            if (it.config === config && it.source == original && it.language == language) return false
         }
-        val task = PendingAiTranslation(trackKey, config, language, original, external)
-        if (!aiPending.add(task)) return
         val cacheGeneration = AiLyricCache.writeGeneration()
+        val originalDescriptor = repository.snapshot().sessions.firstOrNull {
+            it.descriptor.ownerPackage == owner && it.descriptor.trackGeneration == generation
+        }?.descriptor
+
+        val json = runCatching { JSONObject(original) }.getOrNull() ?: return false
+        if (!manualRetry && AiLyricsTranslator.hasUsableSourceTranslation(json, language, external != null)) return false
+        val lyric = json.optString("lyric")
+        if (lyric.isBlank()) return false
+        val title = json.optString("songName").ifBlank { originalDescriptor?.title.orEmpty() }
+        val artist = json.optString("artist").ifBlank { originalDescriptor?.artist.orEmpty() }
+        val task = PendingAiTranslation(trackKey, config, language, original, external, historyRetryId, title, artist)
+
         fun isCurrent(): Boolean {
-            if (!translationEnabled || !autoTranslateEnabled || aiConfig !== config ||
+            if (manualRetry || !autoTranslateEnabled || aiConfig !== config ||
                 translationTargetLanguage() != language || owner !in boundPackages) return false
             return if (external != null) isCurrentExternalAiTarget(external, owner, generation)
             else providerMode == PROVIDER_MODE_BUILTIN && repository.snapshot().sessions.any {
                 it.descriptor.ownerPackage == owner && it.descriptor.trackGeneration == generation
             }
         }
-        try {
-            aiExecutor.execute {
-                try {
-                    if (!isCurrent()) return@execute
-                    val json = JSONObject(original)
-                    if (AiLyricsTranslator.hasUsableSourceTranslation(json, language, external != null)) return@execute
-                    val lines = AiLyricsTranslator.lines(UniversalLyricPayloadPolicy.stripWordTiming(json.optString("lyric")))
-                    if (lines.isEmpty()) return@execute
-                    val key = AiLyricsTranslator.cacheKey(config, language, lines)
-                    val cached = runCatching { AiLyricCache.getByKey(key)?.let(::JSONObject) }.getOrNull()
-                    val translated = cached?.optString("translationLyric")?.takeIf(String::isNotBlank) ?: run {
-                        if (aiFailureConfig !== config) {
-                            aiFailures.evictAll()
-                            aiFailureConfig = config
-                        }
-                        if ((aiFailures.get(key) ?: 0L) > SystemClock.elapsedRealtime()) return@execute
-                        val fetched = AiLyricsTranslator.translate(config, language, lines, ::isCurrent) { usage ->
-                            aiUsage += usage
-                            runCatching { writeAiFile(aiUsageFile, aiUsage.encode()) }
-                            metadataReplayExecutor.execute { publishSnapshot(null) }
-                        }
-                        if (fetched == null) {
-                            if (isCurrent()) aiFailures.put(key, SystemClock.elapsedRealtime() + 60_000L)
-                            return@execute
-                        }
-                        fetched
+
+        return aiQueue.submit(task) {
+            var historyId: String? = historyRetryId
+            var historyPayload: JSONObject? = null
+            var attempted = false
+            fun saveHistory(status: String, insertOnly: Boolean = false) {
+                val payload = historyPayload ?: return
+                val id = historyId ?: return
+                runCatching {
+                    if (lyricsHistory.record("translation", id, status, payload, insertOnly)) {
+                        lyricsHistoryRevision.incrementAndGet()
+                        if (insertOnly) metadataReplayExecutor.execute { publishSnapshot(null) }
                     }
-                    val descriptor = repository.snapshot().sessions.firstOrNull {
-                        it.descriptor.ownerPackage == owner && it.descriptor.trackGeneration == generation
-                    }?.descriptor
-                    val title = json.optString("songName").ifBlank { descriptor?.title.orEmpty() }
-                    if (cached == null || cached.optString("translationLanguageTag").isBlank() ||
-                        (cached.optString("lyric").isBlank() && title.isNotBlank())) {
-                        val payload = JSONObject()
-                            .put("songName", title)
-                            .put("artist", json.optString("artist").ifBlank { descriptor?.artist.orEmpty() })
-                            .put("durationMs", json.optLong("durationMs").takeIf { it > 0L } ?: descriptor?.durationMs)
-                            .put("lyric", json.optString("lyric"))
-                            .put("translationLyric", translated)
-                            .put("translationLanguageTag", language)
-                        runCatching { AiLyricCache.putTranslation(key, payload, cacheGeneration) }
-                            .onFailure { log(Log.WARN, "Color lyric", "Could not persist AI translation", it) }
+                }
+                    .onFailure { log(Log.WARN, "Color lyric", "Could not persist translation history", it) }
+            }
+            try {
+                val lines = AiLyricsTranslator.lines(UniversalLyricPayloadPolicy.stripWordTiming(lyric))
+                if (lines.isEmpty()) return@submit
+                val duration = json.optLong("durationMs").takeIf { it > 0L } ?: originalDescriptor?.durationMs
+                val payload = JSONObject().put("songName", title).put("artist", artist)
+                    .put("durationMs", duration).put("lyric", lyric).put("translationLanguageTag", language)
+                historyPayload = payload
+                historyId = historyId ?: translationHistoryId(payload)
+                // A queued job keeps its song input when playback moves on. A settings change
+                // can revoke credentials before the worker makes its next request.
+                if (aiConfig !== config || (!manualRetry && !autoTranslateEnabled)) return@submit
+                val key = AiLyricsTranslator.cacheKey(config, language, lines)
+                val cached = if (manualRetry) null else {
+                    runCatching { AiLyricCache.getByKey(key)?.let(::JSONObject) }.getOrNull()
+                }
+                val startedAt = SystemClock.elapsedRealtime()
+                val translated = cached?.optString("translationLyric")?.takeIf(String::isNotBlank) ?: run {
+                    if (aiFailureConfig !== config) {
+                        aiFailures.evictAll()
+                        aiFailureConfig = config
                     }
-                    if (external != null) {
-                        if (!isCurrent()) return@execute
-                        metadataReplayExecutor.execute {
-                            synchronized(externalProviderLock) {
-                                if (isCurrent()) {
-                                    activeAiTranslations.put(trackKey, ActiveAiTranslation(original, config, language, translated))
-                                    applyExternalPublication(external.publication)
-                                }
+                    if (!manualRetry && (aiFailures.get(key) ?: 0L) > SystemClock.elapsedRealtime()) return@submit
+                    attempted = true
+                    val fetched = AiLyricsTranslator.translate(config, language, lines, {
+                        aiConfig === config && (manualRetry || autoTranslateEnabled)
+                    }) { usage ->
+                        aiUsage += usage
+                        runCatching { writeAiFile(aiUsageFile, aiUsage.encode()) }
+                        metadataReplayExecutor.execute { publishSnapshot(null) }
+                    }
+                    if (fetched == null) {
+                        aiFailures.put(key, SystemClock.elapsedRealtime() + 60_000L)
+                        saveHistory("failed")
+                        return@submit
+                    }
+                    aiFailures.remove(key)
+                    fetched
+                }
+                payload.put("translationLyric", translated)
+                if (cached == null) {
+                    payload.put("aiModel", config.model)
+                        .put("aiBaseUrl", config.baseUrl.trim())
+                        .put("aiDurationMs", SystemClock.elapsedRealtime() - startedAt)
+                } else {
+                    listOf("aiModel", "aiBaseUrl", "aiDurationMs").forEach { field ->
+                        if (cached.has(field)) payload.put(field, cached.opt(field))
+                    }
+                }
+                if (attempted || cached?.optString("translationLanguageTag").isNullOrBlank() ||
+                    (cached.optString("lyric").isBlank() && title.isNotBlank())) {
+                    runCatching { AiLyricCache.putTranslation(key, payload, cacheGeneration) }
+                        .onFailure { log(Log.WARN, "Color lyric", "Could not persist AI translation", it) }
+                }
+                // History retains the translation independently of the disposable cache.
+                saveHistory("success", insertOnly = !attempted)
+                if (external != null) {
+                    if (!isCurrent()) return@submit
+                    metadataReplayExecutor.execute {
+                        synchronized(externalProviderLock) {
+                            if (isCurrent()) {
+                                activeAiTranslations.put(trackKey, ActiveAiTranslation(original, config, language, translated))
+                                applyExternalPublication(external.publication)
                             }
                         }
-                        return@execute
                     }
-                    var applied = false
-                    trackPayloads.refresh(trackKey) { current ->
-                        if (!isCurrent() || current != original) return@refresh
-                        activeAiTranslations.put(trackKey, ActiveAiTranslation(original, config, language, translated))
-                        realLyricsByPackage[trackKey] = updateGeneration(withAiTranslation(trackKey, original), generation, owner)
-                        applied = true
-                    }
-                    if (applied) replayMetadataForGeneration(owner, generation)
-                } catch (_: Exception) {
-                    // A translation error must leave the source lyrics playable.
-                } finally {
-                    aiPending.remove(task)
+                    return@submit
                 }
+                if (!isCurrent()) return@submit
+                var applied = false
+                trackPayloads.refresh(trackKey) { current ->
+                    if (!isCurrent() || current != original) return@refresh
+                    activeAiTranslations.put(trackKey, ActiveAiTranslation(original, config, language, translated))
+                    realLyricsByPackage[trackKey] = updateGeneration(withAiTranslation(trackKey, original), generation, owner)
+                    applied = true
+                }
+                if (applied) replayMetadataForGeneration(owner, generation)
+            } catch (error: Exception) {
+                if (attempted && historyPayload?.has("translationLyric") != true) saveHistory("failed")
+                log(Log.WARN, "Color lyric", "AI translation task failed", error)
             }
-        } catch (_: java.util.concurrent.RejectedExecutionException) {
-            aiPending.remove(task)
         }
     }
 

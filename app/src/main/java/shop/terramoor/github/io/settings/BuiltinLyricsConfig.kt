@@ -26,6 +26,7 @@ internal object BuiltinLyricsConfig {
         val sources: List<String>,
         val players: Set<String>,
         val providerMode: LyricsProviderMode,
+        val externalNetworkFallback: Boolean,
     )
 
     fun install(context: Context) {
@@ -53,6 +54,7 @@ internal object BuiltinLyricsConfig {
             sources = LyricsSourceConfigStore.read(app),
             players = UniversalBindingStore.getBoundPackages(app),
             providerMode = provider,
+            externalNetworkFallback = prefs.getBoolean(UniversalSettingsConstants.KEY_EXTERNAL_NETWORK_FALLBACK, false),
         )
     }
 
@@ -138,6 +140,7 @@ internal object BuiltinLyricsConfig {
             addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             putExtra(UniversalSnapshotStore.EXTRA_SOURCE_PRIORITY, LyricsSourceConfigStore.encode(settings.sources))
             putExtra(UniversalSnapshotStore.EXTRA_PROVIDER_MODE, settings.providerMode.id)
+            putExtra(UniversalSnapshotStore.EXTRA_EXTERNAL_NETWORK_FALLBACK, settings.externalNetworkFallback)
             putStringArrayListExtra("disabled_lyricon_providers", ArrayList(disabledLyriconProviders(context)))
             putExtra(UniversalSnapshotStore.EXTRA_TRANSLATION_ENABLED, UniversalSettingsConstants.TRANSLATION_ENABLED)
             putExtra("ai_lyrics_config", readAi(context).encode())

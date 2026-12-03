@@ -161,6 +161,13 @@ internal open class LyricCacheDatabase(
         Cleared(songs)
     }.also { clearGeneration++ }
 
+    fun forEachStoredTranslation(consumer: (JSONObject) -> Unit) {
+        check(legacyTranslations != null)
+        synchronized(this) { database().rawQuery("SELECT payload FROM $TABLE", null) }.use { cursor ->
+            while (cursor.moveToNext()) decode(cursor.getString(0))?.let(consumer)
+        }
+    }
+
     @Synchronized
     fun getCacheCount(): Int = runCatching { countSongs(database()) }.getOrDefault(0)
 

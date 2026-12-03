@@ -39,6 +39,7 @@ import androidx.compose.ui.state.ToggleableState
 import io.github.suqi8.coui.kmp.basic.Checkbox
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.TagView
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import shop.terramoor.github.io.R
 import kotlin.math.abs
@@ -184,6 +185,14 @@ internal fun LyricsSourceOrderPage(sources: List<String>, all: List<String>, onC
                                 }
                             },
                             endActions = {
+                                val tag = when (id.uppercase()) {
+                                    "QQ" -> R.string.lyrics_source_tag_qq
+                                    "NETEASE" -> R.string.lyrics_source_tag_netease
+                                    "APPLE_MUSIC" -> R.string.lyrics_source_tag_apple
+                                    "KUGOU" -> R.string.lyrics_source_tag_kugou
+                                    else -> null
+                                }
+                                if (tag != null) TagView(stringResource(tag))
                                 Box(Modifier.size(48.dp).then(dragModifier), contentAlignment = Alignment.Center) {
                                     if (enabled) Icon(
                                         painter = painterResource(R.drawable.ic_lyrics_reorder),

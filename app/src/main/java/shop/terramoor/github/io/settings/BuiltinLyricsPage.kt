@@ -76,6 +76,7 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalAppNetwork
 import io.github.andrealtb.coloroslyrics.provider.universal.NoLyricPolicy
 import io.github.andrealtb.coloroslyrics.provider.universal.UniversalLyricHistory
+import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSettingsConstants
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AppleMusicAuth
 import io.github.andrealtb.coloroslyrics.provider.universal.api.CandidateLyricsResult
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
@@ -90,6 +91,7 @@ import io.github.suqi8.coui.kmp.basic.InputView
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.basic.BasicComponent
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import io.github.suqi8.coui.kmp.basic.DividerDefaults
 import io.github.suqi8.coui.kmp.basic.HorizontalDivider
 import io.github.suqi8.coui.kmp.basic.Text
@@ -131,6 +133,8 @@ internal enum class LyricsSection(@androidx.annotation.StringRes val titleRes: I
     PLAYERS(R.string.lyrics_hub_players),
     SOURCES(R.string.lyrics_hub_sources),
     AI_TRANSLATION(R.string.lyrics_hub_auto_translate),
+    AI_HISTORY(R.string.lyrics_translation_history),
+    FALLBACK_HISTORY(R.string.lyrics_fallback_history),
     APPLE(R.string.lyrics_hub_apple),
     SEARCH(R.string.lyrics_hub_search),
     CACHE(R.string.lyrics_hub_cache),
@@ -520,6 +524,8 @@ internal fun BuiltinLyricsPage(
                 state = resultsListState, contentPadding = listPadding, content = listContent(currentPage, true),
             )
         }
+    } else if (route.section == LyricsSection.AI_HISTORY || route.section == LyricsSection.FALLBACK_HISTORY) {
+        LyricsHistoryPage(route.section == LyricsSection.AI_HISTORY, bottomClearance, snapshot["lyricsHistoryRevision"])
     } else SettingsList(Modifier.fillMaxSize(), bottomClearance) {
         when (route.section) {
             LyricsSection.HOME -> {
@@ -550,9 +556,27 @@ internal fun BuiltinLyricsPage(
                         HubDivider()
                         HubNavigation(stringResource(R.string.lyricon_config)) { navigate(LyricsSection.LYRICON) }
                     }
-                    if (settings.providerMode == LyricsProviderMode.BUILTIN) {
+                    HubDivider()
+                    HubNavigation(stringResource(R.string.lyrics_hub_sources)) { navigate(LyricsSection.SOURCES) }
+                    if (settings.providerMode != LyricsProviderMode.BUILTIN) {
                         HubDivider()
-                        HubNavigation(stringResource(R.string.lyrics_hub_sources)) { navigate(LyricsSection.SOURCES) }
+                        TactileSwitchPreference(
+                            checked = settings.externalNetworkFallback,
+                            onCheckedChange = { enabled ->
+                                BuiltinLyricsConfig.setBoolean(context, UniversalSettingsConstants.KEY_EXTERNAL_NETWORK_FALLBACK, enabled)
+                                reloadSettings()
+                            },
+                            title = stringResource(R.string.lyrics_external_network_fallback),
+                            enabled = true,
+                        )
+                        ExpandableGroupContent(expanded = settings.externalNetworkFallback) {
+                            Column {
+                                HubDivider()
+                                HubNavigation(stringResource(R.string.lyrics_fallback_history)) {
+                                    navigate(LyricsSection.FALLBACK_HISTORY)
+                                }
+                            }
+                        }
                     }
                 }
                 if (settings.providerMode == LyricsProviderMode.BUILTIN) {
@@ -675,7 +699,10 @@ internal fun BuiltinLyricsPage(
                 }
             }
             LyricsSection.AI_TRANSLATION -> {
-                AiLyricsSettings(context, onChange = ::reloadSettings, onOpenCache = { navigate(LyricsSection.AI_CACHE) }) {
+                AiLyricsSettings(
+                    context, onChange = ::reloadSettings, onOpenCache = { navigate(LyricsSection.AI_CACHE) },
+                    onOpenHistory = { navigate(LyricsSection.AI_HISTORY) },
+                ) {
                     val langCodes = listOf(
                         "auto",
                         "en",
@@ -984,7 +1011,7 @@ internal fun BuiltinLyricsPage(
                     }
                 } else if (progress.searched && !searchBusy) SettingSummary(stringResource(R.string.lyrics_hub_search_no_results))
             }
-            LyricsSection.CACHE, LyricsSection.AI_CACHE -> Unit
+            LyricsSection.CACHE, LyricsSection.AI_CACHE, LyricsSection.AI_HISTORY, LyricsSection.FALLBACK_HISTORY -> Unit
             LyricsSection.RECENT -> {
                 val history = remember(snapshot) { UniversalLyricHistory.load(context) }
                 if (history.isEmpty()) SettingSummary(stringResource(R.string.lyrics_hub_empty))
@@ -1002,11 +1029,17 @@ internal fun BuiltinLyricsPage(
                 }
             }
             LyricsSection.AI_CACHE_DETAIL -> {
+                val metadata = remember(detailBase) { runCatching { JSONObject(detailBase) }.getOrNull() }
                 SettingsGroup(null) {
                     BasicComponent(title = detailTitle, summary = detailArtist.takeIf(String::isNotBlank),
                         endActions = { SongDurationTag(detailDuration) })
                     HubDivider()
                     HubRow(stringResource(R.string.lyrics_hub_delete), enabled = !pending) { request("delete", detailKey) }
+                }
+                SettingsPreferenceGroup(null) {
+                    item { BasicComponent(title = stringResource(R.string.lyrics_ai_details_model), summary = metadata?.optString("aiModel").orEmpty().ifBlank { stringResource(R.string.lyrics_ai_details_unknown) }) }
+                    item { BasicComponent(title = stringResource(R.string.lyrics_ai_details_url), summary = metadata?.optString("aiBaseUrl").orEmpty().ifBlank { stringResource(R.string.lyrics_ai_details_unknown) }) }
+                    item { BasicComponent(title = stringResource(R.string.lyrics_ai_details_duration), summary = metadata?.takeIf { it.has("aiDurationMs") }?.let { stringResource(R.string.lyrics_ai_details_seconds, it.optLong("aiDurationMs") / 1000f) } ?: stringResource(R.string.lyrics_ai_details_unknown)) }
                 }
                 SettingsGroup(stringResource(R.string.lyrics_hub_translation_field)) {
                     Text(detailTranslation, Modifier.padding(16.dp),
@@ -1212,7 +1245,7 @@ private fun HubCover(cover: android.graphics.Bitmap?, size: Dp = 44.dp) {
 }
 
 @Composable
-private fun HubTrackCover(title: String, artist: String, size: Dp = 44.dp) {
+internal fun HubTrackCover(title: String, artist: String, size: Dp = 44.dp) {
     val context = LocalContext.current
     val snapshot by BuiltinLyricsEvents.snapshot.collectAsState()
     val artwork = if (snapshot.fields["title"] == title && snapshot.fields["artist"].orEmpty() == artist) snapshot.artwork else null
@@ -1418,7 +1451,7 @@ private fun NoLyricsTag() {
 }
 
 @Composable
-private fun lyricSourceLabel(rawSource: String): String? {
+internal fun lyricSourceLabel(rawSource: String): String? {
     val source = rawSource.substringBefore('|')
     val packageId = when (source) {
         "qqmusic-internal" -> "com.tencent.qqmusic"

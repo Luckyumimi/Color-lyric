@@ -164,18 +164,15 @@ internal object AiLyricsTranslator {
         if (!config.isReady() || lines.isEmpty() || !isCurrent()) return null
         val body = requestBody(config, language, lines)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TRANSLATION_BUDGET_SECONDS)
-        val first = requestChat(config, body, onUsage = onUsage)
-        val retryDelay = retryDelaySeconds(first)
-        val reply = if (retryDelay != null && isCurrent() &&
-            deadline - System.nanoTime() >= TimeUnit.SECONDS.toNanos(retryDelay + MIN_RETRY_BUDGET_SECONDS)
-        ) {
-            TimeUnit.SECONDS.sleep(retryDelay)
+        var reply = requestChat(config, body, onUsage = onUsage)
+        for (attempt in 0 until 3) {
+            val retryDelay = retryDelaySeconds(reply) ?: break
+            val delay = maxOf(retryDelay, 1L shl attempt)
+            if (!isCurrent() || deadline - System.nanoTime() < TimeUnit.SECONDS.toNanos(delay + MIN_RETRY_BUDGET_SECONDS)) break
+            TimeUnit.SECONDS.sleep(delay)
             if (!isCurrent()) return null
             val remaining = deadline - System.nanoTime()
-            if (remaining < TimeUnit.SECONDS.toNanos(MIN_RETRY_BUDGET_SECONDS)) return null
-            requestChat(config, body, minOf(remaining, TimeUnit.SECONDS.toNanos(CALL_TIMEOUT_SECONDS)), onUsage)
-        } else {
-            first
+            reply = requestChat(config, body, minOf(remaining, TimeUnit.SECONDS.toNanos(CALL_TIMEOUT_SECONDS)), onUsage)
         }
         return (reply as? Result.Success)?.let { align(lines, it.content) }
     }

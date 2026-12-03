@@ -358,6 +358,18 @@
     <string name="lyrics_ai_cache_language_unknown" tools:ignore="MissingTranslation">Unknown language</string>
     <string name="lyrics_ai_cache_clear_message">Delete all cached AI translations?</string>
     <string name="lyrics_ai_save" tools:ignore="MissingTranslation">Save and enable</string>
+    <string name="lyrics_ai_saved">Saved and enabled</string>
+    <string name="lyrics_ai_current">Currently translating</string>
+    <string name="lyrics_ai_idle">No active translation</string>
+    <string name="lyrics_ai_details_model">Model</string>
+    <string name="lyrics_ai_details_url">Base URL</string>
+    <string name="lyrics_ai_details_duration">Translation time</string>
+    <string name="lyrics_ai_details_seconds">%1$.1f seconds</string>
+    <string name="lyrics_ai_details_unknown">Not recorded</string>
+    <string name="lyrics_source_tag_qq">More word timing</string>
+    <string name="lyrics_source_tag_netease">Good translations</string>
+    <string name="lyrics_source_tag_apple">Accurate timing</string>
+    <string name="lyrics_source_tag_kugou">Same as QQ</string>
     <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">DeepSeek’s official API is recommended. Short lyric translations typically use few tokens. You can also use the author’s recommended gateway.</string>
     <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Register</string>
     <string name="tuning_color_background" tools:ignore="MissingTranslation">Color and background</string>
@@ -395,4 +407,21 @@
     <string name="lyric_word_lift">Word lift</string>
     <string name="lyric_delay">Lyrics delay</string>
     <string name="lyric_delay_value">%1$d ms</string>
+    <string name="lyrics_translation_history">Translation history</string>
+    <string name="lyrics_fallback_history">Lyrics fallback history</string>
+    <string name="lyrics_history_refresh">Refresh history</string>
+    <string name="lyrics_history_loading">Loading…</string>
+    <string name="lyrics_history_unavailable">Could not load history from the module</string>
+    <string name="lyrics_history_retry_unavailable">Could not queue translation. Check the translation settings or try again later.</string>
+    <string name="lyrics_external_network_fallback">Search online when lyrics are missing</string>
+    <string name="lyrics_history_retry_toast">Retranslating %1$s</string>
+    <string name="lyrics_history_retry_queued">Translation queued</string>
+    <string name="lyrics_history_view_result">View translation</string>
+    <string name="lyrics_history_hide_result">Hide translation</string>
+    <string name="lyrics_history_retry">Translate again</string>
+    <string name="lyrics_history_more">Load more</string>
+    <string name="lyrics_history_success">Succeeded</string>
+    <string name="lyrics_history_failed">Failed</string>
+    <string name="lyrics_history_applied">Fallback used</string>
+    <string name="lyrics_history_superseded">No longer needed</string>
 </resources>

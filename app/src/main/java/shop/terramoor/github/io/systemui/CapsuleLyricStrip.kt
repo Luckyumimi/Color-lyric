@@ -355,6 +355,8 @@ internal class CapsuleLyricStrip(
         private var hasGlow = false
         private var wordEmphasis = 0f
         private var wordPosition = 0L
+        private var liftText = ""
+        private var liftBreaks = intArrayOf()
         private var avoidWords = false
         private var cameraUnits = emptyList<CameraWordBounds>()
         private var cameraGraphemes = emptyList<CameraWordBounds>()
@@ -704,7 +706,33 @@ internal class CapsuleLyricStrip(
                 val sweeping = wordFraction > 0f &&
                     wordSweep.move(selection(measured, active.from, active.until), wordFraction)
                 val alpha = if (sweeping) 1f else UNPLAYED_ALPHA
-                drawRange(active.from, active.until, alpha, unsungOffsetPx * wordOffset - lift, sweeping)
+                val value = measured.text.toString()
+                val latin = value.substring(active.from, active.until).any {
+                    it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN
+                }
+                if (sweeping && latin && unsungOffsetPx > 0f && measured.getParagraphDirection(0) == Layout.DIR_LEFT_TO_RIGHT) {
+                    if (liftText != value) {
+                        liftText = value
+                        val iterator = BreakIterator.getCharacterInstance().apply { setText(value) }
+                        liftBreaks = buildList {
+                            var boundary = iterator.first()
+                            while (boundary != BreakIterator.DONE) {
+                                add(boundary)
+                                boundary = iterator.next()
+                            }
+                        }.toIntArray()
+                    }
+                    for (i in 0 until liftBreaks.lastIndex) {
+                        val from = liftBreaks[i]
+                        val until = liftBreaks[i + 1]
+                        if (from < active.from || until > active.until) continue
+                        val x = (measured.getPrimaryHorizontal(from) + measured.getPrimaryHorizontal(until)) / 2f
+                        val progress = ((wordSweep.opacityAt(x) - UNPLAYED_ALPHA) / (1f - UNPLAYED_ALPHA)).coerceIn(0f, 1f)
+                        drawRange(from, until, alpha, unsungOffsetPx * (1f - progress) - lift * progress, true)
+                    }
+                } else {
+                    drawRange(active.from, active.until, alpha, unsungOffsetPx * wordOffset - lift, sweeping)
+                }
             }
         }
 

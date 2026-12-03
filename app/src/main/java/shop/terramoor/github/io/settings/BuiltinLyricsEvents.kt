@@ -32,6 +32,10 @@ internal object BuiltinLyricsEvents {
         val ai: Boolean = false,
         val requestId: Long = 0,
     )
+    data class HistoryResponse(
+        val operation: String, val key: String, val requestId: Long, val offset: Int,
+        val success: Boolean, val payload: String?,
+    )
     data class CachePage(
         val query: String = "",
         val ai: Boolean = false,
@@ -47,6 +51,8 @@ internal object BuiltinLyricsEvents {
     val snapshot = mutableSnapshot.asStateFlow()
     private val mutableCache = MutableStateFlow(CacheState())
     val cache = mutableCache.asStateFlow()
+    private val mutableHistoryResponse = MutableStateFlow<HistoryResponse?>(null)
+    val historyResponse = mutableHistoryResponse.asStateFlow()
     private val mutableNoLyricsResult = MutableStateFlow<NoLyricsResult?>(null)
     val noLyricsResult = mutableNoLyricsResult.asStateFlow()
     private val mutableCachePage = MutableStateFlow(CachePage())
@@ -143,6 +149,12 @@ internal object BuiltinLyricsEvents {
         val ai = intent.getBooleanExtra(UniversalSnapshotStore.EXTRA_CACHE_AI, false)
         val previous = mutableCache.value
         val offset = intent.getIntExtra(UniversalSnapshotStore.EXTRA_CACHE_OFFSET, 0)
+        if (operation == "translation-history" || operation == "fallback-history" ||
+            operation == "translation-history-retry" || operation == "translation-history-result") {
+            mutableHistoryResponse.value = HistoryResponse(operation, key,
+                intent.getLongExtra(UniversalSnapshotStore.EXTRA_CACHE_REQUEST_ID, 0L), offset, success, payload)
+            return
+        }
         if (operation == "list") {
             val page = mutableCachePage.value
             if (!page.loading || page.ai != ai || intent.getLongExtra("cache_list_request_id", 0L) != page.requestId) return

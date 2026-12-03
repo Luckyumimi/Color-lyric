@@ -12,5 +12,6 @@ object UniversalSettingsConstants {
     const val KEY_AUTO_TRANSLATE_LANG = "auto_translate_lang"
     const val KEY_LANGUAGE = "ui_language"
     const val KEY_DIRECT_MODE = "direct_mode"
+    const val KEY_EXTERNAL_NETWORK_FALLBACK = "external_network_fallback"
     const val KEY_PROVIDER_MODE = "provider_mode"
 }
