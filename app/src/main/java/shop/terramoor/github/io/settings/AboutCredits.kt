@@ -63,6 +63,9 @@ internal fun AboutContributors(openWeb: (String) -> Unit) {
         item("HungNoPro") {
             ContributorRow("HungNoPro", R.string.about_hungnopro_role, R.drawable.about_hungnopro, openWeb)
         }
+        item("oenderg") {
+            ContributorRow("oenderg", R.string.about_oenderg_role, R.drawable.about_oenderg, openWeb)
+        }
     }
 }
 
