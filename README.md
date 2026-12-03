@@ -54,7 +54,7 @@
 
 ## 👀 访问趋势
 
-![访问计数](https://count.getloli.com/get/@Luckyumimi_Color-lyric?theme=minecraft)
+![访问计数](https://count.getloli.com/get/@Luckyumimi_Color-lyric?theme=capoo-2)
 
 ## 鸣谢
 
