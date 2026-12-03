@@ -22,7 +22,7 @@ internal object CapsuleLyricModeSync {
         registerSystemReceiver(context, currentMode)
     }
 
-    private fun registerSystemReceiver(context: Context, currentMode: () -> Boolean) {
+    private fun registerSystemReceiver(context: Context, currentMode: () -> Boolean): BroadcastReceiver {
         val systemUiUid = context.packageManager.getPackageUid(SYSTEM_UI, 0)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -34,6 +34,7 @@ internal object CapsuleLyricModeSync {
         context.registerReceiver(receiver, IntentFilter(REQUEST), "android.permission.STATUS_BAR_SERVICE", null,
             Context.RECEIVER_EXPORTED)
         publish(context, currentMode())
+        return receiver
     }
 
     fun registerSystemUi(context: Context, handler: Handler, apply: (Boolean) -> Unit) {
@@ -64,10 +65,10 @@ internal object CapsuleLyricModeSync {
             .putExtra(SENT_AT, SystemClock.elapsedRealtimeNanos()))
     }
 
-    private inline fun withSystemIdentity(action: () -> Unit) {
+    private inline fun <T> withSystemIdentity(action: () -> T): T {
         val identity = Binder.clearCallingIdentity()
         try {
-            action()
+            return action()
         } finally {
             Binder.restoreCallingIdentity(identity)
         }

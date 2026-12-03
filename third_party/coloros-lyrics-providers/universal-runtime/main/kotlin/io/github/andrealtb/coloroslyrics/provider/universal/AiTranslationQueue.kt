@@ -1,10 +1,12 @@
 package io.github.andrealtb.coloroslyrics.provider.universal
 
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 internal class AiTranslationQueue<Key : Any>(private val onChanged: () -> Unit = {}) : AutoCloseable {
-    private val worker = Executors.newSingleThreadExecutor { runnable ->
+    private val worker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()) { runnable ->
         Thread(runnable, "ColorLyric-AI").apply { isDaemon = true }
     }
     private val pending = LinkedHashSet<Key>()
@@ -32,5 +34,12 @@ internal class AiTranslationQueue<Key : Any>(private val onChanged: () -> Unit =
 
     override fun close() {
         worker.shutdown()
+    }
+
+    /** Stops taking work and drops queued translations; the running one finishes (hot reload). */
+    fun cancel() {
+        worker.shutdown()
+        worker.queue.clear()
+        synchronized(pending) { pending.clear() }
     }
 }

@@ -125,6 +125,12 @@ public final class ProviderRuntimeDiagnostics {
         return result;
     }
 
+    /** Removes the receiver for good; used when a newer module generation takes over (hot reload). */
+    public static synchronized void unregister() {
+        if (registeredContext != null && receiver != null) try { registeredContext.unregisterReceiver(receiver); } catch (RuntimeException ignored) { }
+        receiver = null; registeredContext = null; registrationAttempts = MAX_REGISTRATION_ATTEMPTS;
+    }
+
     static synchronized void resetForTest() {
         if (registeredContext != null && receiver != null) try { registeredContext.unregisterReceiver(receiver); } catch (RuntimeException ignored) { }
         state = null; receiver = null; registeredContext = null; registrationAttempts = 0;
