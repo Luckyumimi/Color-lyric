@@ -62,6 +62,15 @@
                 <action android:name="shop.terramoor.github.io.builtinlyrics.ACTION_CACHE_RESPONSE" />
             </intent-filter>
         </receiver>
+        <provider
+            android:name=".settings.QQMusicSessionProvider"
+            android:authorities="${applicationId}.QQMusicSession"
+            android:permission="android.permission.MANAGE_USERS"
+            android:exported="true" />
+        <activity
+            android:name=".settings.QQMusicLoginActivity"
+            android:exported="false"
+            android:label="@string/qq_music_login" />
         <activity
             android:name="io.github.andrealtb.coloroslyrics.provider.universal.ui.AppleMusicLoginActivity"
             android:exported="false"

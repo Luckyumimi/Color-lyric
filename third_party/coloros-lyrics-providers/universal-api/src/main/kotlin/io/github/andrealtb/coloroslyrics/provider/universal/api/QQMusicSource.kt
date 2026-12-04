@@ -2,7 +2,7 @@ package io.github.andrealtb.coloroslyrics.provider.universal.api
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
+import okhttp3.Call
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -13,8 +13,10 @@ import io.github.andrealtb.coloroslyrics.provider.universal.UniversalDiagnostics
 import org.json.JSONArray
 import java.io.IOException
 
-class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
+class QQMusicSource(private val client: Call.Factory) : LyricsSource {
     override val name: String = "qq"
+
+    internal object AuthenticatedRequest
 
     private companion object {
         const val MATCH_THRESHOLD = 0.45
@@ -76,9 +78,17 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
         var bestMode = "title+artist"
         var ranked: List<Pair<JSONObject, Double>> = emptyList()
 
-        for ((mode, keyword) in attempts.distinctBy { it.second }) {
-            if (keyword.isBlank()) continue
-            val songs = searchSongs(query.generation, keyword, mode) ?: continue
+        val keywords = attempts.distinctBy { it.second }.filter { it.second.isNotBlank() }
+        val auth = QQMusicSession.load()
+        if (keywords.isEmpty()) return emptyList()
+        val searchModes = if (auth != null) listOf(keywords.first()) + keywords else keywords
+        for ((index, attempt) in searchModes.withIndex()) {
+            val (mode, keyword) = attempt
+            val signedIn = index == 0 && auth != null
+            val songs = if (signedIn) {
+                runCatching { searchSongsDesktop(query.generation, keyword, mode, MUSICU_URL, auth) }.getOrNull()
+            } else searchSongs(query.generation, keyword, mode)
+            if (songs == null) continue
             val scored = mutableListOf<Pair<JSONObject, Double>>()
             for (i in 0 until songs.length()) {
                 val item = songs.optJSONObject(i) ?: continue
@@ -94,6 +104,7 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
                 scored += item to score
             }
             val localBest = scored.maxOfOrNull { it.second } ?: -1.0
+            if (signedIn && localBest < CONFIDENT_MATCH_THRESHOLD) continue
             if (localBest > bestScore) {
                 bestScore = localBest
                 bestCount = songs.length()
@@ -155,7 +166,9 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
         return null
     }
 
-    private fun searchSongsDesktop(generation: Long, keyword: String, mode: String, url: String): JSONArray? {
+    private fun searchSongsDesktop(
+        generation: Long, keyword: String, mode: String, url: String, auth: QQMusicSession? = null,
+    ): JSONArray? {
         val payload = JSONObject().apply {
             put("comm", desktopComm())
             put("req", JSONObject().apply {
@@ -171,8 +184,12 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
                 })
             })
         }
-        val op = if (url == MUSICU_URL) "search-desktop-" else "search-shu6-"
-        val json = postJson(generation, op + mode, payload, url) ?: return null
+        val op = when {
+            auth != null -> "search-auth-"
+            url == MUSICU_URL -> "search-desktop-"
+            else -> "search-shu6-"
+        }
+        val json = postJson(generation, op + mode, payload, url, auth) ?: return null
         return QqSearchResponseParser.songArray(json)
     }
 
@@ -282,8 +299,14 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
     private fun fetch(songMid: String, songId: Long, query: TrackQuery): LyricResult? {
         // QQ can return HTTP 200 with a placeholder or unusable lyric body.
         // A request succeeds only when its original lyrics contain timed lines.
+        val authenticated = QQMusicSession.load()?.let { auth ->
+            parseLyric(requestLyric(songMid, songId, query, desktopComm(), auth = auth), songMid, query)
+                ?.takeUnless { SongMatchScorer.isInstrumentalOrCreditsOnly(it.lyric) }
+        }
+        if (authenticated?.format == LyricFormats.QRC) return authenticated
         return parseLyric(requestLyric(songMid, songId, query, qqComm()), songMid, query)
             ?: parseLyric(requestLyric(songMid, songId, query, desktopComm()), songMid, query)
+            ?: authenticated
             ?: parseLyric(requestLyric(songMid, songId, query, desktopComm(), wordTimed = false), songMid, query)
     }
 
@@ -343,7 +366,8 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
         songId: Long,
         query: TrackQuery,
         comm: JSONObject,
-        wordTimed: Boolean = true
+        wordTimed: Boolean = true,
+        auth: QQMusicSession? = null,
     ): JSONObject? {
         val payload = JSONObject().apply {
             put("comm", comm)
@@ -373,15 +397,25 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
                 })
             })
         }
-        return runCatching { postJson(query.generation, if (wordTimed) "lyric" else "lyric-lrc", payload) }.getOrNull()
+        val op = when {
+            auth != null -> "lyric-auth"
+            wordTimed -> "lyric"
+            else -> "lyric-lrc"
+        }
+        return runCatching { postJson(query.generation, op, payload, auth = auth) }.getOrNull()
     }
 
     private fun postJson(
         generation: Long,
         op: String,
         payload: JSONObject,
-        url: String = MUSICU_URL
+        url: String = MUSICU_URL,
+        auth: QQMusicSession? = null,
     ): JSONObject? {
+        if (auth != null) {
+            check(url == MUSICU_URL)
+            auth.applyTo(payload.getJSONObject("comm"))
+        }
         val mediaType = "application/json; charset=utf-8".toMediaType()
         val request = Request.Builder()
             .url(url)
@@ -390,6 +424,12 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
             .addHeader("Referer", "https://y.qq.com/n/ryqq/search")
             .addHeader("Origin", "https://y.qq.com")
             .addHeader("Accept", "application/json, text/plain, */*")
+            .apply {
+                if (auth != null) {
+                    header("Cookie", auth.cookie)
+                    tag(AuthenticatedRequest::class.java, AuthenticatedRequest)
+                }
+            }
             .build()
         val started = System.currentTimeMillis()
         client.newCall(request).execute().use { response ->
@@ -451,28 +491,79 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
         return decoded
     }
 
-    override fun searchCandidates(query: String): List<SearchCandidate> {
-        return runCatching {
-            val items = searchSongs(0L, query.trim(), "manual") ?: return emptyList()
-            val list = mutableListOf<SearchCandidate>()
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                val mid = QqSearchResponseParser.mid(item)
-                if (mid.isBlank()) continue
-                list.add(
-                    SearchCandidate(
-                        id = mid + "|" + QqSearchResponseParser.songId(item),
-                        title = QqSearchResponseParser.title(item),
-                        artist = QqSearchResponseParser.artist(item),
-                        album = QqSearchResponseParser.album(item),
-                        source = "QQ音乐",
-                        coverUrl = QqSearchResponseParser.coverUrl(item),
-                        durationMs = QqSearchResponseParser.durationMs(item)
-                    )
-                )
+    override fun searchCandidates(query: String): List<SearchCandidate> =
+        searchManualCandidates(query, null, { true }, {})
+
+    internal fun searchManualCandidates(
+        query: String,
+        titleHint: String?,
+        accept: (SearchCandidate) -> Boolean,
+        trace: (String) -> Unit,
+    ): List<SearchCandidate> {
+        val keyword = query.trim().takeIf(String::isNotEmpty) ?: return emptyList()
+        val title = titleHint?.trim().orEmpty()
+        val artist = keyword.removePrefix(title).trim()
+        val keywords = listOf(keyword, title).filter(String::isNotEmpty).distinct()
+        val candidates = linkedMapOf<String, SearchCandidate>()
+        var hasTarget = false
+        fun collect(mode: String, endpoint: String, search: () -> JSONArray?) {
+            val started = System.nanoTime()
+            val response = runCatching(search)
+            val rows = response.getOrNull()?.let(::manualRows).orEmpty()
+            val accepted = rows.filter(accept)
+            for (row in accepted) candidates.putIfAbsent(row.id, row)
+            hasTarget = candidates.values.any { row ->
+                title.isEmpty() || SongMatchScorer.sameName(row.title, title) &&
+                    (artist.isEmpty() || SongMatchScorer.sameName(row.artist, artist))
             }
-            list
-        }.getOrDefault(emptyList())
+            val elapsed = (System.nanoTime() - started) / 1_000_000L
+            trace("mode=$mode endpoint=$endpoint rows=${rows.size} kept=${accepted.size} target=$hasTarget elapsedMs=$elapsed" +
+                (response.exceptionOrNull()?.let { " error=${it.javaClass.simpleName}" } ?: ""))
+        }
+
+        QQMusicSession.load()?.let { auth ->
+            collect("manual", "desktop-auth") { searchSongsDesktop(0L, keyword, "manual", MUSICU_URL, auth) }
+            if (hasTarget) return candidates.values.toList()
+        }
+
+        // Retry on the other desktop host even when the first host returns unrelated songs.
+        for ((index, term) in keywords.withIndex()) {
+            val mode = if (index == 0) "manual" else "manual-title"
+            for ((endpoint, url) in listOf("desktop" to MUSICU_URL, "desktop-shu6" to MUSICU_DESKTOP_URL)) {
+                collect(mode, endpoint) { searchSongsDesktop(0L, term, mode, url) }
+                if (hasTarget) return candidates.values.toList()
+            }
+        }
+        // Give both desktop hosts and the title query a chance before spending time on legacy APIs.
+        if (candidates.isEmpty()) {
+            for ((index, term) in keywords.withIndex()) {
+                val mode = if (index == 0) "manual" else "manual-title"
+                collect(mode, "lite-post") { searchSongsLitePost(0L, term, mode) }
+                if (hasTarget) break
+                collect(mode, "lite-get") { searchSongsLiteGet(0L, term, mode) }
+                if (hasTarget) break
+                collect(mode, "web") { searchSongsWeb(0L, term, mode) }
+                if (hasTarget) break
+            }
+        }
+        return candidates.values.toList()
+    }
+
+    private fun manualRows(items: JSONArray): List<SearchCandidate> = buildList {
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val mid = QqSearchResponseParser.mid(item)
+            if (mid.isBlank()) continue
+            add(SearchCandidate(
+                id = mid + "|" + QqSearchResponseParser.songId(item),
+                title = QqSearchResponseParser.title(item),
+                artist = QqSearchResponseParser.artist(item),
+                album = QqSearchResponseParser.album(item),
+                source = "QQ音乐",
+                coverUrl = QqSearchResponseParser.coverUrl(item),
+                durationMs = QqSearchResponseParser.durationMs(item),
+            ))
+        }
     }
 
     override fun fetchLyricByCandidate(candidate: SearchCandidate): LyricResult? {

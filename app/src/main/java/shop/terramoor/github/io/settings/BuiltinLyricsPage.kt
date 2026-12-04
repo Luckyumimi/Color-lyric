@@ -80,6 +80,7 @@ import io.github.andrealtb.coloroslyrics.provider.universal.UniversalSettingsCon
 import io.github.andrealtb.coloroslyrics.provider.universal.api.AppleMusicAuth
 import io.github.andrealtb.coloroslyrics.provider.universal.api.CandidateLyricsResult
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
+import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator.SourceId
 import io.github.andrealtb.coloroslyrics.provider.universal.api.SearchCandidate
 import io.github.andrealtb.coloroslyrics.provider.universal.ui.AppleMusicLoginActivity
 import io.github.andrealtb.coloroslyrics.provider.universal.ui.AppleMusicTokenRefresher
@@ -136,6 +137,7 @@ internal enum class LyricsSection(@androidx.annotation.StringRes val titleRes: I
     AI_HISTORY(R.string.lyrics_translation_history),
     FALLBACK_HISTORY(R.string.lyrics_fallback_history),
     APPLE(R.string.lyrics_hub_apple),
+    QQ_LOGIN(R.string.qq_music_name),
     SEARCH(R.string.lyrics_hub_search),
     CACHE(R.string.lyrics_hub_cache),
     AI_CACHE(R.string.lyrics_ai_cache),
@@ -215,6 +217,13 @@ internal fun BuiltinLyricsPage(
     val cache by BuiltinLyricsEvents.cache.collectAsState()
     val cachePage by BuiltinLyricsEvents.cachePage.collectAsState()
     var settings by remember { mutableStateOf(BuiltinLyricsConfig.read(context)) }
+    val appleLoginStatus = when {
+        !settings.appleLoggedIn -> R.string.lyrics_hub_signed_out
+        settings.appleStatus == AppleMusicAuth.STATUS_REJECTED -> R.string.lyrics_hub_sign_in_expired
+        settings.appleStatus == AppleMusicAuth.STATUS_NO_SUBSCRIPTION -> R.string.lyrics_hub_no_subscription
+        else -> R.string.lyrics_hub_signed_in
+    }
+    val qqLoginStatus = if (settings.qqSessionSaved) R.string.lyrics_hub_signed_in else R.string.lyrics_hub_signed_out
     var query by rememberSaveable { mutableStateOf("") }
     var autoSearch by rememberSaveable { mutableStateOf(false) }
     var resumeSongSearch by rememberSaveable { mutableStateOf(false) }
@@ -609,7 +618,15 @@ internal fun BuiltinLyricsPage(
                         HubDivider()
                         HubNavigation(stringResource(R.string.lyrics_hub_players)) { navigate(LyricsSection.PLAYERS) }
                         HubDivider()
-                        HubNavigation(stringResource(R.string.lyrics_hub_apple)) { reloadSettings(); navigate(LyricsSection.APPLE) }
+                        HubNavigation(
+                            stringResource(R.string.lyrics_hub_apple),
+                            trailingContent = { AccountStatusTag(appleLoginStatus) },
+                        ) { reloadSettings(); navigate(LyricsSection.APPLE) }
+                        HubDivider()
+                        HubNavigation(
+                            stringResource(R.string.qq_music_name),
+                            trailingContent = { AccountStatusTag(qqLoginStatus) },
+                        ) { navigate(LyricsSection.QQ_LOGIN) }
                         HubDivider()
                     }
                     val option = CapsuleTuning.LYRIC_DELAY
@@ -759,18 +776,33 @@ internal fun BuiltinLyricsPage(
                     )
                 }
             }
+            LyricsSection.QQ_LOGIN -> SettingsGroup(null) {
+                HubNavigation(
+                    stringResource(if (settings.qqSessionSaved) R.string.lyrics_hub_relogin else R.string.lyrics_hub_login_action),
+                    summary = if (settings.qqSessionSaved) null else stringResource(R.string.qq_music_login_description),
+                    trailingContent = { AccountStatusTag(qqLoginStatus) },
+                ) {
+                    context.startActivity(Intent(context, QQMusicLoginActivity::class.java))
+                }
+                if (settings.qqSessionSaved) {
+                    HubDivider()
+                    HubRow(stringResource(R.string.lyrics_hub_sign_out)) {
+                        scope.launch {
+                            val saved = withContext(Dispatchers.IO) { QQMusicLoginStore.save(context, null) }
+                            if (saved) QQMusicWebLogin.clear()
+                            else notify(context.getString(R.string.qq_music_login_save_failed))
+                            reloadSettings()
+                        }
+                    }
+                }
+            }
             LyricsSection.APPLE -> SettingsGroup(null) {
                 TactileSwitchPreference(settings.officialAppleMusic, { BuiltinLyricsConfig.setOfficialAppleMusic(context, it); reloadSettings() }, stringResource(R.string.lyrics_hub_official), true,
                     summary = stringResource(R.string.lyrics_hub_official_description))
                 HubDivider()
-                val loginSummary = when {
-                    !settings.appleLoggedIn -> R.string.lyrics_hub_signed_out
-                    settings.appleStatus == AppleMusicAuth.STATUS_REJECTED -> R.string.lyrics_hub_sign_in_expired
-                    settings.appleStatus == AppleMusicAuth.STATUS_NO_SUBSCRIPTION -> R.string.lyrics_hub_no_subscription
-                    else -> R.string.lyrics_hub_signed_in
-                }
                 BasicComponent(title = stringResource(R.string.lyrics_hub_apple_account),
-                    summary = stringResource(loginSummary), endActions = {
+                    endActions = {
+                        AccountStatusTag(appleLoginStatus)
                         HubButton(stringResource(if (settings.appleLoggedIn) R.string.lyrics_hub_relogin else R.string.lyrics_hub_login_action)) {
                             context.startActivity(Intent(context, AppleMusicLoginActivity::class.java))
                         }
@@ -826,28 +858,40 @@ internal fun BuiltinLyricsPage(
                         focus.clearFocus()
                         val term = query.trim()
                         searchGeneration++
+                        val requestId = searchGeneration
                         selectedResultSource = ""
                         visibleResultCount = 20
                         val durationFilter = searchTargetDuration.takeIf { filterSearchDuration }
                         val songQuery = listOf(targetTitle, targetArtist).filter(String::isNotBlank).joinToString(" ")
                         val titleHint = targetTitle.takeIf { it.isNotBlank() && term.equals(songQuery, ignoreCase = true) }
                         val target = LyricsSearchTarget(targetTitle.trim(), targetArtist.trim(),
-                            durationFilter?.takeIf { it > 0L }, selectedSources, UniversalFeatureConfig.TTML_FIRST)
+                            durationFilter?.takeIf { it > 0L }, selectedSources, UniversalFeatureConfig.TTML_FIRST,
+                            settings.qqLoginRevision.takeIf { SourceId.QQ in selectedSources } ?: 0L)
                         val application = context.applicationContext
                         fun newSession(owner: CoroutineScope) = LyricsSearchSession(term, owner,
                             search = { publish ->
                                 withContext(Dispatchers.IO) { UniversalAppNetwork.initialize(application) }
                                 collectManualCandidates(target.sources, search = { source ->
                                     withContext(Dispatchers.IO) {
-                                        LyricsSourceAggregator.shared.searchCandidates(source, term, titleHint).filter {
-                                            keepCandidateForDuration(target.durationMs, it.durationMs)
+                                        val qqTrace = mutableListOf<String>()
+                                        val rows = LyricsSourceAggregator.shared.searchCandidates(
+                                            source, term, titleHint, qqTrace = { qqTrace += it },
+                                        ) { keepCandidateForDuration(target.durationMs, it.durationMs) }
+                                        qqTrace.chunked(3).forEach { attempts ->
+                                            app.diagnostics.note("[lyrics/qq-search] request=$requestId durationFilter=${target.durationMs != null} " +
+                                                "rows=${rows.size} " + attempts.joinToString(" | "))
                                         }
+                                        rows
                                     }
                                 }, onUpdate = publish)
                             },
                             inspect = { row ->
                                 withContext(SongLyricsSearches.inspectionDispatcher) {
-                                    LyricsSourceAggregator.shared.inspectCandidate(row, target.ttmlFirst)
+                                    val result = LyricsSourceAggregator.shared.inspectCandidate(row, target.ttmlFirst)
+                                    if (row.source == SourceId.QQ.label && result == CandidateLyricsResult.NoLyrics) {
+                                        app.diagnostics.note("[lyrics/qq-search] request=$requestId candidate removed by timeline check")
+                                    }
+                                    result
                                 }
                             },
                         )
@@ -1390,6 +1434,20 @@ private fun SearchSourceChipTabs(sources: List<String>, selected: String, onSele
             )
         }
     }
+}
+
+@Composable
+private fun AccountStatusTag(status: Int) {
+    val accent = when (status) {
+        R.string.lyrics_hub_signed_in -> installedColor()
+        R.string.lyrics_hub_sign_in_expired -> unavailableColor()
+        else -> null
+    }
+    val colors = if (accent == null) lyricTagColors() else TagViewDefaults.tagViewColors(
+        containerColor = accent.copy(alpha = 0.16f),
+        contentColor = statusLabelColor(accent),
+    )
+    TagView(stringResource(status), colors = colors)
 }
 
 @Composable

@@ -23,6 +23,7 @@ internal data class LyricsSearchTarget(
     val durationMs: Long?,
     val sources: List<SourceId>,
     val ttmlFirst: Boolean,
+    val qqLoginRevision: Long = 0L,
 )
 
 internal data class LyricsSearchProgress(
@@ -120,7 +121,10 @@ internal class LyricsSearchSessionCache(private val capacity: Int = 8, private v
         if (!refresh && previous != null) {
             val state = previous.session.progress.value
             val emptyExpired = state.searched && state.candidates.isEmpty() && clock() - previous.createdAt >= 60_000_000_000L
-            if (!state.failed && !emptyExpired) return previous.session
+            val sourcesWithCandidates = state.candidates.mapTo(mutableSetOf()) { it.source }
+            val incomplete = state.searched && !state.recognizing &&
+                target.sources.any { it.label !in sourcesWithCandidates }
+            if (!state.failed && !emptyExpired && !incomplete) return previous.session
         }
         previous?.session?.cancel()
         val session = create()

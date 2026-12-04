@@ -433,4 +433,10 @@
     <string name="hdr_second_row">第二排歌词、翻译和读音</string>
     <string name="hdr_background">背景</string>
     <string name="hdr_countdown">倒计时动画</string>
+    <string name="qq_music_name">QQ 音乐</string>
+    <string name="qq_music_login">QQ 音乐登录</string>
+    <string name="qq_music_login_hint">在 QQ 音乐官网登录，完成后自动返回。</string>
+    <string name="qq_music_login_save">保存登录态</string>
+    <string name="qq_music_login_description">使用 QQ 音乐登录态搜索和获取歌词，失败后自动使用匿名请求。</string>
+    <string name="qq_music_login_save_failed">无法保存 QQ 音乐登录设置。</string>
 </resources>

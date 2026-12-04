@@ -25,7 +25,7 @@ class LyricsSearchSessionTest {
     fun reopeningKeepsPartialAndCompletedInspectionsWithoutSubmittingAgain() = runBlocking {
         withTimeout(5_000) {
             val cache = LyricsSearchSessionCache()
-            val first = SearchCandidate("1", "Song", "Artist", "Album", "QQ")
+            val first = SearchCandidate("1", "Song", "Artist", "Album", SourceId.QQ.label)
             val second = first.copy(id = "2")
             val finishSearch = CompletableDeferred<Unit>()
             val finishInspection = CompletableDeferred<Unit>()
@@ -61,6 +61,19 @@ class LyricsSearchSessionTest {
             assertEquals(1, searches)
             assertEquals(listOf("1", "2"), inspected)
         }
+    }
+
+    @Test
+    fun completedSearchMissingAnEnabledSourceIsNotReused() = runBlocking {
+        val target = song.copy(sources = listOf(SourceId.QQ, SourceId.NETEASE))
+        val row = SearchCandidate("1", "Song", "Artist", "Album", SourceId.NETEASE.label)
+        val cache = LyricsSearchSessionCache()
+        fun create() = LyricsSearchSession("Song Artist", this,
+            search = { publish -> publish(listOf(row)) },
+            inspect = { CandidateLyricsResult.Found(LyricResult("Song", "Artist", "[00:01]line", source = "netease")) })
+        val first = cache.open(target, false, ::create)
+        withTimeout(5_000) { first.progress.first { it.searched && !it.recognizing } }
+        assertNotSame(first, cache.open(target, false, ::create))
     }
 
     @Test

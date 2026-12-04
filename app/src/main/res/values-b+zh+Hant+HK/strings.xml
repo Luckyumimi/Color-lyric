@@ -391,4 +391,10 @@
     <string name="tuning_hdr_lyric_highlight_summary">螢幕支援 HDR 且有亮度餘裕時，增強當前歌詞的高亮亮度。</string>
     <string name="tuning_hdr_lyric_brightness">HDR 亮度</string>
     <string name="tuning_hdr_lyric_brightness_value">%1$.1f×</string>
+    <string name="qq_music_name">QQ 音樂</string>
+    <string name="qq_music_login">QQ 音樂登入</string>
+    <string name="qq_music_login_hint">在 QQ 音樂官網登入，完成後自動返回。</string>
+    <string name="qq_music_login_save">儲存登入狀態</string>
+    <string name="qq_music_login_description">使用 QQ 音樂登入狀態搜尋和取得歌詞，失敗後自動使用匿名請求。</string>
+    <string name="qq_music_login_save_failed">無法儲存 QQ 音樂登入設定。</string>
 </resources>

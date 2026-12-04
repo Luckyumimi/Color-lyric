@@ -1,5 +1,6 @@
 package io.github.andrealtb.coloroslyrics.provider.universal.api
 
+import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import java.io.IOException
@@ -15,7 +16,7 @@ class LyricsSourceAggregator(
         .retryOnConnectionFailure(false)
         .addInterceptor { chain ->
             val budget = lookupBudget.get()
-            if (budget != null) {
+            if (budget != null && chain.request().tag(PreselectedTimeout::class.java) == null) {
                 val remaining = budget.acquire(System.nanoTime())
                     ?: throw IOException("Lyric lookup budget exhausted")
                 chain.call().timeout().timeout(remaining, TimeUnit.NANOSECONDS)
@@ -23,7 +24,7 @@ class LyricsSourceAggregator(
             chain.proceed(chain.request())
         }
         .build(),
-    val qqSource: LyricsSource = QQMusicSource(client),
+    val qqSource: LyricsSource = QQMusicSource(qqCalls(client)),
     val netEaseSource: LyricsSource = NetEaseSource(client),
     val appleMusicSource: LyricsSource = AppleMusicLyricSource(client),
     val kugouSource: LyricsSource = KugouSource(client)
@@ -36,12 +37,42 @@ class LyricsSourceAggregator(
             .associateWith { CommunityLyricsSource(client, it) }
     }
 
+    private object PreselectedTimeout
+
     companion object {
         private val lookupBudget = ThreadLocal<LyricLookupBudget>()
 
-        private inline fun <T> bounded(sourceNanos: Long = LyricLookupBudget.SOURCE_NANOS, block: () -> T): T {
+        private fun qqCalls(client: OkHttpClient): Call.Factory {
+            val authenticated = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+            return Call.Factory { request ->
+                val signedIn = request.tag(QQMusicSource.AuthenticatedRequest::class.java) != null
+                if (signedIn) check(request.url.isHttps && request.url.host == QQMusicSession.host)
+                val factory = if (signedIn) authenticated else client
+                val budget = lookupBudget.get()
+                if (budget == null && !signedIn) {
+                    factory.newCall(request)
+                } else {
+                    val remaining = if (budget == null) Long.MAX_VALUE else {
+                        budget.acquire(System.nanoTime()) ?: throw IOException("Lyric lookup budget exhausted")
+                    }
+                    val tagged = request.newBuilder().tag(PreselectedTimeout::class.java, PreselectedTimeout).build()
+                    factory.newCall(tagged).apply {
+                        val configured = timeout().timeoutNanos().takeIf { it > 0L } ?: Long.MAX_VALUE
+                        val authLimit = if (signedIn) TimeUnit.MILLISECONDS.toNanos(1_500L) else Long.MAX_VALUE
+                        timeout().timeout(minOf(remaining, configured, authLimit), TimeUnit.NANOSECONDS)
+                    }
+                }
+            }
+        }
+
+        private inline fun <T> bounded(
+            sourceNanos: Long = LyricLookupBudget.SOURCE_NANOS,
+            maxSourceCalls: Int = LyricLookupBudget.MAX_CALLS_PER_SOURCE,
+            maxCallNanos: Long = Long.MAX_VALUE,
+            block: () -> T,
+        ): T {
             if (lookupBudget.get() != null) return block()
-            lookupBudget.set(LyricLookupBudget(System.nanoTime(), sourceNanos))
+            lookupBudget.set(LyricLookupBudget(System.nanoTime(), sourceNanos, maxSourceCalls, maxCallNanos))
             return try { block() } finally { lookupBudget.remove() }
         }
         // Accessed by app IO jobs, so entering a screen never initializes the network stack.
@@ -77,27 +108,46 @@ class LyricsSourceAggregator(
         SourceId.values().firstOrNull { it.label == label }?.let(::source)
 
     /** Manual search for one source; a failing source yields no rows instead of throwing. */
-    fun searchCandidates(id: SourceId, query: String, titleHint: String? = null): List<SearchCandidate> =
-        bounded(if (id == SourceId.LYRICSPLUS || id == SourceId.LUNABEAT) TimeUnit.SECONDS.toNanos(12) else LyricLookupBudget.SOURCE_NANOS) {
+    fun searchCandidates(
+        id: SourceId, query: String, titleHint: String? = null,
+        qqTrace: (String) -> Unit = {},
+        accept: (SearchCandidate) -> Boolean = { true },
+    ): List<SearchCandidate> =
+        bounded(
+            sourceNanos = if (id in setOf(SourceId.QQ, SourceId.LYRICSPLUS, SourceId.LUNABEAT)) TimeUnit.SECONDS.toNanos(12) else LyricLookupBudget.SOURCE_NANOS,
+            maxSourceCalls = if (id == SourceId.QQ) 10 else LyricLookupBudget.MAX_CALLS_PER_SOURCE,
+            maxCallNanos = if (id == SourceId.QQ) TimeUnit.SECONDS.toNanos(4) else Long.MAX_VALUE,
+        ) {
+        val provider = source(id)
+        if (provider is QQMusicSource) return@bounded provider.searchManualCandidates(query, titleHint, accept, qqTrace)
         runCatching {
-            val provider = source(id)
-            if (id in titleFirstSources && !titleHint.isNullOrBlank()) provider.searchCandidates(titleHint)
-            else provider.searchCandidates(query).ifEmpty {
-                if (id in titleFallbackSources && !titleHint.isNullOrBlank() && titleHint != query) {
-                    provider.searchCandidates(titleHint)
-                } else emptyList()
+            if (id in titleFirstSources && !titleHint.isNullOrBlank()) provider.searchCandidates(titleHint).filter(accept)
+            else {
+                val first = provider.searchCandidates(query).filter(accept)
+                val artistHint = titleHint?.let { query.removePrefix(it).trim() }.orEmpty()
+                val qqHasTarget = id != SourceId.QQ || titleHint.isNullOrBlank() || first.any {
+                    SongMatchScorer.sameName(it.title, titleHint) &&
+                        (artistHint.isBlank() || SongMatchScorer.sameName(it.artist, artistHint))
+                }
+                if ((first.isEmpty() || !qqHasTarget) && id in titleFallbackSources &&
+                    !titleHint.isNullOrBlank() && titleHint != query) {
+                    first + provider.searchCandidates(titleHint).filter(accept)
+                } else first
             }
         }.getOrDefault(emptyList()).distinctBy { it.source to it.id }
     }
 
     private val titleFirstSources = setOf(SourceId.AMLL, SourceId.LYRICSPLUS)
-    private val titleFallbackSources = setOf(SourceId.KARALYR, SourceId.LUNABEAT, SourceId.UNISON)
+    private val titleFallbackSources = setOf(SourceId.QQ, SourceId.KARALYR, SourceId.LUNABEAT, SourceId.UNISON)
 
     /** Manual binding for one user-picked row; the row's own label selects the source. */
     fun fetchByCandidate(candidate: SearchCandidate, preferTtml: Boolean = false): LyricResult? =
         (inspectCandidate(candidate, preferTtml) as? CandidateLyricsResult.Found)?.lyric
 
-    fun inspectCandidate(candidate: SearchCandidate, preferTtml: Boolean = false): CandidateLyricsResult = bounded {
+    fun inspectCandidate(candidate: SearchCandidate, preferTtml: Boolean = false): CandidateLyricsResult = bounded(
+        sourceNanos = if (candidate.source == SourceId.QQ.label) TimeUnit.SECONDS.toNanos(8) else LyricLookupBudget.SOURCE_NANOS,
+        maxCallNanos = if (candidate.source == SourceId.QQ.label) TimeUnit.SECONDS.toNanos(3) else Long.MAX_VALUE,
+    ) {
         if (CandidateLyricsResult.hasNoLyricHint(candidate.formatHint)) return@bounded CandidateLyricsResult.NoLyrics
         val result = try {
             sourceOf(candidate.source)?.fetchLyricByCandidate(candidate)

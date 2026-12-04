@@ -341,6 +341,10 @@ class UniversalModuleEntry : XposedModule() {
 
     /** Installs the MediaSession hooks; returns a function that re-reads one session record. */
     private fun installSystemServerHooks(classLoader: ClassLoader): (Any) -> Unit {
+        val modulePackage = moduleApplicationInfo.packageName
+        io.github.andrealtb.coloroslyrics.provider.universal.api.QQMusicSession.load = {
+            currentSystemContext()?.let { shop.terramoor.github.io.settings.QQMusicLoginStore.readForSystem(it, modulePackage) }
+        }
         val stubClass = classLoader.loadClass("com.android.server.media.MediaSessionRecord\$SessionStub")
         val recordClass = classLoader.loadClass("com.android.server.media.MediaSessionRecord")
         val setMetadata = stubClass.getDeclaredMethod(

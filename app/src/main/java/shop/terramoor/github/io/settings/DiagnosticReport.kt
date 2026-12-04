@@ -86,7 +86,7 @@ internal object DiagnosticReport {
                     appendLine("$key = ${diagnosticLine(lyricSnapshot[key].orEmpty().ifBlank { "not observed" })}")
                 }
             }
-            appendLine("Detailed acquisition events are in the LSPosed/system log; lyrics and login credentials are not included here.")
+            appendLine("Automatic acquisition details are in the LSPosed/system log. Manual QQ search summaries appear in recent app events. Lyrics and login credentials are omitted.")
             appendLine()
             appendLine("[Lyric tint: last observed SystemUI stages in retained history]")
             appendLine("Stages are independent observations; compare pid, session, track, calculation and timestamps before correlating them.")

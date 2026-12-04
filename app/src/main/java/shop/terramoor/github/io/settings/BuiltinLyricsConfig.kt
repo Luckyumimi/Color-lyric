@@ -23,6 +23,8 @@ internal object BuiltinLyricsConfig {
         val appleCustomStorefront: String,
         val appleLoggedIn: Boolean,
         val appleStatus: String,
+        val qqLoginRevision: Long,
+        val qqSessionSaved: Boolean,
         val sources: List<String>,
         val players: Set<String>,
         val providerMode: LyricsProviderMode,
@@ -32,6 +34,7 @@ internal object BuiltinLyricsConfig {
     fun install(context: Context) {
         val app = context.applicationContext
         UniversalFeaturePrefs.install(app)
+        io.github.andrealtb.coloroslyrics.provider.universal.api.QQMusicSession.load = { QQMusicLoginStore.read(app) }
         UniversalAppIo.execute { syncAll(app) }
     }
 
@@ -51,6 +54,8 @@ internal object BuiltinLyricsConfig {
                 ?: apple.storefrontOverride.takeUnless { it in AppleMusicAuth.STOREFRONTS }.orEmpty(),
             appleLoggedIn = apple.mediaUserToken.isNotBlank(),
             appleStatus = apple.status,
+            qqLoginRevision = QQMusicLoginStore.revision(app),
+            qqSessionSaved = QQMusicLoginStore.read(app) != null,
             sources = LyricsSourceConfigStore.read(app),
             players = UniversalBindingStore.getBoundPackages(app),
             providerMode = provider,

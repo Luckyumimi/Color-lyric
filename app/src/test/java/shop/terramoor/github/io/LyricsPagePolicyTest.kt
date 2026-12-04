@@ -53,7 +53,7 @@ class LyricsPagePolicyTest {
     }
 
     @Test
-    fun durationUsesWholeTrackAndAllowsUnknownResults() {
+    fun durationTagUsesDisplayedSeconds() {
         assertEquals(true, keepCandidateForDuration(180_000L, 170_000L))
         assertEquals(false, keepCandidateForDuration(180_000L, 190_001L))
         assertEquals(true, keepCandidateForDuration(null, 300_000L))

@@ -2,6 +2,9 @@ package shop.terramoor.github.io
 
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator
 import io.github.andrealtb.coloroslyrics.provider.universal.api.SearchCandidate
+import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult
+import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSource
+import io.github.andrealtb.coloroslyrics.provider.universal.api.TrackQuery
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -16,6 +19,38 @@ class QQMusicSourceTest {
     private val candidate = SearchCandidate("track|42", "Song", "Artist", "Album", "QQ音乐")
     private val placeholder = """{"lyric":"0","qrc":1}"""
     private val timed = """{"lyric":"[00:02.00]First line\n[00:04.00]Next line"}"""
+
+    @Test fun manualSearchRetriesQqWithTitleWhenCombinedQueryIsEmpty() {
+        val queries = mutableListOf<String>()
+        val source = object : LyricsSource {
+            override val name = "qq"
+            override fun fetchLyrics(query: TrackQuery): LyricResult? = null
+            override fun searchCandidates(query: String): List<SearchCandidate> {
+                queries += query
+                return if (query == "Song") listOf(candidate) else emptyList()
+            }
+        }
+        val result = LyricsSourceAggregator(qqSource = source).searchCandidates(
+            LyricsSourceAggregator.SourceId.QQ, "Song Artist", "Song")
+        assertEquals(listOf("Song Artist", "Song"), queries)
+        assertEquals(listOf(candidate), result)
+    }
+
+    @Test fun recentSearchRetriesQqWhenCombinedResultsFailDurationFilter() {
+        val queries = mutableListOf<String>()
+        val source = object : LyricsSource {
+            override val name = "qq"
+            override fun fetchLyrics(query: TrackQuery): LyricResult? = null
+            override fun searchCandidates(query: String): List<SearchCandidate> {
+                queries += query
+                return listOf(candidate.copy(durationMs = if (query == "Song") 180_000L else 240_000L))
+            }
+        }
+        val result = LyricsSourceAggregator(qqSource = source).searchCandidates(
+            LyricsSourceAggregator.SourceId.QQ, "Song Artist", "Song") { it.durationMs <= 190_000L }
+        assertEquals(listOf("Song Artist", "Song"), queries)
+        assertEquals(180_000L, result.single().durationMs)
+    }
 
     @Test fun usableFirstResponseSkipsFallback() = verify(listOf(timed), listOf(11 to 1), "First line")
 
