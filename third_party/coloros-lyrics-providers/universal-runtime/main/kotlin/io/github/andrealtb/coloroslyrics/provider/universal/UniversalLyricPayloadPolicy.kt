@@ -1,6 +1,7 @@
 package io.github.andrealtb.coloroslyrics.provider.universal
 
 import org.json.JSONObject
+import shop.terramoor.github.io.lyrics.PublishedIntroCredits
 
 /**
  * Applies the lyric-processing switches when a payload is published; caches keep the full payload.
@@ -12,6 +13,9 @@ import org.json.JSONObject
  * The optional `ttml` lane annotates the Bridge model and supplies Terra's word timings. It
  * therefore leaves when either raw lyrics or word timing is disabled. Network TTML is published
  * without translations (see `TtmlLyrics.lane`).
+ *
+ * Opening title and credit rows (`Song - Artist`, `Lyrics by：…`) are removed from every timed
+ * lane, since the Bridge and the system lyric page show them as lyrics.
  */
 internal object UniversalLyricPayloadPolicy {
     const val TTML_KEY = "ttml"
@@ -67,6 +71,8 @@ internal object UniversalLyricPayloadPolicy {
     )
 
     fun apply(json: JSONObject, wordTiming: Boolean, rawLyric: Boolean, translation: Boolean): Result {
+        // Best effort: a payload the capsule can't parse is published unchanged.
+        runCatching { PublishedIntroCredits.strip(json) }
         val raw = json.optString("rawLyric")
         val plain = stripWordTiming(json.optString("lyric"))
         if (plain.isNotBlank()) json.put("lyric", plain)

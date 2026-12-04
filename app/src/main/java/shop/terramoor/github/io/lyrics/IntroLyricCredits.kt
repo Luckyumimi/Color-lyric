@@ -48,6 +48,7 @@ internal object IntroLyricCredits {
     private val roleSeparator = Regex("[/&+、・·]")
     private val bilingualBoundary = Regex("(?<=\\p{IsHan})(?=[a-z])")
     private val qualifier = Regex("(?:\\s*\\([^()]+\\))+$")
+    private val versionSuffix = Regex("\\s[-–—]\\s.*$")
     private val featuringSuffix = Regex("""\s+(?:(?:feat|ft)\.\s*|featuring\s+)[^()\s][^()]*$""")
     private val artistSeparator = Regex("[,/&、×;]| f(?:ea)?t\\.? ")
     private val embeddedAlias = Regex("\\(([^()]+)\\)")
@@ -79,7 +80,11 @@ internal object IntroLyricCredits {
     )
 
     fun prefixSize(lines: List<LyricLine>, titles: List<String>, artist: String?): Int {
-        val trackTitles = titles.flatMap { titleKeys(normalize(it)) }.toSet()
+        // Spotify appends the version after a dash ("Song - Single Version", "Song - 2021 Remaster"),
+        // while QQ and Kugou headers name only the song.
+        val trackTitles = titles.map(::normalize).flatMap { title ->
+            titleKeys(title) + title.replace(versionSuffix, "").takeIf(String::isNotBlank)?.let(::titleKeys).orEmpty()
+        }.toSet()
         val trackArtists = artistKeys(normalize(artist.orEmpty())).toSet()
         fun matchesTitle(value: String): Boolean = titleKeys(value).any { it in trackTitles }
         fun matchesArtist(value: String): Boolean = artistKeys(value).any { it in trackArtists }
