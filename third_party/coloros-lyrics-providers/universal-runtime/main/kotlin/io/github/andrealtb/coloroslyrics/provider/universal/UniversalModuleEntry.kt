@@ -99,7 +99,7 @@ class UniversalModuleEntry : XposedModule() {
      */
     @Volatile
     private var recentHistory = ""
-    private val configExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+    private val configExecutor = workerPool(1) { runnable ->
         Thread({
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             runnable.run()
@@ -107,6 +107,14 @@ class UniversalModuleEntry : XposedModule() {
     }
     @Volatile
     private var receiverRegistered = false
+    private var requestReceiver: Pair<Context, BroadcastReceiver>? = null
+    private var modeSyncReceiver: Pair<Context, BroadcastReceiver>? = null
+    /** system_server's class loader, kept for hot reload; null in every other process. */
+    @Volatile
+    private var systemServerClassLoader: ClassLoader? = null
+    /** Set once this generation has handed system_server over to a newer one (hot reload). */
+    @Volatile
+    private var retired = false
     private var lastSelectedInstanceId: String? = null
     private var lastGeneration: Long? = null
     private val isOverriding = ThreadLocal<Boolean>()
@@ -171,7 +179,7 @@ class UniversalModuleEntry : XposedModule() {
     private val trackBySession = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val miguIdentities = java.util.concurrent.ConcurrentHashMap<String, MiguMediaIdentity>()
     // A stalled request for a skipped song must not monopolize the only worker.
-    private val backgroundExecutor = java.util.concurrent.Executors.newFixedThreadPool(2) { runnable ->
+    private val backgroundExecutor = workerPool(2) { runnable ->
         Thread(runnable, "UniversalLyricWorker").apply { isDaemon = true }
     }
     /**
@@ -182,9 +190,9 @@ class UniversalModuleEntry : XposedModule() {
      * payload; each replay is generation guarded and therefore cannot leak a
      * previous song into the current session.
      */
-    private val metadataReplayExecutor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable ->
+    private val metadataReplayExecutor = java.util.concurrent.ScheduledThreadPoolExecutor(1, { runnable: Runnable ->
         Thread(runnable, "UniversalLyricMetadataReplay").apply { isDaemon = true }
-    }
+    }, java.util.concurrent.ThreadPoolExecutor.DiscardPolicy())
     private val aggregator by lazy { UniversalFeatureConfig.ensureLoaded(); io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator() }
     @Volatile
     private var sourcePriority: List<io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator.SourceId> =
@@ -262,7 +270,72 @@ class UniversalModuleEntry : XposedModule() {
     }
 
     override fun onSystemServerStarting(param: XposedModuleInterface.SystemServerStartingParam) {
-        val classLoader = param.classLoader
+        systemServerClassLoader = param.classLoader
+        installSystemServerHooks(param.classLoader)
+    }
+
+    /**
+     * Hot reload, old code: system_server only. Stops everything this generation runs on its own
+     * (workers, receivers, lyric subscribers) and hands the class loader and the live session
+     * records to the new code. Lyrics stay in the sessions' metadata until the new code replaces them.
+     */
+    override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean {
+        val classLoader = systemServerClassLoader ?: return true
+        retired = true
+        runCatching { stopExternalReceiver() }
+        synchronized(this) {
+            listOfNotNull(requestReceiver, modeSyncReceiver).forEach { (context, receiver) ->
+                runCatching { context.unregisterReceiver(receiver) }
+            }
+            requestReceiver = null
+            modeSyncReceiver = null
+        }
+        runCatching {
+            io.github.andrealtb.coloroslyrics.provider.runtimediagnostics.ProviderRuntimeDiagnostics.unregister()
+        }
+        // No interrupts: a running lookup finishes and finds this generation retired. Work handed
+        // to a pool after this is dropped quietly (DiscardPolicy), never thrown in system_server.
+        listOf(configExecutor, backgroundExecutor, metadataReplayExecutor).forEach { pool ->
+            pool.shutdown()
+            pool.queue.clear()
+        }
+        aiQueue.cancel()
+        runCatching { lyriconOutput?.close() }
+        lyriconOutput = null
+        param.setSavedInstanceState(arrayOf<Any?>(classLoader, activeRecords.values.toTypedArray()))
+        log(Log.INFO, "Color lyric", "Hot reload: handing system_server to the new module code")
+        return true
+    }
+
+    /** Hot reload, new code: replaces the old hooks and refreshes the sessions that are playing. */
+    override fun onHotReloaded(param: XposedModuleInterface.HotReloadedParam) {
+        onModuleLoaded(param)
+        val saved = param.savedInstanceState as? Array<*>
+        val classLoader = saved?.getOrNull(0) as? ClassLoader
+        val records = (saved?.getOrNull(1) as? Array<*>)?.filterNotNull().orEmpty()
+        param.oldHookHandles.forEach { runCatching { it.unhook() } }
+        if (classLoader == null) {
+            if (param.oldHookHandles.isNotEmpty()) {
+                log(Log.WARN, "Color lyric", "Hot reloaded without system_server state; old hooks removed")
+            }
+            return
+        }
+        systemServerClassLoader = classLoader
+        val refresh = installSystemServerHooks(classLoader)
+        records.forEach { record ->
+            metadataReplayExecutor.execute { runCatching { refresh(record) } }
+        }
+        log(Log.INFO, "Color lyric",
+            "Hot reloaded: ${param.oldHookHandles.size} old hooks replaced, ${records.size} sessions refreshed")
+    }
+
+    /** A fixed pool that drops work once shut down instead of throwing (see [onHotReloading]). */
+    private fun workerPool(threads: Int, factory: java.util.concurrent.ThreadFactory) =
+        java.util.concurrent.ThreadPoolExecutor(threads, threads, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+            java.util.concurrent.LinkedBlockingQueue(), factory, java.util.concurrent.ThreadPoolExecutor.DiscardPolicy())
+
+    /** Installs the MediaSession hooks; returns a function that re-reads one session record. */
+    private fun installSystemServerHooks(classLoader: ClassLoader): (Any) -> Unit {
         val stubClass = classLoader.loadClass("com.android.server.media.MediaSessionRecord\$SessionStub")
         val recordClass = classLoader.loadClass("com.android.server.media.MediaSessionRecord")
         val setMetadata = stubClass.getDeclaredMethod(
@@ -309,6 +382,7 @@ class UniversalModuleEntry : XposedModule() {
             .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
             .setId("universal:setMetadata")
             .intercept { chain ->
+                if (retired) return@intercept chain.proceed()
                 val stub = chain.thisObject
                 val record = recordOf(stub) ?: return@intercept chain.proceed()
                 val ownerPackage = packageField?.get(record) as? String ?: return@intercept chain.proceed()
@@ -388,6 +462,9 @@ class UniversalModuleEntry : XposedModule() {
                 reason = "record=${recordClass.name}"
             )
         )
+        return { record ->
+            publish(record, packageField, userField, metadataField, playbackField, contextField, lockField, pushMetadataUpdateMethod)
+        }
     }
 
     private fun hookAfter(method: Method, id: String, block: (Any?) -> Unit) {
@@ -397,10 +474,10 @@ class UniversalModuleEntry : XposedModule() {
             .intercept(AfterHooker(block))
     }
 
-    private class AfterHooker(private val block: (Any?) -> Unit) : XposedInterface.Hooker {
+    private inner class AfterHooker(private val block: (Any?) -> Unit) : XposedInterface.Hooker {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val result = chain.proceed()
-            block(chain.thisObject)
+            if (!retired) block(chain.thisObject)
             return result
         }
     }
@@ -527,6 +604,7 @@ class UniversalModuleEntry : XposedModule() {
     private fun usesExternalSubscriber() = providerMode == PROVIDER_MODE_SUPER_LYRIC || providerMode == PROVIDER_MODE_LYRICON
 
     private fun ensureExternalReceiver(context: Context) {
+        if (retired) return
         if (!usesExternalSubscriber()) {
             stopExternalReceiver()
             return
@@ -657,6 +735,7 @@ class UniversalModuleEntry : XposedModule() {
     }
 
     private fun applyExternalPublication(entry: ExternalPublication) {
+        if (retired) return
         val (publication, generation) = entry
         if (!isCurrentExternalPublication(entry)) return
         val snapshot = repository.snapshot()
@@ -1107,7 +1186,7 @@ class UniversalModuleEntry : XposedModule() {
         pushMetadataUpdateMethod: Method?,
         force: Boolean = false
     ) {
-        if (isOverriding.get() == true || providerMode != PROVIDER_MODE_BUILTIN) return
+        if (retired || isOverriding.get() == true || providerMode != PROVIDER_MODE_BUILTIN) return
         val ownerPackage = session.descriptor.ownerPackage
         if (!boundPackages.contains(ownerPackage)) {
             return
@@ -1159,9 +1238,9 @@ class UniversalModuleEntry : XposedModule() {
 
     private fun ensureRequestReceiver(context: Context) {
         io.github.andrealtb.coloroslyrics.provider.runtimediagnostics.ProviderRuntimeDiagnostics.register(context)
-        if (receiverRegistered) return
+        if (receiverRegistered || retired) return
         synchronized(this) {
-            if (receiverRegistered) return
+            if (receiverRegistered || retired) return
             try {
                 val filter = IntentFilter().apply {
                     addAction(UniversalSnapshotStore.ACTION_REQUEST_SNAPSHOT)
@@ -1387,9 +1466,11 @@ class UniversalModuleEntry : XposedModule() {
                 context.registerReceiver(receiver, filter,
                     moduleApplicationInfo.packageName + ".permission.CAPSULE_SETTINGS",
                     null, Context.RECEIVER_EXPORTED)
+                requestReceiver = context to receiver
                 receiverRegistered = true
                 runCatching {
-                    CapsuleLyricModeSync.registerSystem(context) { providerMode == PROVIDER_MODE_SUPER_LYRIC }
+                    modeSyncReceiver = context to
+                        CapsuleLyricModeSync.registerSystem(context) { providerMode == PROVIDER_MODE_SUPER_LYRIC }
                 }.onFailure { log(Log.WARN, "Color lyric", "Could not register capsule lyric mode sync", it) }
                 UniversalDiagnostics.commandReceiverRegistered(true)
                 requestPlayerBindingsSync(context)
@@ -1665,7 +1746,7 @@ class UniversalModuleEntry : XposedModule() {
                 LyriconOutput.Update(track, title, artist.orEmpty(), payload, playback)
             } else null
         } else null
-        if (update != null && lyriconOutput == null) {
+        if (update != null && lyriconOutput == null && !retired) {
             lyriconOutput = LyriconOutput(context, moduleApplicationInfo.packageName)
         }
         lyriconOutput?.submit(update)
@@ -1966,7 +2047,7 @@ class UniversalModuleEntry : XposedModule() {
 
     private fun reconcileExternalMetadata(track: TrackDescriptor) {
         synchronized(externalProviderLock) {
-            if (providerMode == PROVIDER_MODE_BUILTIN) return
+            if (retired || providerMode == PROVIDER_MODE_BUILTIN) return
             val sessionId = track.sessionInstanceId
             if (repository.get(sessionId)?.descriptor?.trackGeneration != track.trackGeneration) return
             val key = "${track.ownerPackage}|${track.trackGeneration}"

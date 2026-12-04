@@ -51,6 +51,12 @@ internal class LyriconOutput(context: Context, private val modulePackage: String
 
     fun submit(update: Update?) { updates.trySend(update) }
 
+    /** Withdraws the current song from Lyricon and ends the output worker (hot reload). */
+    fun close() {
+        updates.trySend(null)
+        updates.close()
+    }
+
     private fun publish(update: Update?) {
         if (update == null || !hasOriginalLyricon()) {
             closeProvider()
