@@ -37,13 +37,29 @@ internal object TrackTitleMarquee {
 internal class TrackInfoDisplayMarquee {
     private var startTime: Long? = null
     private var elapsed = 0L
+    private var paused = false
     var progress = 0f
         private set
+
+    fun setPaused(now: Long, pause: Boolean): Boolean {
+        if (paused == pause) return false
+        if (pause) {
+            startTime?.let { elapsed = (now - it).coerceAtLeast(0L) }
+        } else if (startTime != null) {
+            startTime = now - elapsed
+        }
+        paused = pause
+        return true
+    }
 
     fun sample(now: Long, settled: Boolean, overflowDp: Float, insetDp: Float): TrackTitleMarquee.Sample {
         if (!settled) {
             startTime = null
             return TrackTitleMarquee.Sample(progress, null)
+        }
+        if (paused) {
+            return TrackTitleMarquee.sample(elapsed, overflowDp, insetDp).also { progress = it.progress }
+                .copy(redrawDelayMs = null)
         }
         val start = startTime ?: (now - elapsed).also { startTime = it }
         elapsed = now - start
@@ -53,6 +69,7 @@ internal class TrackInfoDisplayMarquee {
     fun reset() {
         startTime = null
         elapsed = 0L
+        paused = false
         progress = 0f
     }
 }

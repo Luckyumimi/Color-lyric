@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -81,6 +82,10 @@ internal class CapsuleRuntime(
     private var lastNativeDrawableWidth: Int? = null
     private val interludeStatusBarSpace = InterludeStatusBarSpace()
     private val centeredMedia = WeakHashMap<ViewGroup, String>()
+    private val strokeIntensityByCapsule = WeakHashMap<View, Float>()
+    private var nativeBorderProgress: CapsuleBorderProgress? = null
+    private var borderShadow: CapsuleBorderShadow? = null
+    private var updatingBorderShadow = false
     private val centerLocation = IntArray(2)
     private var renderedShown: Boolean? = null
     private var layoutChanged = false
@@ -146,6 +151,14 @@ internal class CapsuleRuntime(
             "background=${settings.artwork}, firstOpacity=${settings[CapsuleTuning.FIRST_ROW_OPACITY]}, " +
             "secondOpacity=${settings[CapsuleTuning.SECOND_ROW_OPACITY]}")
         if (settings == previous) return
+        if (settings[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS] !=
+            previous[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS] ||
+            settings.borderProgressStart != previous.borderProgressStart) {
+            labels?.target?.capsule?.invalidate()
+        }
+        if (settings.lightBackgroundBorder != previous.lightBackgroundBorder || settings.enabled != previous.enabled) {
+            refreshNativeStrokes()
+        }
         if (settings.introDots != previous.introDots) session?.lastLoggedLine = null
         if (!settings.enabled) {
             if (isCos16Mode) aodOverlay.restoreNative()
@@ -605,6 +618,83 @@ internal class CapsuleRuntime(
         }
     }
 
+    /** Observes the native stroke visibility callback resolved by its unique signature. */
+    fun nativeStrokeUpdated(instance: Any, intensity: Float) {
+        val capsule = instance as? View ?: return
+        strokeIntensityByCapsule[capsule] = intensity
+        if (intensity <= 0.13f) {
+            if (capsule === labels?.target?.capsule) {
+                borderShadow?.detach()
+                borderShadow = null
+            }
+            return
+        }
+        if (!settings.enabled || !settings.lightBackgroundBorder) return
+        val foreground = capsule.foreground as? GradientDrawable ?: return
+        val widthId = capsule.resources.getIdentifier("capsule_stroke_width", "dimen", NativeContract.PLUGIN_PACKAGE)
+        if (widthId == 0) return
+        val color = nativeBorderProgress?.strokePaint(foreground)?.color ?: return
+        foreground.setStroke(capsule.resources.getDimensionPixelSize(widthId), color)
+        capsule.invalidate()
+    }
+
+    private fun isLightBackground(capsule: View): Boolean =
+        (strokeIntensityByCapsule[capsule] ?: 0f) > 0.13f
+
+    private fun refreshNativeStrokes() {
+        val method = plugin?.strokeAppearance ?: return
+        val capsules = strokeIntensityByCapsule.keys.toList() + listOfNotNull(labels?.target?.capsule)
+        capsules.distinct().forEach { capsule ->
+            val intensity = strokeIntensityByCapsule[capsule] ?: return@forEach
+            runCatching { method.invoke(capsule, intensity) }
+        }
+    }
+
+    fun prepareNativeForegroundDraw(drawable: Any): (() -> Unit)? {
+        beforeNativeForegroundDraw(drawable)
+        val binding = labels ?: return null
+        val capsule = binding.target.capsule
+        if (!settings.enabled || !settings.borderProgress || binding.nativeWhilePaused ||
+            !capsule.isShown || drawable !== capsule.foreground) return null
+        val candidate = media ?: return null
+        val watch = session ?: return null
+        if (watch.token != candidate.token || plugin?.hasOwner(capsule, candidate.key) != true) return null
+        val painter = nativeBorderProgress ?: return null
+        val foreground = drawable as? GradientDrawable ?: return null
+        val brightness = settings[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS]
+        return painter.prepare(foreground, watch.playbackClock(), binding.progressHdrRatio(),
+            binding.windowHdrRatio(), brightness / 100f, settings.borderProgressStart)
+    }
+
+    fun updateNativeBorderShadow(drawable: Any) {
+        if (updatingBorderShadow) return
+        val binding = labels ?: return
+        val capsule = binding.target.capsule
+        if (drawable !== capsule.foreground) return
+        if (!settings.enabled || binding.nativeWhilePaused || !capsule.isShown || !isLightBackground(capsule)) {
+            borderShadow?.detach()
+            borderShadow = null
+            return
+        }
+        val foreground = drawable as? GradientDrawable ?: return
+        val paint = nativeBorderProgress?.strokePaint(foreground) ?: return
+        if (paint.strokeWidth <= 0f) {
+            borderShadow?.detach()
+            borderShadow = null
+            return
+        }
+        val shadow = borderShadow ?: CapsuleBorderShadow(capsule).also {
+            it.attach()
+            borderShadow = it
+        }
+        updatingBorderShadow = true
+        try {
+            shadow.update(foreground, paint, binding)
+        } finally {
+            updatingBorderShadow = false
+        }
+    }
+
     private fun restoreNativeDrawableWidth(capsule: ViewGroup?) {
         val contract = plugin ?: return
         val active = capsule ?: return
@@ -1042,6 +1132,7 @@ internal class CapsuleRuntime(
         if (newBinding) {
             clearLabels()
             labels = CapsuleLabels(target, modulePackage, isCos16 = isCos16Mode) { diagnostics.failure("Japanese lyric font", it) }
+            nativeBorderProgress = CapsuleBorderProgress(target.capsule)
             Log.i(TAG, "Verified native media capsule label slots")
             fun node(view: View) = "${view.javaClass.name}(${view.width}x${view.height},shown=${view.isShown})"
             diagnostics.note("Native capsule bound: capsule=${node(target.capsule)}, titleFrame=${node(target.title.frame)}, title=${node(target.title.stock)}")
@@ -1200,7 +1291,8 @@ internal class CapsuleRuntime(
         clock: PlaybackClock? = null,
     ) {
         binding.render(frame, settings, background, clock, ink, trackIdentity = session?.trackIdentity,
-            tintArtworkPending = settings.lyricTintEnabled && session?.tintArtwork?.bitmap == null)
+            tintArtworkPending = settings.lyricTintEnabled && session?.tintArtwork?.bitmap == null,
+            pauseTrackInfoScroll = settings.pauseTrackInfoScroll && session?.isPaused == true)
         if (!binding.shouldReserveCompactStatusBarSpace) updateInterludeStatusBarSpace(compact = false)
         updatePauseOwner(binding)
         val kind = when {
@@ -1222,7 +1314,10 @@ internal class CapsuleRuntime(
     }
 
     private fun clearLabels() {
+        borderShadow?.detach()
+        borderShadow = null
         interludeHandoffPendingUntil = null
+        nativeBorderProgress = null
         restoreNativeDrawableWidth(labels?.target?.capsule)
         nativeDrawableWidthOwner = null
         lastNativeDrawableWidth = null

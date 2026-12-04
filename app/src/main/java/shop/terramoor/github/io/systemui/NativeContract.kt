@@ -267,6 +267,13 @@ internal object NativeContract {
         private val cos16DummyWaveforms = java.util.WeakHashMap<ViewGroup, View>()
         private val cos16BoundCapsules = java.util.WeakHashMap<ViewGroup, String>()
         val draw = capsule.method("onDraw", Void.TYPE, Canvas::class.java)
+        val strokeAppearance = optional("native capsule stroke appearance", optionalMissing) {
+            capsule.declaredMethods.singleOrNull { method ->
+                !Modifier.isStatic(method.modifiers) && method.returnType == Void.TYPE &&
+                    method.parameterTypes.contentEquals(arrayOf(Float::class.javaPrimitiveType!!))
+            }?.apply { isAccessible = true }
+                ?: throw Mismatch("ambiguous or missing capsule stroke appearance callback")
+        }
         val measure = if (isCos17Layout) null else optional("capsule measure callback", optionalMissing) {
             capsule.method("onMeasure", Void.TYPE, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
         }

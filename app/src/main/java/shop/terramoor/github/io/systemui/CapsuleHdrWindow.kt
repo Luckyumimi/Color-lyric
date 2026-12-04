@@ -52,9 +52,14 @@ internal class CapsuleHdrWindow(private val capsule: View) : View.OnAttachStateC
     }
 
     fun highlightRatio(): Float {
+        val headroom = windowHeadroom()
+        return capsule.display?.hdrSdrRatio?.takeIf { it.isFinite() }?.coerceIn(1f, headroom) ?: 1f
+    }
+
+    fun windowHeadroom(): Float {
         val current = lease ?: return 1f
         if (current.root !== capsule.rootView.parent || !shouldRequest()) return 1f
-        return capsule.display?.hdrSdrRatio?.takeIf { it.isFinite() }?.coerceIn(1f, minOf(requestedRatio, current.applied.headroom.takeIf { it > 0f } ?: requestedRatio)) ?: 1f
+        return minOf(requestedRatio, current.applied.headroom.takeIf { it > 0f } ?: requestedRatio)
     }
 
     override fun onViewAttachedToWindow(view: View) = watch()
