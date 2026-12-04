@@ -5,7 +5,8 @@ data class TrackQuery(
     val artist: String,
     val album: String? = null,
     val durationMs: Long? = null,
-    val generation: Long = 0L
+    val generation: Long = 0L,
+    val preferWordTimed: Boolean = false
 )
 
 data class LyricResult(
@@ -25,7 +26,8 @@ data class LyricResult(
     val creditName: String? = null,
     val creditUrl: String? = null,
     val sourceUrl: String? = null,
-    val pronunciationLyric: String? = null
+    val pronunciationLyric: String? = null,
+    val sourceDurationMs: Long? = null
 )
 
 /** Labels of the lyric formats the sources deliver. */
@@ -94,4 +96,25 @@ interface LyricsSource {
     fun fetchLyrics(query: TrackQuery): LyricResult?
     fun searchCandidates(query: String): List<SearchCandidate> = emptyList()
     fun fetchLyricByCandidate(candidate: SearchCandidate): LyricResult? = null
+}
+
+internal fun wordDurationGap(query: TrackQuery, result: LyricResult): Long {
+    return durationGap(query.durationMs, result.sourceDurationMs)
+}
+
+internal fun wordDurationAccepted(query: TrackQuery, result: LyricResult): Boolean {
+    if (!WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)) return true
+    val gap = wordDurationGap(query, result)
+    return gap == Long.MAX_VALUE || gap <= 1_000L
+}
+
+internal fun LyricResult.asLineOnly(): LyricResult = copy(
+    lyric = StructuredLyrics.toPlainLrc(StructuredLyrics.parseLrc(lyric)),
+    rawLyric = null, ttml = null, format = LyricFormats.LRC, ttmlConverted = false
+)
+
+internal fun durationGap(trackMs: Long?, candidateMs: Long?): Long {
+    val track = trackMs?.takeIf { it > 0L } ?: return Long.MAX_VALUE
+    val candidate = candidateMs?.takeIf { it > 0L } ?: return Long.MAX_VALUE
+    return kotlin.math.abs(track - candidate)
 }

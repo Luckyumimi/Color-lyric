@@ -53,8 +53,9 @@ internal class CommunityLyricsSource(
             if (runnerUp != null && best.score - runnerUp.score < 0.015 &&
                 (best.row.durationMs != runnerUp.row.durationMs ||
                     normalized(best.row.album) != normalized(runnerUp.row.album))) return null
-            if (!best.unverified) return fetchLyricByCandidate(best.row)
-            fetchLyricByCandidate(best.row)?.takeIf { fitsTrack(it, query.durationMs) }?.let { return it }
+            val result = fetchLyricByCandidate(best.row)?.copy(sourceDurationMs = best.row.durationMs.takeIf { it > 0L })
+            if (result != null && (!best.unverified || fitsTrack(result, query.durationMs)) &&
+                (!query.preferWordTimed || wordDurationAccepted(query, result))) return result
             pool = pool.drop(1)
         }
         return null

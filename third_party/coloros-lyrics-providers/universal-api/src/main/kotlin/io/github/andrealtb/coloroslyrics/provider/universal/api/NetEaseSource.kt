@@ -26,20 +26,26 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
         val ranked = search(query)
         if (ranked.isEmpty()) return null
         var instrumental: LyricResult? = null
-        for (songId in ranked) {
-            val result = fetch(songId, query) ?: continue
+        var mismatchedWord: LyricResult? = null
+        val candidates = if (query.preferWordTimed) ranked.sortedBy { durationGap(query.durationMs, it.second) } else ranked
+        for ((songId, duration) in candidates) {
+            val result = fetch(songId, query)?.copy(sourceDurationMs = duration) ?: continue
             if (result.lyric.isBlank()) continue
             if (SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) {
                 if (instrumental == null) instrumental = result
                 continue
             }
+            if (query.preferWordTimed && !wordDurationAccepted(query, result)) {
+                if (mismatchedWord == null) mismatchedWord = result.asLineOnly()
+                continue
+            }
             return result
         }
-        return instrumental
+        return mismatchedWord ?: instrumental
     }
 
     /** Scored song ids, best first, bounded by [PROBE_LIMIT]. */
-    private fun search(query: TrackQuery): List<Long> {
+    private fun search(query: TrackQuery): List<Pair<Long, Long?>> {
         val core = SongMatchScorer.coreTitle(query.title)
         val attempts = buildList {
             add("title+artist" to "${query.title} ${query.artist}".trim())
@@ -51,11 +57,11 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
         var bestScore = -1.0
         var bestCount = 0
         var bestMode = "title+artist"
-        var ranked: List<Pair<Long, Double>> = emptyList()
+        var ranked: List<Pair<Pair<Long, Long?>, Double>> = emptyList()
         for ((mode, keyword) in attempts) {
             if (keyword.isBlank()) continue
             val songs = searchSongs(query.generation, keyword, mode) ?: continue
-            val scored = mutableListOf<Pair<Long, Double>>()
+            val scored = mutableListOf<Pair<Pair<Long, Long?>, Double>>()
             for (i in 0 until songs.length()) {
                 val song = songs.optJSONObject(i) ?: continue
                 val id = NetEaseSearchResponseParser.songId(song)
@@ -71,7 +77,7 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
                     targetAlbum = query.album,
                     candidateAlbum = NetEaseSearchResponseParser.album(song),
                 )
-                scored += id to score
+                scored += (id to NetEaseSearchResponseParser.durationMs(song).takeIf { it > 0L }) to score
             }
             val localBest = scored.maxOfOrNull { it.second } ?: -1.0
             if (localBest > bestScore) {

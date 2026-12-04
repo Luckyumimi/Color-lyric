@@ -19,7 +19,7 @@ import org.json.JSONObject
 class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
     override val name: String = "apple-music/lyric-api"
     override val deliversTtml: Boolean = true
-    private val appleIdCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val appleIdCache = java.util.concurrent.ConcurrentHashMap<String, AppleMatch>()
     private val official = AppleMusicOfficialClient(client)
 
     private companion object {
@@ -49,25 +49,29 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
         val cacheKey = trackKey(query)
         val cached = appleIdCache[cacheKey]
         val matches = if (cached != null) {
-            listOf(AppleMatch(cached, null, null, null))
+            listOf(cached)
         } else {
             searchAppleTracks(query)
         }
         if (matches.isEmpty()) return null
-        fetchBetterLyrics(query, matches.first())?.let { result ->
-            appleIdCache[cacheKey] = matches.first().id
-            return result
+        val ordered = if (query.preferWordTimed) matches.sortedBy { durationGap(query.durationMs, it.durationMs) } else matches
+        fetchBetterLyrics(query, ordered.first())?.copy(sourceDurationMs = ordered.first().durationMs)?.let { result ->
+            if (!query.preferWordTimed || wordDurationAccepted(query, result)) {
+                appleIdCache[cacheKey] = ordered.first()
+                return result
+            }
         }
         var instrumental: LyricResult? = null
-        for (match in matches) {
+        for (match in ordered) {
             val trackId = match.id
-            val result = fetchLyricForId(trackId, query) ?: continue
+            val result = fetchLyricForId(trackId, query)?.copy(sourceDurationMs = match.durationMs) ?: continue
             if (result.lyric.isBlank()) continue
             if (SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) {
                 if (instrumental == null) instrumental = result
                 continue
             }
-            appleIdCache[cacheKey] = trackId
+            if (query.preferWordTimed && !wordDurationAccepted(query, result)) continue
+            appleIdCache[cacheKey] = match
             return result
         }
         return instrumental
@@ -130,7 +134,7 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
             officialLyrics(songId, query, expectSynced = candidate.formatHint == LyricFormats.TTML)?.let { return it }
             // Without a subscription Apple serves no lyrics; catalogue song ids are the iTunes
             // track ids, so the free path can still look the same song up.
-            appleIdCache[trackKey(query)] = songId
+            appleIdCache[trackKey(query)] = AppleMatch(songId, candidate.title, candidate.artist, candidate.durationMs.takeIf { it > 0L })
             return fetchFree(query)
         }
         val query = TrackQuery(
@@ -139,7 +143,7 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
             candidate.album,
             candidate.durationMs.takeIf { it > 0L }
         )
-        appleIdCache[trackKey(query)] = candidate.id
+        appleIdCache[trackKey(query)] = AppleMatch(candidate.id, candidate.title, candidate.artist, candidate.durationMs.takeIf { it > 0L })
         return fetchLyrics(query)
     }
 
@@ -179,7 +183,9 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
             .sortedWith(compareByDescending<Pair<AppleMusicOfficialClient.Song, Double>> { it.first.hasSyncedLyrics }.thenByDescending { it.second })
             .take(PROBE_LIMIT)
         for ((song, _) in candidates) {
-            officialLyrics(song.id, query, song.hasSyncedLyrics)?.let { return it }
+            officialLyrics(song.id, query, song.hasSyncedLyrics)?.copy(sourceDurationMs = song.durationMs.takeIf { it > 0L })?.let {
+                if (!query.preferWordTimed || wordDurationAccepted(query, it)) return it
+            }
             if (!AppleMusicAuthState.current.usable) break
         }
         return null

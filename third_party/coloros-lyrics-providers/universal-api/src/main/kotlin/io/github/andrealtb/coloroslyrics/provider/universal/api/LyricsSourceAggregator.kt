@@ -145,6 +145,9 @@ class LyricsSourceAggregator(
         val reasons = mutableListOf<String>()
         var instrumentalFallback: LyricResult? = null
         var lineFallback: LyricResult? = null
+        var bestWord: LyricResult? = null
+        var bestWordGap = Long.MAX_VALUE
+        var firstPublished = false
 
         for (id in ordered) {
             if (!shouldContinue()) return FetchReport(null, false, reasons.size, "superseded")
@@ -153,7 +156,7 @@ class LyricsSourceAggregator(
             lookupBudget.get()?.beginSource(System.nanoTime())
             val started = System.currentTimeMillis()
             UniversalDiagnostics.sourceAttempt(id.name, query.generation, priorityText)
-            val attempt = runCatching { source(id).fetchLyrics(query) }
+            val attempt = runCatching { source(id).fetchLyrics(query.copy(preferWordTimed = preferWordTimed)) }
             val elapsed = System.currentTimeMillis() - started
             val result = attempt.getOrNull()
             if (attempt.isFailure) {
@@ -177,10 +180,37 @@ class LyricsSourceAggregator(
             }
 
             val wordTimed = WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)
+            if (preferWordTimed && wordTimed) {
+                if (!wordDurationAccepted(query, result)) {
+                    reasons += id.name + ":wordDurationMismatch"
+                    if (lineFallback == null) {
+                        lineFallback = result.asLineOnly()
+                        if (!firstPublished) {
+                            onFirstLine(lineFallback)
+                            firstPublished = true
+                        }
+                    }
+                    continue
+                }
+                val gap = wordDurationGap(query, result)
+                if (!firstPublished) {
+                    onFirstLine(result)
+                    firstPublished = true
+                }
+                if (bestWord == null || gap < bestWordGap) {
+                    bestWord = result
+                    bestWordGap = gap
+                }
+                if (gap == 0L) break
+                continue
+            }
             if (preferWordTimed && !wordTimed) {
                 if (lineFallback == null) {
                     lineFallback = result
-                    onFirstLine(result)
+                    if (!firstPublished) {
+                        onFirstLine(result)
+                        firstPublished = true
+                    }
                 }
                 continue
             }
@@ -192,6 +222,9 @@ class LyricsSourceAggregator(
             )
         }
 
+        bestWord?.let {
+            return FetchReport(it, transientFailure, reasons.size, "bestWordTimed")
+        }
         lineFallback?.let {
             return FetchReport(it, transientFailure, reasons.size, "lineFallback")
         }

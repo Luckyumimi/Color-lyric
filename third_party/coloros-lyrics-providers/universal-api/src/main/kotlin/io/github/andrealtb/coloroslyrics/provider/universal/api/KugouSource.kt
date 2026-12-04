@@ -54,16 +54,22 @@ class KugouSource(private val client: OkHttpClient) : LyricsSource {
     override fun fetchLyrics(query: TrackQuery): LyricResult? {
         val ranked = search(query)
         var instrumental: LyricResult? = null
-        for (song in ranked) {
-            val result = fetch(song, query) ?: continue
+        var mismatchedWord: LyricResult? = null
+        val candidates = if (query.preferWordTimed) ranked.sortedBy { durationGap(query.durationMs, it.durationMs) } else ranked
+        for (song in candidates) {
+            val result = fetch(song, query)?.copy(sourceDurationMs = song.durationMs.takeIf { it > 0L }) ?: continue
             if (result.lyric.isBlank()) continue
             if (SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) {
                 if (instrumental == null) instrumental = result
                 continue
             }
+            if (query.preferWordTimed && !wordDurationAccepted(query, result)) {
+                if (mismatchedWord == null) mismatchedWord = result.asLineOnly()
+                continue
+            }
             return result
         }
-        return instrumental
+        return mismatchedWord ?: instrumental
     }
 
     private fun search(query: TrackQuery): List<Song> {
