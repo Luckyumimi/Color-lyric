@@ -22,6 +22,8 @@
 
 词幕模块现已可以通过 Color lyric 获取歌词
 
+顺带一提，本模块使用网络取词，词幕取词时，自身也可作为 Lyricinfo 歌词提供者，可为其他读取 Lyricinfo 字段的模块提供歌词
+
 ## 模块结构
 
 主源码位于 `app/src/main/java/shop/terramoor/github/io/`。

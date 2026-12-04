@@ -38,6 +38,9 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
             .put(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
             .put(CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow)
+            .put(CapsuleSettings.HDR_FIRST_ROW, settings.hdrFirstRow)
+            .put(CapsuleSettings.HDR_BACKGROUND, settings.hdrBackground)
+            .put(CapsuleSettings.HDR_COUNTDOWN, settings.hdrCountdown)
             .put(CapsuleSettings.MOTION, settings.motion.name)
             .put(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
             .put(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
@@ -114,6 +117,9 @@ internal object CapsuleBackup {
             trueFullScreen = data.opt(CapsuleSettings.TRUE_FULL_SCREEN) as? Boolean ?: lyrics.trueFullScreen,
             hdrLyricHighlight = data.opt(CapsuleSettings.HDR_LYRIC_HIGHLIGHT) as? Boolean ?: lyrics.hdrLyricHighlight,
             hdrSecondRow = data.opt(CapsuleSettings.HDR_SECOND_ROW) as? Boolean ?: lyrics.hdrSecondRow,
+            hdrFirstRow = data.opt(CapsuleSettings.HDR_FIRST_ROW) as? Boolean ?: lyrics.hdrFirstRow,
+            hdrBackground = data.opt(CapsuleSettings.HDR_BACKGROUND) as? Boolean ?: lyrics.hdrBackground,
+            hdrCountdown = data.opt(CapsuleSettings.HDR_COUNTDOWN) as? Boolean ?: lyrics.hdrCountdown,
             motion = LineMotion.fromStored(data.getString(CapsuleSettings.MOTION)) ?: error("Invalid line motion"),
             noLyricsMode = NoLyricsMode.valueOf(data.getString(CapsuleSettings.NO_LYRICS)),
             pauseBehavior = if (version >= 14) PauseBehavior.valueOf(data.getString(CapsuleSettings.PAUSE_BEHAVIOR))
@@ -165,6 +171,9 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putBoolean(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
     putBoolean(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
     putBoolean(CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow)
+    putBoolean(CapsuleSettings.HDR_FIRST_ROW, settings.hdrFirstRow)
+    putBoolean(CapsuleSettings.HDR_BACKGROUND, settings.hdrBackground)
+    putBoolean(CapsuleSettings.HDR_COUNTDOWN, settings.hdrCountdown)
     putString(CapsuleSettings.MOTION, settings.motion.name)
     putString(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
     putString(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)

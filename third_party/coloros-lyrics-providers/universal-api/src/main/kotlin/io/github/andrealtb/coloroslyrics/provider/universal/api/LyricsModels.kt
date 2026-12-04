@@ -104,8 +104,10 @@ internal fun wordDurationGap(query: TrackQuery, result: LyricResult): Long {
 
 internal fun wordDurationAccepted(query: TrackQuery, result: LyricResult): Boolean {
     if (!WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)) return true
-    val gap = wordDurationGap(query, result)
-    return gap == Long.MAX_VALUE || gap <= 1_000L
+    val track = query.durationMs?.takeIf { it > 0L } ?: return true
+    val candidate = result.sourceDurationMs?.takeIf { it > 0L } ?: return true
+    // The search UI truncates both durations to seconds before displaying them.
+    return kotlin.math.abs(track / 1_000L - candidate / 1_000L) <= 1L
 }
 
 internal fun LyricResult.asLineOnly(): LyricResult = copy(

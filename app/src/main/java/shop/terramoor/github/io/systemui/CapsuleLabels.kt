@@ -150,7 +150,8 @@ internal class CapsuleLabels(
         displayLine = line
         displayTrackIdentity = trackIdentity
         displaySettings = settings
-        val hdrRatio = if (settings.wordLyrics && settings.hdrLyricHighlight && line?.supportsHdrHighlight() == true) {
+        val hdrRatio = if (settings.hdrLyricHighlight &&
+            (settings.hdrFirstRow || settings.hdrSecondRow || settings.hdrBackground || settings.hdrCountdown)) {
             settings[CapsuleTuning.HDR_LYRIC_BRIGHTNESS] / 100f
         } else 1f
         hdrWindow.setRequestedRatio(hdrRatio)
@@ -224,6 +225,8 @@ internal class CapsuleLabels(
 
     fun draw(canvas: Canvas, animatedWidth: Int?): String {
         if (!capsule.isShown) return "CAPSULE_HIDDEN"
+        val activeSettings = displaySettings
+        val activeRatio = hdrWindow.highlightRatio()
         val now = SystemClock.elapsedRealtime()
         advanceColors(now)
         val artworkLayers = backgrounds.sample(now)
@@ -254,12 +257,12 @@ internal class CapsuleLabels(
             }
             if (artworkLayers.size == 1) {
                 artworkLayers.keys.first()?.takeUnless { it.isRecycled }?.let {
-                    artworkBackground.draw(canvas, it, artworkArea, area, dimAlpha)
+                    artworkBackground.draw(canvas, it, artworkArea, area, dimAlpha, if (activeSettings?.hdrBackground == true) activeRatio else 1f)
                 }
             } else {
                 layerBlend.draw(canvas, area, artworkLayers) { image ->
                     image?.takeUnless { it.isRecycled }?.let {
-                        artworkBackground.draw(canvas, it, artworkArea, area, dimAlpha)
+                        artworkBackground.draw(canvas, it, artworkArea, area, dimAlpha, if (activeSettings?.hdrBackground == true) activeRatio else 1f)
                     }
                 }
             }

@@ -13,7 +13,7 @@ internal fun keepCandidateForDuration(targetMs: Long?, candidateMs: Long): Boole
     targetMs == null || targetMs <= 0L || candidateMs <= 0L || abs(targetMs - candidateMs) <= 10_000L
 
 internal fun matchesDurationWithinSecond(targetMs: Long?, candidateMs: Long): Boolean =
-    targetMs != null && targetMs > 0L && candidateMs > 0L && abs(targetMs - candidateMs) <= 1_000L
+    targetMs != null && targetMs > 0L && candidateMs > 0L && abs(targetMs / 1_000L - candidateMs / 1_000L) <= 1L
 
 /** Only the enabled sources participate, in the user's configured priority order. */
 internal fun manualSearchSources(enabled: List<String>): List<SourceId> =

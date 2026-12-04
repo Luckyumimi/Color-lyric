@@ -2716,6 +2716,8 @@ class UniversalModuleEntry : XposedModule() {
         if (!manualRetry && AiLyricsTranslator.hasUsableSourceTranslation(json, language, external != null)) return false
         val lyric = json.optString("lyric")
         if (lyric.isBlank()) return false
+        if (!manualRetry && io.github.andrealtb.coloroslyrics.provider.universal.api.StructuredLyrics
+                .parseLrc(UniversalLyricPayloadPolicy.stripWordTiming(lyric)).isEmpty()) return false
         val title = json.optString("songName").ifBlank { originalDescriptor?.title.orEmpty() }
         val artist = json.optString("artist").ifBlank { originalDescriptor?.artist.orEmpty() }
         val task = PendingAiTranslation(trackKey, config, language, original, external, historyRetryId, title, artist)

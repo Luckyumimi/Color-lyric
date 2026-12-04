@@ -55,6 +55,7 @@ internal fun TuningPage(
     customFontBusy: Boolean,
     onChooseCustomFont: () -> Unit,
     onClearCustomFont: () -> Unit,
+    onOpenHdr: () -> Unit,
 ) {
     val haptic = rememberCouiHaptic()
     val settings = state.settings
@@ -397,28 +398,9 @@ internal fun TuningPage(
                                 onCheckedChange = { app.set(CapsuleSettings.WORD_LIFT, it) },
                             )
                         }
-                        item {
-                            TactileSwitchPreference(
-                                title = stringResource(R.string.tuning_hdr_lyric_highlight),
-                                checked = settings.hdrLyricHighlight,
-                                enabled = ready && settings.wordLyrics,
-                                onCheckedChange = { app.set(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, it) },
-                            )
-                        }
-                        animatedPreferenceRows("hdrBrightnessOptions", settings.hdrLyricHighlight && settings.wordLyrics) {
-                            item(R.string.tuning_hdr_second_row) {
-                                TactileSwitchPreference(
-                                    title = stringResource(R.string.tuning_hdr_second_row),
-                                    checked = settings.hdrSecondRow,
-                                    enabled = ready,
-                                    onCheckedChange = { app.set(CapsuleSettings.HDR_SECOND_ROW, it) },
-                                )
-                            }
-                            item(R.string.tuning_hdr_lyric_brightness) {
-                                slider(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, R.string.tuning_hdr_lyric_brightness,
-                                    R.string.tuning_hdr_lyric_brightness_value, ready && settings.wordLyrics)
-                            }
-                        }
+                    }
+                    item(R.string.hdr_settings) {
+                        HubNavigation(stringResource(R.string.hdr_settings), onClick = onOpenHdr)
                     }
                     item {
                         TactileSwitchPreference(
@@ -473,6 +455,45 @@ internal fun TuningPage(
                         enabled = ready,
                         onClick = { showResetConfirmation = true },
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HdrSettingsPage(modifier: Modifier, bottomClearance: Dp, state: TerraMoorApp.State, app: TerraMoorApp) {
+    val settings = state.settings
+    val ready = state.connection == Connection.READY
+    val haptic = rememberCouiHaptic()
+    DisposableEffect(app) { onDispose { app.finishTuning() } }
+    SettingsList(modifier, bottomClearance) {
+        SettingsPreferenceGroup(stringResource(R.string.hdr_settings)) {
+            item {
+                TactileSwitchPreference(title = stringResource(R.string.tuning_hdr_lyric_highlight),
+                    checked = settings.hdrLyricHighlight, enabled = ready,
+                    onCheckedChange = { app.set(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, it) })
+            }
+            animatedPreferenceRows("hdrSettingsOptions", settings.hdrLyricHighlight) {
+                val options = listOf(
+                    Triple(R.string.hdr_first_row, CapsuleSettings.HDR_FIRST_ROW, settings.hdrFirstRow),
+                    Triple(R.string.hdr_second_row, CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow),
+                    Triple(R.string.hdr_background, CapsuleSettings.HDR_BACKGROUND, settings.hdrBackground),
+                    Triple(R.string.hdr_countdown, CapsuleSettings.HDR_COUNTDOWN, settings.hdrCountdown),
+                )
+                options.forEach { (title, key, checked) ->
+                    item(key) {
+                        TactileSwitchPreference(title = stringResource(title), checked = checked,
+                            enabled = ready, onCheckedChange = { app.set(key, it) })
+                    }
+                }
+                item(R.string.tuning_hdr_lyric_brightness) {
+                    val option = CapsuleTuning.HDR_LYRIC_BRIGHTNESS
+                    TuningSlider(option, R.string.tuning_hdr_lyric_brightness, R.string.tuning_hdr_lyric_brightness_value,
+                        settings[option], option.range, ready,
+                        onChange = { app.previewTuning(option, it); haptic(CouiHapticEffect.Strength) },
+                        onFinish = app::finishTuning, canReset = ready, showReset = settings[option] != option.default,
+                        onReset = { haptic(CouiHapticEffect.Strength); app.reset(option) })
                 }
             }
         }

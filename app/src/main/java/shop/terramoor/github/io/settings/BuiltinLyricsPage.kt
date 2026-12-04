@@ -820,7 +820,7 @@ internal fun BuiltinLyricsPage(
                 val selectedSources = manualSearchSources(settings.sources)
                 val session = searchSession
                 val progress = session?.progress?.collectAsState()?.value ?: LyricsSearchProgress()
-                val results = progress.candidates
+                val results = progress.candidates.filter { progress.inspections[it.inspectionKey()] is CandidateLyricsResult.Found }
                 fun startSearch(refresh: Boolean) {
                     if (!searchBusy && !progress.searching && query.isNotBlank() && selectedSources.isNotEmpty()) {
                         focus.clearFocus()

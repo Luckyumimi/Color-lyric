@@ -46,7 +46,7 @@ internal class LyricsSearchSession(
     private val work = scope.launch {
         try {
             search { rows -> mutableProgress.update { it.copy(candidates = rows) } }
-            val candidates = progress.value.candidates.take(20)
+            val candidates = progress.value.candidates
             mutableProgress.update { it.copy(searching = false, searched = true, recognizing = candidates.isNotEmpty()) }
             coroutineScope {
                 candidates.forEach { row ->

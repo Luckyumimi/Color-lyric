@@ -416,6 +416,7 @@ private fun SettingsPage(
     val restartReminderVisible by app.restartReminder.visible.collectAsState()
     var showRestartConfirmation by remember { mutableStateOf(false) }
     var lyricStack by rememberSaveable { mutableStateOf(listOf(LyricsSection.HOME.name)) }
+    var hdrPage by rememberSaveable { mutableStateOf(false) }
     val lyricSection = LyricsSection.entries.firstOrNull { it.name == lyricStack.lastOrNull() }
         ?: if (lyricStack.lastOrNull() == "PROCESSING") LyricsSection.AI_TRANSLATION else LyricsSection.HOME
     val inLyricsDetail = currentTab == SettingsTab.SETTINGS && lyricSection != LyricsSection.HOME
@@ -462,6 +463,7 @@ private fun SettingsPage(
     }
     BackHandler(currentTab != SettingsTab.HOME) {
         if (inCache && cacheSearching) closeCacheSearch()
+        else if (currentTab == SettingsTab.TUNING && hdrPage) hdrPage = false
         else if (inLyricsDetail) closeLyricSection() else selectTab(SettingsTab.HOME)
     }
     val colors = COUITheme.colorScheme
@@ -479,7 +481,8 @@ private fun SettingsPage(
         val inLyricsDetail = section != null && section != LyricsSection.HOME
         val inCache = section?.isCacheList == true
         val barBehavior = if (section == null) barBehaviors[tab.ordinal] else lyricsBehaviors[section.ordinal]
-        val barTitle = section?.titleRes ?: if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
+        val inHdrDetail = tab == SettingsTab.TUNING && hdrPage
+        val barTitle = section?.titleRes ?: if (inHdrDetail) R.string.hdr_settings else if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
         val pageBackdrop = rememberPageBackdrop()
         val pageMaterial = rememberMaterialBackdropProvider(pageBackdrop)
         val pagePopup = rememberPopupMaterialBlur(pageBackdrop)
@@ -490,7 +493,9 @@ private fun SettingsPage(
                 CompositionLocalProvider(LocalMaterialBackdrop provides pageMaterial) {
                     TopAppBar(
                         title = stringResource(barTitle),
-                        navigationIcon = { if (inLyricsDetail) LyricsBackButton {
+                        navigationIcon = { if (inLyricsDetail || inHdrDetail) LyricsBackButton {
+                            if (inHdrDetail) hdrPage = false
+                            else
                             if (inCache && cacheSearching) closeCacheSearch() else closeLyricSection()
                         } },
                         searchState = cacheSearchState.takeIf { inCache },
@@ -575,7 +580,7 @@ private fun SettingsPage(
                         state = pager,
                         modifier = Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = bottomClearance)),
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !inLyricsDetail,
+                        userScrollEnabled = !inLyricsDetail && !(currentTab == SettingsTab.TUNING && hdrPage),
                         key = { tabs[it].name },
                     ) { page ->
                         val tab = tabs[page]
@@ -589,9 +594,10 @@ private fun SettingsPage(
                                     simulateColorOs16,
                                 ) }
                                 SettingsTab.TUNING -> routeFrame(tab, null) {
-                                    TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
+                                    if (hdrPage) HdrSettingsPage(Modifier.fillMaxSize(), bottomClearance, state, app)
+                                    else TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
                                         translationHelpHidden, onHideTranslationHelp, customFontBusy,
-                                        onChooseCustomFont, onClearCustomFont)
+                                        onChooseCustomFont, onClearCustomFont, { hdrPage = true })
                                 }
                                 SettingsTab.SETTINGS -> BuiltinLyricsPage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab, lyricSection, lyricStack.size, ::openLyricSection,

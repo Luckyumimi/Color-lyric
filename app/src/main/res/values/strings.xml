@@ -427,4 +427,9 @@
     <string name="lyrics_history_applied">Fallback used</string>
     <string name="lyrics_history_superseded">No longer needed</string>
     <string name="tuning_hdr_second_row">Include second row</string>
+    <string name="hdr_settings">HDR settings</string>
+    <string name="hdr_first_row">First lyric row</string>
+    <string name="hdr_second_row">Second row: lyrics, translation and pronunciation</string>
+    <string name="hdr_background">Background</string>
+    <string name="hdr_countdown">Countdown animation</string>
 </resources>

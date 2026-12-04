@@ -2,6 +2,8 @@ package shop.terramoor.github.io.systemui
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import shop.terramoor.github.io.lyrics.LyricCountdown
 import kotlin.math.PI
 import kotlin.math.cos
@@ -76,10 +78,11 @@ internal fun interludeViewportInset(width: Int, requestedWidth: Int, ownedForMs:
 
 internal class CapsuleIntroDots {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val hdrInk = LyricHdrInk()
 
     fun draw(
         canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, density: Float,
-        position: Long, duration: Long, isIntro: Boolean, color: Int, opacity: Float, offsetY: Float = 0f,
+        position: Long, duration: Long, isIntro: Boolean, color: Int, opacity: Float, offsetY: Float = 0f, hdrRatio: Float = 1f,
     ): Long? {
         if (right <= left || duration <= 0 || opacity <= 0f) return null
         val pulse = countdownDotScale(position, duration, isIntro)
@@ -88,10 +91,14 @@ internal class CapsuleIntroDots {
         val center = (left + right) * 0.5f
         val centerY = (top + bottom) * 0.5f + offsetY
         paint.color = color
+        paint.shader = if (hdrRatio > 1f && canvas.isHardwareAccelerated) {
+            hdrInk.apply(LinearGradient(0f, 0f, 1f, 0f, color, color, Shader.TileMode.CLAMP), hdrRatio, 0f, 0f, true)
+        } else null
         repeat(3) { index ->
             paint.alpha = (255 * introDotFill(index, position, duration) * opacity).roundToInt()
             canvas.drawCircle(center + (index - 1) * radius * DOT_STEP_IN_RADII, centerY, radius, paint)
         }
+        paint.shader = null
         return 0L
     }
 }

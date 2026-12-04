@@ -82,6 +82,9 @@ internal data class CapsuleSettings(
     val trueFullScreen: Boolean = false,
     val hdrLyricHighlight: Boolean = false,
     val hdrSecondRow: Boolean = false,
+    val hdrFirstRow: Boolean = true,
+    val hdrBackground: Boolean = false,
+    val hdrCountdown: Boolean = false,
     val motion: LineMotion = LineMotion.UP,
     val noLyricsMode: NoLyricsMode = DEFAULT_NO_LYRICS_MODE,
     val pauseBehavior: PauseBehavior = PauseBehavior.KEEP_CURRENT,
@@ -143,6 +146,9 @@ internal data class CapsuleSettings(
         const val TRUE_FULL_SCREEN = "true_full_screen"
         const val HDR_LYRIC_HIGHLIGHT = "hdr_lyric_highlight"
         const val HDR_SECOND_ROW = "hdr_second_row"
+        const val HDR_FIRST_ROW = "hdr_first_row"
+        const val HDR_BACKGROUND = "hdr_background"
+        const val HDR_COUNTDOWN = "hdr_countdown"
         const val MOTION = "line_motion"
         const val NO_LYRICS = "no_lyrics_mode"
         const val PAUSE_BEHAVIOR = "pause_behavior"
@@ -182,6 +188,9 @@ internal data class CapsuleSettings(
                 trueFullScreen = prefs.getBoolean(TRUE_FULL_SCREEN, defaults.trueFullScreen),
                 hdrLyricHighlight = prefs.getBoolean(HDR_LYRIC_HIGHLIGHT, defaults.hdrLyricHighlight),
                 hdrSecondRow = prefs.getBoolean(HDR_SECOND_ROW, defaults.hdrSecondRow),
+                hdrFirstRow = prefs.getBoolean(HDR_FIRST_ROW, defaults.hdrFirstRow),
+                hdrBackground = prefs.getBoolean(HDR_BACKGROUND, defaults.hdrBackground),
+                hdrCountdown = prefs.getBoolean(HDR_COUNTDOWN, defaults.hdrCountdown),
                 motion = LineMotion.fromStored(prefs.getString(MOTION, null)) ?: defaults.motion,
                 noLyricsMode = prefs.enumValue(NO_LYRICS, defaults.noLyricsMode),
                 pauseBehavior = prefs.enumValue(PAUSE_BEHAVIOR, defaults.pauseBehavior),
