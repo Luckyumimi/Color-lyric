@@ -37,6 +37,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.CAMERA_FADE, settings.cameraFade)
             .put(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
             .put(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
+            .put(CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow)
             .put(CapsuleSettings.MOTION, settings.motion.name)
             .put(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
             .put(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
@@ -112,6 +113,7 @@ internal object CapsuleBackup {
             cameraFade = flag(CapsuleSettings.CAMERA_FADE),
             trueFullScreen = data.opt(CapsuleSettings.TRUE_FULL_SCREEN) as? Boolean ?: lyrics.trueFullScreen,
             hdrLyricHighlight = data.opt(CapsuleSettings.HDR_LYRIC_HIGHLIGHT) as? Boolean ?: lyrics.hdrLyricHighlight,
+            hdrSecondRow = data.opt(CapsuleSettings.HDR_SECOND_ROW) as? Boolean ?: lyrics.hdrSecondRow,
             motion = LineMotion.fromStored(data.getString(CapsuleSettings.MOTION)) ?: error("Invalid line motion"),
             noLyricsMode = NoLyricsMode.valueOf(data.getString(CapsuleSettings.NO_LYRICS)),
             pauseBehavior = if (version >= 14) PauseBehavior.valueOf(data.getString(CapsuleSettings.PAUSE_BEHAVIOR))
@@ -162,6 +164,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putBoolean(CapsuleSettings.CAMERA_FADE, settings.cameraFade)
     putBoolean(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
     putBoolean(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
+    putBoolean(CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow)
     putString(CapsuleSettings.MOTION, settings.motion.name)
     putString(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
     putString(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)

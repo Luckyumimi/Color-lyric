@@ -54,6 +54,7 @@ internal class CapsuleLyricStrip(
     private var lyricAlignment = LyricAlignment.CENTER
     private var fadePx = 0f
     private var trueFullScreen = false
+    private var hdrSecondRow = false
     private val cameraMask = CameraLyricMask()
     private val introDots = CapsuleIntroDots()
     private var introColor = 0
@@ -70,6 +71,7 @@ internal class CapsuleLyricStrip(
         motion = settings.motion
         lyricAlignment = settings.lyricAlignment
         trueFullScreen = settings.trueFullScreen
+        hdrSecondRow = settings.hdrSecondRow
         avoidCameraWords = settings.cameraWordAvoidance && !trueFullScreen
         introColor = ink.first
         introOpacity = settings[CapsuleTuning.FIRST_ROW_OPACITY] / 100f
@@ -154,7 +156,7 @@ internal class CapsuleLyricStrip(
         val useHdr = hdrRatio > 1f && canvas.isHardwareAccelerated && current.supportsHdrHighlight()
         // A swapped translation keeps the original lyric highlighted in the second lane.
         firstRow.hdrRatio = if (useHdr && current.rows.translationRow != TranslationRow.FIRST) hdrRatio else 1f
-        secondRow.hdrRatio = if (useHdr && current.rows.translationRow == TranslationRow.FIRST) hdrRatio else 1f
+        secondRow.hdrRatio = if (useHdr && (hdrSecondRow || current.rows.translationRow == TranslationRow.FIRST)) hdrRatio else 1f
         if (countdown != null) {
             if (position >= countdown.endMs) return null
             if (phase >= 1f) return drawCountdown(countdown, firstRow, secondRow, position, 0f, opacity)
@@ -181,6 +183,7 @@ internal class CapsuleLyricStrip(
                 ?: TrackTitleMarquee.sample(position, overflow, inset)
         } else null
         val secondIsStatic = current.isTrackInfo || current.rows.nextLyricStartMs != null
+        secondRow.hdrAllInk = hdrSecondRow && secondIsStatic
         val priorPreviewIsStatic = current.priorRows?.nextLyricStartMs != null || current.priorTrackProgress != null
         firstRow.sampleWords(position)
         secondRow.sampleWords(if (secondIsStatic) Long.MIN_VALUE else position)
@@ -339,6 +342,7 @@ internal class CapsuleLyricStrip(
         val textureArea = RectF()
         var textureOffsetX = 0f
         var hdrRatio = 1f
+        var hdrAllInk = false
         private val hdrInk by lazy(LazyThreadSafetyMode.NONE) { LyricHdrInk() }
         private val textureCrop = Rect()
         private var words = emptyList<LyricWord>()
@@ -629,7 +633,7 @@ internal class CapsuleLyricStrip(
                             paint.shader = shader
                         } else paint.shader = gradientShader
                         if (sweep) paint.shader = wordSweep.applyTo(paint.shader, color)
-                        if (hdrRatio > 1f && lit) {
+                        if (hdrRatio > 1f && (lit || hdrAllInk)) {
                             paint.shader = hdrInk.apply(
                                 paint.shader ?: wordSweep.solidShader(color), hdrRatio,
                                 if (sweep) wordSweep.gradientStart else 0f,

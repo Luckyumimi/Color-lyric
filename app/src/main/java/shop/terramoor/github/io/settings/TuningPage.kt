@@ -406,6 +406,14 @@ internal fun TuningPage(
                             )
                         }
                         animatedPreferenceRows("hdrBrightnessOptions", settings.hdrLyricHighlight && settings.wordLyrics) {
+                            item(R.string.tuning_hdr_second_row) {
+                                TactileSwitchPreference(
+                                    title = stringResource(R.string.tuning_hdr_second_row),
+                                    checked = settings.hdrSecondRow,
+                                    enabled = ready,
+                                    onCheckedChange = { app.set(CapsuleSettings.HDR_SECOND_ROW, it) },
+                                )
+                            }
                             item(R.string.tuning_hdr_lyric_brightness) {
                                 slider(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, R.string.tuning_hdr_lyric_brightness,
                                     R.string.tuning_hdr_lyric_brightness_value, ready && settings.wordLyrics)

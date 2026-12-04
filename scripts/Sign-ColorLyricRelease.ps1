@@ -7,7 +7,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$keyDir = 'D:\Onedrive\文档\androidkey'
+$documentsDir = [string]([char]0x6587) + [char]0x6863
+$keyDir = Join-Path 'D:\Onedrive' (Join-Path $documentsDir 'androidkey')
 $store = Join-Path $keyDir 'DebPlus-release.jks'
 $credentials = Join-Path $keyDir 'DebPlus-release-credentials.txt'
 $reference = Join-Path $keyDir 'Color-lyric-DebPlus-release-signer.pem'

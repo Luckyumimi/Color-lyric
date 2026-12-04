@@ -425,4 +425,5 @@
     <string name="lyrics_history_failed">失敗</string>
     <string name="lyrics_history_applied">適用済み</string>
     <string name="lyrics_history_superseded">キャンセル</string>
+    <string name="tuning_hdr_second_row">2行目の歌詞も含める</string>
 </resources>

@@ -426,4 +426,5 @@
     <string name="lyrics_history_failed">Failed</string>
     <string name="lyrics_history_applied">Fallback used</string>
     <string name="lyrics_history_superseded">No longer needed</string>
+    <string name="tuning_hdr_second_row">Include second row</string>
 </resources>
