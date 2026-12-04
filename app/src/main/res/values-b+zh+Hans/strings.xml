@@ -207,6 +207,12 @@
     <string name="section_capsule_elements">胶囊元素</string>
     <string name="show_cover">显示歌曲封面</string>
     <string name="show_waveform">显示律动频段</string>
+    <string name="border_progress">描边播放进度条</string>
+    <string name="border_progress_start">进度起点</string>
+    <string name="border_progress_start_top">顶部中间</string>
+    <string name="border_progress_start_left">左侧中间</string>
+    <string name="border_progress_brightness">进度亮度</string>
+    <string name="light_background_border">浅色背景显示原生描边</string>
     <string name="section_lyric_behavior">歌词行为</string>
     <string name="lyric_word_search_summary">会自动尝试获取到逐字歌词为止</string>
     <string name="lyric_word_highlight">逐字歌词</string>
@@ -230,6 +236,7 @@
     <string name="no_lyrics_empty">不显示文字</string>
     <string name="no_lyrics_track">显示歌名和歌手</string>
     <string name="pause_behavior">暂停音乐后行为</string>
+    <string name="pause_track_info_scroll">暂停时禁止文本滚动</string>
     <string name="pause_keep_current">保持不变</string>
     <string name="pause_restore_native">恢复默认</string>
     <string name="section_reset">恢复默认</string>
@@ -377,6 +384,7 @@
     <string name="tuning_true_full_screen_summary">歌词连续绘制经过前摄区域，适用于屏下摄像头。</string>
     <string name="tuning_camera_fade">前摄边缘模糊</string>
     <string name="tuning_playback">播放表现</string>
+    <string name="tuning_playback_progress">播放进度</string>
     <string name="tuning_restore_style">恢复默认样式</string>
     <string name="about_description">在 ColorOS 流体云中显示歌词</string>
     <string name="about_contributors">贡献者</string>
@@ -433,6 +441,7 @@
     <string name="hdr_second_row">第二排歌词、翻译和读音</string>
     <string name="hdr_background">背景</string>
     <string name="hdr_countdown">倒计时动画</string>
+    <string name="border_progress_hdr">进度描边</string>
     <string name="qq_music_name">QQ 音乐</string>
     <string name="qq_music_login">QQ 音乐登录</string>
     <string name="qq_music_login_hint">在 QQ 音乐官网登录，完成后自动返回。</string>

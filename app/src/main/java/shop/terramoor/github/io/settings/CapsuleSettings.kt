@@ -15,6 +15,7 @@ internal enum class CapsuleTuning(
     ARTWORK_DIM("artwork_dim", 0..80, 0, 5),
     TINT_STRENGTH("tint_strength", 25..100, 100, 25, since = 8),
     TEXTURE_BRIGHTNESS("texture_brightness", 0..100, 70, since = 11),
+    BORDER_PROGRESS_BRIGHTNESS("border_progress_brightness", 0..100, 65, since = 18),
     TEXTURE_CONTRAST("texture_contrast", 0..200, 100, since = 11),
     TEXTURE_SATURATION("texture_saturation", 0..200, 200, since = 11),
     TEXTURE_BLUR("texture_blur", 0..100, 100, since = 11),
@@ -29,6 +30,7 @@ internal enum class CapsuleTuning(
 }
 
 internal enum class LyricAlignment { CENTER, LEFT }
+internal enum class BorderProgressStart { TOP_CENTER, LEFT_CENTER }
 internal enum class LineMotion {
     NONE, UP, FADE;
 
@@ -77,6 +79,10 @@ internal data class CapsuleSettings(
     val lyricTintMode: LyricTintMode = LyricTintMode.GRADIENT,
     val showCover: Boolean = true,
     val showWaveform: Boolean = true,
+    val borderProgress: Boolean = false,
+    val borderProgressStart: BorderProgressStart = BorderProgressStart.TOP_CENTER,
+    val borderProgressHdr: Boolean = false,
+    val lightBackgroundBorder: Boolean = false,
     val lyricAlignment: LyricAlignment = LyricAlignment.LEFT,
     val cameraFade: Boolean = true,
     val trueFullScreen: Boolean = false,
@@ -89,6 +95,7 @@ internal data class CapsuleSettings(
     val motion: LineMotion = LineMotion.UP,
     val noLyricsMode: NoLyricsMode = DEFAULT_NO_LYRICS_MODE,
     val pauseBehavior: PauseBehavior = PauseBehavior.KEEP_CURRENT,
+    val pauseTrackInfoScroll: Boolean = false,
     val cos16AodLyrics: Boolean = true,
     val cos16AodUnlockWhitelist: Boolean = true,
     private val tuning: Map<CapsuleTuning, Int> = emptyMap(),
@@ -142,6 +149,10 @@ internal data class CapsuleSettings(
         const val ARTWORK_BACKGROUND_ALPHA = 191
         const val SHOW_COVER = "show_cover"
         const val SHOW_WAVEFORM = "show_waveform"
+        const val BORDER_PROGRESS = "border_progress"
+        const val BORDER_PROGRESS_START = "border_progress_start"
+        const val BORDER_PROGRESS_HDR = "border_progress_hdr"
+        const val LIGHT_BACKGROUND_BORDER = "light_background_border"
         const val LYRIC_ALIGNMENT = "lyric_alignment"
         const val CAMERA_FADE = "camera_fade"
         const val TRUE_FULL_SCREEN = "true_full_screen"
@@ -154,6 +165,7 @@ internal data class CapsuleSettings(
         const val MOTION = "line_motion"
         const val NO_LYRICS = "no_lyrics_mode"
         const val PAUSE_BEHAVIOR = "pause_behavior"
+        const val PAUSE_TRACK_INFO_SCROLL = "pause_track_info_scroll"
         const val COS16_AOD_LYRICS = "cos16_aod_lyrics"
         const val COS16_AOD_UNLOCK_WHITELIST = "cos16_aod_unlock_whitelist"
         private val DEFAULT_NO_LYRICS_MODE = NoLyricsMode.TRACK
@@ -185,6 +197,10 @@ internal data class CapsuleSettings(
                     else LyricTintMode.fromStored(storedTintMode) ?: defaults.lyricTintMode,
                 showCover = prefs.getBoolean(SHOW_COVER, defaults.showCover),
                 showWaveform = prefs.getBoolean(SHOW_WAVEFORM, defaults.showWaveform),
+                borderProgress = prefs.getBoolean(BORDER_PROGRESS, defaults.borderProgress),
+                borderProgressStart = prefs.enumValue(BORDER_PROGRESS_START, defaults.borderProgressStart),
+                borderProgressHdr = prefs.getBoolean(BORDER_PROGRESS_HDR, defaults.borderProgressHdr),
+                lightBackgroundBorder = prefs.getBoolean(LIGHT_BACKGROUND_BORDER, defaults.lightBackgroundBorder),
                 lyricAlignment = prefs.enumValue(LYRIC_ALIGNMENT, defaults.lyricAlignment),
                 cameraFade = prefs.getBoolean(CAMERA_FADE, defaults.cameraFade),
                 trueFullScreen = prefs.getBoolean(TRUE_FULL_SCREEN, defaults.trueFullScreen),
@@ -197,6 +213,7 @@ internal data class CapsuleSettings(
                 motion = LineMotion.fromStored(prefs.getString(MOTION, null)) ?: defaults.motion,
                 noLyricsMode = prefs.enumValue(NO_LYRICS, defaults.noLyricsMode),
                 pauseBehavior = prefs.enumValue(PAUSE_BEHAVIOR, defaults.pauseBehavior),
+                pauseTrackInfoScroll = prefs.getBoolean(PAUSE_TRACK_INFO_SCROLL, defaults.pauseTrackInfoScroll),
                 cos16AodLyrics = prefs.getBoolean(COS16_AOD_LYRICS, defaults.cos16AodLyrics),
                 cos16AodUnlockWhitelist = prefs.getBoolean(COS16_AOD_UNLOCK_WHITELIST, defaults.cos16AodUnlockWhitelist),
                 tuning = CapsuleTuning.entries.associateWith { option ->

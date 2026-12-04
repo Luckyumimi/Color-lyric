@@ -433,6 +433,7 @@
     <string name="hdr_second_row">2行目の歌詞・翻訳・読み方</string>
     <string name="hdr_background">背景</string>
     <string name="hdr_countdown">カウントダウンアニメーション</string>
+    <string name="border_progress_hdr">進捗ボーダー</string>
     <string name="qq_music_name">QQ 音楽</string>
     <string name="qq_music_login">QQ 音楽へのログイン</string>
     <string name="qq_music_login_hint">QQ 音楽の公式サイトにログインすると、自動的に戻ります。</string>

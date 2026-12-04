@@ -349,6 +349,14 @@ internal fun TuningPage(
                             enabled = ready,
                         )
                     }
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.lightBackgroundBorder,
+                            onCheckedChange = { app.set(CapsuleSettings.LIGHT_BACKGROUND_BORDER, it) },
+                            title = stringResource(R.string.light_background_border),
+                            enabled = ready,
+                        )
+                    }
                 }
                 SettingsPreferenceGroup(null) {
                     item {
@@ -426,6 +434,35 @@ internal fun TuningPage(
                         )
                     }
                 }
+                SettingsPreferenceGroup(stringResource(R.string.tuning_playback_progress)) {
+                    item {
+                        TactileSwitchPreference(
+                            checked = settings.borderProgress,
+                            onCheckedChange = { app.set(CapsuleSettings.BORDER_PROGRESS, it) },
+                            title = stringResource(R.string.border_progress),
+                            enabled = ready,
+                        )
+                    }
+                    animatedPreferenceRows("borderProgressOptions", settings.borderProgress) {
+                        val startOptions = listOf(
+                            BorderProgressStart.TOP_CENTER to R.string.border_progress_start_top,
+                            BorderProgressStart.LEFT_CENTER to R.string.border_progress_start_left,
+                        )
+                        item(R.string.border_progress_start) {
+                            TuningDropdown(
+                                title = stringResource(R.string.border_progress_start),
+                                items = startOptions.map { stringResource(it.second) },
+                                selectedIndex = startOptions.indexOfFirst { it.first == settings.borderProgressStart },
+                                enabled = ready,
+                                onSelectedIndexChange = { app.setBorderProgressStart(startOptions[it].first) },
+                            )
+                        }
+                        item(R.string.border_progress_brightness) {
+                            slider(CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS,
+                                R.string.border_progress_brightness, R.string.value_percent, ready)
+                        }
+                    }
+                }
                 NativeMediaFallbackGroup {
                     item {
                         TuningDropdown(
@@ -444,6 +481,14 @@ internal fun TuningPage(
                             selectedIndex = settings.pauseBehavior.ordinal,
                             enabled = ready,
                             onSelectedIndexChange = { app.setPauseBehavior(PauseBehavior.entries[it]) },
+                        )
+                    }
+                    item(R.string.pause_track_info_scroll) {
+                        TactileSwitchPreference(
+                            title = stringResource(R.string.pause_track_info_scroll),
+                            checked = settings.pauseTrackInfoScroll,
+                            enabled = ready,
+                            onCheckedChange = { app.set(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, it) },
                         )
                     }
                 }
@@ -481,6 +526,7 @@ internal fun HdrSettingsPage(modifier: Modifier, bottomClearance: Dp, state: Ter
                     Triple(R.string.hdr_track_info, CapsuleSettings.HDR_TRACK_INFO, settings.hdrTrackInfo),
                     Triple(R.string.hdr_background, CapsuleSettings.HDR_BACKGROUND, settings.hdrBackground),
                     Triple(R.string.hdr_countdown, CapsuleSettings.HDR_COUNTDOWN, settings.hdrCountdown),
+                    Triple(R.string.border_progress_hdr, CapsuleSettings.BORDER_PROGRESS_HDR, settings.borderProgressHdr),
                 )
                 options.forEach { (title, key, checked) ->
                     item(key) {
@@ -547,7 +593,8 @@ internal fun TuningSlider(
     showReset: Boolean,
     onReset: () -> Unit,
 ) {
-    val textureBrightness = option == CapsuleTuning.TEXTURE_BRIGHTNESS
+    val continuousBrightness = option == CapsuleTuning.TEXTURE_BRIGHTNESS ||
+        option == CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS
     val continuousDelay = option == CapsuleTuning.LYRIC_DELAY
     var sliderValue by remember(option) { mutableFloatStateOf(value.toFloat()) }
     var lastSent by remember(option) { mutableIntStateOf(value) }
@@ -557,7 +604,7 @@ internal fun TuningSlider(
             lastSent = value
         }
     }
-    val sliderMin = if (textureBrightness) 1f else range.first.toFloat()
+    val sliderMin = if (option == CapsuleTuning.TEXTURE_BRIGHTNESS) 1f else range.first.toFloat()
     SliderPreference(
         title = stringResource(title),
         endActions = {
@@ -591,9 +638,14 @@ internal fun TuningSlider(
         },
         value = (if (continuousDelay) sliderValue else value.toFloat()).coerceAtLeast(sliderMin),
         valueRange = sliderMin..range.last.toFloat(),
-        steps = if (textureBrightness || continuousDelay) 0 else ((range.last - range.first) / option.step - 1).coerceAtLeast(0),
+        steps = if (continuousBrightness || continuousDelay) 0
+            else ((range.last - range.first) / option.step - 1).coerceAtLeast(0),
         showKeyPoints = option != CapsuleTuning.HDR_LYRIC_BRIGHTNESS && option != CapsuleTuning.LYRIC_DELAY,
-        keyPoints = if (textureBrightness) listOf(1f, 25f, 50f, 75f, 100f) else null,
+        keyPoints = when (option) {
+            CapsuleTuning.TEXTURE_BRIGHTNESS -> listOf(1f, 25f, 50f, 75f, 100f)
+            CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS -> listOf(0f, 25f, 50f, 75f, 100f)
+            else -> null
+        },
         material = true,
         enabled = enabled,
         onValueChange = {

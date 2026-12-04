@@ -148,10 +148,14 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.LYRIC_TINT_ENABLED -> current.copy(lyricTintEnabled = checked)
             CapsuleSettings.SHOW_COVER -> current.copy(showCover = checked)
             CapsuleSettings.SHOW_WAVEFORM -> current.copy(showWaveform = checked)
+            CapsuleSettings.BORDER_PROGRESS -> current.copy(borderProgress = checked)
+            CapsuleSettings.BORDER_PROGRESS_HDR -> current.copy(borderProgressHdr = checked)
+            CapsuleSettings.LIGHT_BACKGROUND_BORDER -> current.copy(lightBackgroundBorder = checked)
             CapsuleSettings.CAMERA_FADE -> current.copy(cameraFade = checked)
             CapsuleSettings.TRUE_FULL_SCREEN -> current.copy(trueFullScreen = checked)
             CapsuleSettings.HDR_LYRIC_HIGHLIGHT -> current.copy(hdrLyricHighlight = checked)
             CapsuleSettings.HDR_SECOND_ROW -> current.copy(hdrSecondRow = checked)
+            CapsuleSettings.PAUSE_TRACK_INFO_SCROLL -> current.copy(pauseTrackInfoScroll = checked)
             CapsuleSettings.HDR_FIRST_ROW -> current.copy(hdrFirstRow = checked)
             CapsuleSettings.HDR_TRACK_INFO -> current.copy(hdrTrackInfo = checked)
             CapsuleSettings.HDR_BACKGROUND -> current.copy(hdrBackground = checked)
@@ -204,6 +208,12 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
 
     internal fun setLyricAlignment(alignment: LyricAlignment) {
         save(state.value.settings.copy(lyricAlignment = alignment)) { putString(CapsuleSettings.LYRIC_ALIGNMENT, alignment.name) }
+    }
+
+    internal fun setBorderProgressStart(start: BorderProgressStart) {
+        save(state.value.settings.copy(borderProgressStart = start)) {
+            putString(CapsuleSettings.BORDER_PROGRESS_START, start.name)
+        }
     }
 
     internal fun setLyricTintMode(mode: LyricTintMode) {
@@ -320,10 +330,15 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             remove(CapsuleSettings.MOTION)
             remove(CapsuleSettings.NO_LYRICS)
             remove(CapsuleSettings.PAUSE_BEHAVIOR)
+            remove(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL)
             writeLyricSettings(reset)
             remove(CapsuleSettings.CUSTOM_LYRIC_FONT_ID)
             remove(CapsuleSettings.SHOW_COVER)
             remove(CapsuleSettings.SHOW_WAVEFORM)
+            remove(CapsuleSettings.BORDER_PROGRESS)
+            remove(CapsuleSettings.BORDER_PROGRESS_START)
+            remove(CapsuleSettings.BORDER_PROGRESS_HDR)
+            remove(CapsuleSettings.LIGHT_BACKGROUND_BORDER)
         }
         if (completion != null && current.customLyricFontId != null) {
             scope.launch {
