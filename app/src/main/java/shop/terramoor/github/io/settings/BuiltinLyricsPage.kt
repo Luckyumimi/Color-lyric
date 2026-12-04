@@ -820,9 +820,9 @@ internal fun BuiltinLyricsPage(
                 val selectedSources = manualSearchSources(settings.sources)
                 val session = searchSession
                 val progress = session?.progress?.collectAsState()?.value ?: LyricsSearchProgress()
-                val results = progress.candidates.filter { progress.inspections[it.inspectionKey()] is CandidateLyricsResult.Found }
+                val results = progress.candidates.filter { progress.inspections[it.inspectionKey()] != CandidateLyricsResult.NoLyrics }
                 fun startSearch(refresh: Boolean) {
-                    if (!searchBusy && !progress.searching && query.isNotBlank() && selectedSources.isNotEmpty()) {
+                    if (!searchBusy && query.isNotBlank() && selectedSources.isNotEmpty()) {
                         focus.clearFocus()
                         val term = query.trim()
                         searchGeneration++
@@ -930,7 +930,7 @@ internal fun BuiltinLyricsPage(
                             title = row.title,
                             summary = listOf(row.artist, row.album, row.formatHint)
                                 .filter(String::isNotBlank).joinToString(" · "),
-                            enabled = !markPending && !pending && !searchBusy && !progress.searching,
+                            enabled = !markPending && !pending && !searchBusy,
                             endActions = {
                                 SearchResultTags(
                                     row,
@@ -963,16 +963,12 @@ internal fun BuiltinLyricsPage(
                             scope.launch {
                                 try {
                                     suspend fun existingInspection(candidate: SearchCandidate): CandidateLyricsResult? {
-                                        val key = candidate.inspectionKey()
-                                        return session.progress.first { state ->
-                                            !state.recognizing || key in state.inspections ||
-                                                state.candidates.take(20).none { it.inspectionKey() == key }
-                                        }.inspections[key]
+                                        return session.progress.value.inspections[candidate.inspectionKey()]
                                     }
                                     val previous = existingInspection(row)
                                     if (generation != searchGeneration) return@launch
                                     val inspection = previous?.takeUnless { it == CandidateLyricsResult.Unconfirmed }
-                                        ?: withContext(SongLyricsSearches.inspectionDispatcher) {
+                                        ?: withContext(Dispatchers.IO) {
                                             LyricsSourceAggregator.shared.inspectCandidate(row, preferTtml)
                                         }
                                     if (generation != searchGeneration) return@launch
@@ -1009,7 +1005,7 @@ internal fun BuiltinLyricsPage(
                     if (filteredResults.size > visibleResultCount) {
                         HubRow(stringResource(R.string.lyrics_hub_load_more)) { visibleResultCount += 20 }
                     }
-                } else if (progress.searched && !searchBusy) SettingSummary(stringResource(R.string.lyrics_hub_search_no_results))
+                } else if (progress.searched && !progress.recognizing && !searchBusy) SettingSummary(stringResource(R.string.lyrics_hub_search_no_results))
             }
             LyricsSection.CACHE, LyricsSection.AI_CACHE, LyricsSection.AI_HISTORY, LyricsSection.FALLBACK_HISTORY -> Unit
             LyricsSection.RECENT -> {
@@ -1032,7 +1028,7 @@ internal fun BuiltinLyricsPage(
                 val metadata = remember(detailBase) { runCatching { JSONObject(detailBase) }.getOrNull() }
                 SettingsGroup(null) {
                     BasicComponent(title = detailTitle, summary = detailArtist.takeIf(String::isNotBlank),
-                        endActions = { SongDurationTag(detailDuration) })
+                        endActions = { TranslationLanguageTag(metadata?.optString("translationLanguageTag").orEmpty()) })
                     HubDivider()
                     HubRow(stringResource(R.string.lyrics_hub_delete), enabled = !pending) { request("delete", detailKey) }
                 }
@@ -1404,16 +1400,9 @@ private fun lyricTagColors() = TagViewDefaults.tagViewColors(
 
 @Composable
 private fun TranslationLanguageTag(languageTag: String) {
-    val locale = when (languageTag) {
-        "zh-CN" -> Locale.forLanguageTag("zh-Hans")
-        "zh-TW" -> Locale.forLanguageTag("zh-Hant")
-        else -> Locale.forLanguageTag(languageTag)
-    }
-    val displayLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    val name = if (locale.language.isBlank()) stringResource(R.string.lyrics_ai_cache_language_unknown)
-        else locale.getDisplayName(displayLocale)
+    val code = languageTag.trim().replace('-', '_').lowercase(Locale.ROOT).ifBlank { "und" }
     Column(modifier = Modifier.widthIn(max = 92.dp), horizontalAlignment = Alignment.End) {
-        TagView(name, colors = lyricTagColors())
+        TagView(code, colors = lyricTagColors())
     }
 }
 

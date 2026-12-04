@@ -23,25 +23,35 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
     }
 
     override fun fetchLyrics(query: TrackQuery): LyricResult? {
+        var first: LyricResult? = null
+        fetchLyricsCandidates(query) { first = it; false }
+        return first
+    }
+
+    override fun fetchLyricsCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean) {
         val ranked = search(query)
-        if (ranked.isEmpty()) return null
+        if (ranked.isEmpty()) return
         var instrumental: LyricResult? = null
-        var mismatchedWord: LyricResult? = null
         val candidates = if (query.preferWordTimed) ranked.sortedBy { durationGap(query.durationMs, it.second) } else ranked
         for ((songId, duration) in candidates) {
-            val result = fetch(songId, query)?.copy(sourceDurationMs = duration) ?: continue
+            var sourceLine: String? = null
+            val result = fetch(songId, query) { sourceLine = it }?.copy(sourceDurationMs = duration) ?: continue
             if (result.lyric.isBlank()) continue
             if (SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) {
                 if (instrumental == null) instrumental = result
                 continue
             }
-            if (query.preferWordTimed && !wordDurationAccepted(query, result)) {
-                if (mismatchedWord == null) mismatchedWord = result.asLineOnly()
-                continue
+            if (query.preferWordTimed && WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)) {
+                val line = sourceLine
+                if (!line.isNullOrBlank() && !onCandidate(result.copy(
+                        lyric = line, rawLyric = null, ttml = null,
+                        format = LyricFormats.LRC, ttmlConverted = false
+                    ))) return
             }
-            return result
+            if (query.preferWordTimed && !wordDurationAccepted(query, result, 3L)) continue
+            if (!onCandidate(result)) return
         }
-        return mismatchedWord ?: instrumental
+        instrumental?.let(onCandidate)
     }
 
     /** Scored song ids, best first, bounded by [PROBE_LIMIT]. */
@@ -155,7 +165,7 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
         return JSONArray()
     }
 
-    private fun fetch(songId: Long, query: TrackQuery): LyricResult? {
+    private fun fetch(songId: Long, query: TrackQuery, onSourceLine: (String) -> Unit = {}): LyricResult? {
         val started = System.currentTimeMillis()
         var json = runCatching { NetEaseEapi.fetchLyric(client, songId) }.getOrNull()
         UniversalDiagnostics.networkCall(
@@ -219,6 +229,9 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
         val lyricJson = json ?: return null
         val lrc = lyricJson.optJSONObject("lrc")?.optString("lyric").orEmpty()
         val yrc = lyricJson.optJSONObject("yrc")?.optString("lyric").orEmpty()
+        if (!WordTimedLyricConverter.hasRealWordTiming(lrc) && StructuredLyrics.parseLrc(lrc).isNotEmpty()) {
+            onSourceLine(lrc)
+        }
         val original = parseNeteaseOriginal(yrc, lrc)
         if (original.isEmpty()) {
             UniversalDiagnostics.sourceEmpty(name, query.generation, 0L, "structuredEmpty yrcChars=" + yrc.length + " lrcChars=" + lrc.length)

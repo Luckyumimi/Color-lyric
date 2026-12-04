@@ -39,6 +39,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
             .put(CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow)
             .put(CapsuleSettings.HDR_FIRST_ROW, settings.hdrFirstRow)
+            .put(CapsuleSettings.HDR_TRACK_INFO, settings.hdrTrackInfo)
             .put(CapsuleSettings.HDR_BACKGROUND, settings.hdrBackground)
             .put(CapsuleSettings.HDR_COUNTDOWN, settings.hdrCountdown)
             .put(CapsuleSettings.MOTION, settings.motion.name)
@@ -118,6 +119,7 @@ internal object CapsuleBackup {
             hdrLyricHighlight = data.opt(CapsuleSettings.HDR_LYRIC_HIGHLIGHT) as? Boolean ?: lyrics.hdrLyricHighlight,
             hdrSecondRow = data.opt(CapsuleSettings.HDR_SECOND_ROW) as? Boolean ?: lyrics.hdrSecondRow,
             hdrFirstRow = data.opt(CapsuleSettings.HDR_FIRST_ROW) as? Boolean ?: lyrics.hdrFirstRow,
+            hdrTrackInfo = data.opt(CapsuleSettings.HDR_TRACK_INFO) as? Boolean ?: lyrics.hdrTrackInfo,
             hdrBackground = data.opt(CapsuleSettings.HDR_BACKGROUND) as? Boolean ?: lyrics.hdrBackground,
             hdrCountdown = data.opt(CapsuleSettings.HDR_COUNTDOWN) as? Boolean ?: lyrics.hdrCountdown,
             motion = LineMotion.fromStored(data.getString(CapsuleSettings.MOTION)) ?: error("Invalid line motion"),
@@ -172,6 +174,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putBoolean(CapsuleSettings.HDR_LYRIC_HIGHLIGHT, settings.hdrLyricHighlight)
     putBoolean(CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow)
     putBoolean(CapsuleSettings.HDR_FIRST_ROW, settings.hdrFirstRow)
+    putBoolean(CapsuleSettings.HDR_TRACK_INFO, settings.hdrTrackInfo)
     putBoolean(CapsuleSettings.HDR_BACKGROUND, settings.hdrBackground)
     putBoolean(CapsuleSettings.HDR_COUNTDOWN, settings.hdrCountdown)
     putString(CapsuleSettings.MOTION, settings.motion.name)

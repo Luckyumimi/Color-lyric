@@ -82,6 +82,7 @@ sealed interface CandidateLyricsResult {
             hasNoLyricHint(formatHint) -> NoLyrics
             result != null && hasNoLyricHint(result.format) -> NoLyrics
             result != null && SongMatchScorer.hasExplicitNoLyricNotice(result.lyric) -> NoLyrics
+            result != null && result.lyric.isNotBlank() && StructuredLyrics.parseLrc(result.lyric).isEmpty() -> NoLyrics
             result != null && SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric) -> Unconfirmed
             result != null && StructuredLyrics.parseLrc(result.lyric).isNotEmpty() -> Found(result)
             else -> Unconfirmed
@@ -94,6 +95,10 @@ interface LyricsSource {
     /** True when the source can deliver TTML itself (used by the TTML-first switch). */
     val deliversTtml: Boolean get() = false
     fun fetchLyrics(query: TrackQuery): LyricResult?
+    /** Emit independently supplied candidates until the caller has enough information. */
+    fun fetchLyricsCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean) {
+        fetchLyrics(query)?.let(onCandidate)
+    }
     fun searchCandidates(query: String): List<SearchCandidate> = emptyList()
     fun fetchLyricByCandidate(candidate: SearchCandidate): LyricResult? = null
 }
@@ -102,18 +107,19 @@ internal fun wordDurationGap(query: TrackQuery, result: LyricResult): Long {
     return durationGap(query.durationMs, result.sourceDurationMs)
 }
 
-internal fun wordDurationAccepted(query: TrackQuery, result: LyricResult): Boolean {
+internal fun wordDurationAccepted(query: TrackQuery, result: LyricResult, maxSeconds: Long = 1L): Boolean {
     if (!WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)) return true
     val track = query.durationMs?.takeIf { it > 0L } ?: return true
     val candidate = result.sourceDurationMs?.takeIf { it > 0L } ?: return true
     // The search UI truncates both durations to seconds before displaying them.
-    return kotlin.math.abs(track / 1_000L - candidate / 1_000L) <= 1L
+    return kotlin.math.abs(track / 1_000L - candidate / 1_000L) <= maxSeconds
 }
 
-internal fun LyricResult.asLineOnly(): LyricResult = copy(
-    lyric = StructuredLyrics.toPlainLrc(StructuredLyrics.parseLrc(lyric)),
-    rawLyric = null, ttml = null, format = LyricFormats.LRC, ttmlConverted = false
-)
+internal fun displayedDurationGap(query: TrackQuery, result: LyricResult): Long? {
+    val track = query.durationMs?.takeIf { it > 0L } ?: return null
+    val candidate = result.sourceDurationMs?.takeIf { it > 0L } ?: return null
+    return kotlin.math.abs(track / 1_000L - candidate / 1_000L)
+}
 
 internal fun durationGap(trackMs: Long?, candidateMs: Long?): Long {
     val track = trackMs?.takeIf { it > 0L } ?: return Long.MAX_VALUE

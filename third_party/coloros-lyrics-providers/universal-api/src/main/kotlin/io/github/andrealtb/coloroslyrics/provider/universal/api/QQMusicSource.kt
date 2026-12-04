@@ -28,10 +28,15 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
     }
 
     override fun fetchLyrics(query: TrackQuery): LyricResult? {
+        var first: LyricResult? = null
+        fetchLyricsCandidates(query) { first = it; false }
+        return first
+    }
+
+    override fun fetchLyricsCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean) {
         val ranked = search(query)
-        if (ranked.isEmpty()) return null
+        if (ranked.isEmpty()) return
         var instrumental: LyricResult? = null
-        var mismatchedWord: LyricResult? = null
         val candidates = if (query.preferWordTimed) ranked.sortedBy { durationGap(query.durationMs, QqSearchResponseParser.durationMs(it)) } else ranked
         for (song in candidates) {
             val songMid = QqSearchResponseParser.mid(song)
@@ -49,14 +54,11 @@ class QQMusicSource(private val client: OkHttpClient) : LyricsSource {
                 if (instrumental == null) instrumental = result
                 continue
             }
-            if (query.preferWordTimed && !wordDurationAccepted(query, result)) {
-                if (mismatchedWord == null) mismatchedWord = result.asLineOnly()
-                continue
-            }
-            return result
+            if (query.preferWordTimed && !wordDurationAccepted(query, result, 3L)) continue
+            if (!onCandidate(result)) return
         }
         // A genuinely instrumental track still reports its nature to the caller.
-        return mismatchedWord ?: instrumental
+        instrumental?.let(onCandidate)
     }
 
     /** Scored candidates, best first, bounded by [PROBE_LIMIT]. */

@@ -166,6 +166,20 @@ class AiLyricsTranslatorTest {
     }
 
     @Test
+    fun distinguishesAlreadyTargetLanguageFromARealTranslation() {
+        val lines = AiLyricsTranslator.lines("[00:01]First")
+        val config = AiLyricsConfig("https://example.com/v1", "key", "model", "custom prompt")
+        assertFalse(AiLyricsTranslator.requestBody(config, "zh-CN", lines).has("response_format"))
+        assertTrue(config.systemPrompt.contains("只回复 no"))
+        assertEquals(AiLyricsTranslator.TranslationResult.AlreadyTargetLanguage,
+            AiLyricsTranslator.parseTranslation(lines, "  NO  "))
+        assertEquals(AiLyricsTranslator.TranslationResult.Translated("[00:01]no"),
+            AiLyricsTranslator.parseTranslation(lines, """{"translations":["no"]}"""))
+        assertEquals(AiLyricsTranslator.TranslationResult.Failed,
+            AiLyricsTranslator.parseTranslation(lines, "no, thank you"))
+    }
+
+    @Test
     fun scopesCacheToSongVersionLanguageAndEndpointWithoutKeyMaterial() {
         val config = AiLyricsConfig("https://example.com/v1/", "key-a", "model-a")
         val lines = AiLyricsTranslator.lines("[00:01]First")

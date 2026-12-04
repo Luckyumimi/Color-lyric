@@ -38,14 +38,26 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
     }
 
     override fun fetchLyrics(query: TrackQuery): LyricResult? {
+        var first: LyricResult? = null
+        fetchLyricsCandidates(query) { first = it; false }
+        return first
+    }
+
+    override fun fetchLyricsCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean) {
         if (AppleMusicAuthState.current.usable) {
-            fetchOfficial(query)?.let { return it }
+            if (!fetchOfficialCandidates(query, onCandidate)) return
         }
-        return fetchFree(query)
+        fetchFreeCandidates(query, onCandidate)
     }
 
     /** Better Lyrics, then paxsenix: the paths that need no Apple Music account. */
     private fun fetchFree(query: TrackQuery): LyricResult? {
+        var first: LyricResult? = null
+        fetchFreeCandidates(query) { first = it; false }
+        return first
+    }
+
+    private fun fetchFreeCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean): Boolean {
         val cacheKey = trackKey(query)
         val cached = appleIdCache[cacheKey]
         val matches = if (cached != null) {
@@ -53,12 +65,12 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
         } else {
             searchAppleTracks(query)
         }
-        if (matches.isEmpty()) return null
+        if (matches.isEmpty()) return true
         val ordered = if (query.preferWordTimed) matches.sortedBy { durationGap(query.durationMs, it.durationMs) } else matches
         fetchBetterLyrics(query, ordered.first())?.copy(sourceDurationMs = ordered.first().durationMs)?.let { result ->
-            if (!query.preferWordTimed || wordDurationAccepted(query, result)) {
+            if (!query.preferWordTimed || wordDurationAccepted(query, result, 3L)) {
                 appleIdCache[cacheKey] = ordered.first()
-                return result
+                if (!onCandidate(result)) return false
             }
         }
         var instrumental: LyricResult? = null
@@ -70,11 +82,12 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
                 if (instrumental == null) instrumental = result
                 continue
             }
-            if (query.preferWordTimed && !wordDurationAccepted(query, result)) continue
+            if (query.preferWordTimed && !wordDurationAccepted(query, result, 3L)) continue
             appleIdCache[cacheKey] = match
-            return result
+            if (!onCandidate(result)) return false
         }
-        return instrumental
+        instrumental?.let { if (!onCandidate(it)) return false }
+        return true
     }
 
     override fun searchCandidates(query: String): List<SearchCandidate> {
@@ -151,7 +164,7 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
      * Official catalogue path: search the account storefront, then read the song's own TTML.
      * A refused account token marks the credentials and lets the free path answer instead.
      */
-    private fun fetchOfficial(query: TrackQuery): LyricResult? {
+    private fun fetchOfficialCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean): Boolean {
         val songs = runCatching {
             official.search((query.title + " " + query.artist).trim(), 10, query.generation)
         }.getOrDefault(emptyList())
@@ -177,18 +190,18 @@ class AppleMusicLyricSource(private val client: OkHttpClient) : LyricsSource {
             keywordMode = "title+artist",
             durationPresent = query.durationMs != null && query.durationMs > 0L
         )
-        if (best < MATCH_THRESHOLD) return null
+        if (best < MATCH_THRESHOLD) return true
         val probeFloor = maxOf(MATCH_THRESHOLD, best - 0.15)
         val candidates = scored.filter { it.second >= probeFloor }
             .sortedWith(compareByDescending<Pair<AppleMusicOfficialClient.Song, Double>> { it.first.hasSyncedLyrics }.thenByDescending { it.second })
             .take(PROBE_LIMIT)
         for ((song, _) in candidates) {
             officialLyrics(song.id, query, song.hasSyncedLyrics)?.copy(sourceDurationMs = song.durationMs.takeIf { it > 0L })?.let {
-                if (!query.preferWordTimed || wordDurationAccepted(query, it)) return it
+                if ((!query.preferWordTimed || wordDurationAccepted(query, it, 3L)) && !onCandidate(it)) return false
             }
             if (!AppleMusicAuthState.current.usable) break
         }
-        return null
+        return true
     }
 
     /**

@@ -209,6 +209,7 @@ private fun HistoryStatusTag(status: String, source: String?, durationMs: Long) 
         "success" -> R.string.lyrics_history_success
         "applied" -> R.string.lyrics_history_applied
         "superseded" -> R.string.lyrics_history_superseded
+        "skipped" -> R.string.lyrics_history_skipped
         "miss" -> R.string.lyrics_hub_no_lyrics_tag
         else -> R.string.lyrics_history_failed
     }

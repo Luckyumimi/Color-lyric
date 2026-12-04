@@ -30,6 +30,7 @@ class LyricLookupPolicyTest {
         val entry = LyricResult("Song", "Artist", "[00:01]line", source = "universal/qq")
         assertEquals(CandidateLyricsResult.Unconfirmed, CandidateLyricsResult.classify("", null))
         assertEquals(CandidateLyricsResult.Unconfirmed, CandidateLyricsResult.classify("LRC", entry.copy(lyric = "")))
+        assertEquals(CandidateLyricsResult.NoLyrics, CandidateLyricsResult.classify("LRC", entry.copy(lyric = "First line\nSecond line\nThird line")))
         assertEquals(CandidateLyricsResult.NoLyrics, CandidateLyricsResult.classify("instrumental", null))
         assertEquals(CandidateLyricsResult.NoLyrics, CandidateLyricsResult.classify("LRC", entry.copy(lyric = "[00:01]Instrumental")))
         assertEquals(CandidateLyricsResult.Unconfirmed, CandidateLyricsResult.classify("LRC", entry.copy(lyric = "[00:01]written by Test")))
@@ -50,6 +51,19 @@ class LyricLookupPolicyTest {
         assertFalse(policy.copy(wordTiming = true).accepts(cached))
         assertFalse(policy.copy(ttmlFirst = true).accepts(cached))
         assertFalse(policy.accepts(json.put("source", "universal/kugou").toString()))
+    }
+
+    @Test
+    fun oldAutomaticLineCacheIsNotReplayedButRealWordTimingIsKept() {
+        val policy = UniversalCacheSourcePolicy.SearchPolicy(listOf(SourceId.QQ), true, false)
+        val json = JSONObject().put(UniversalCacheSourcePolicy.KIND_KEY, UniversalCacheSourcePolicy.NETWORK)
+            .put("source", "universal/qq")
+        policy.record(json)
+        json.put("colorLyricSearchPolicy", json.optString("colorLyricSearchPolicy").replaceFirst("4:", "2:"))
+        json.put("lyric", "[00:01]First")
+        assertFalse(policy.accepts(json.toString()))
+        json.put("rawLyric", "[00:01.000]<00:01.000>Fi<00:01.500>rst<00:02.000>")
+        assertTrue(policy.accepts(json.toString()))
     }
 
     @Test

@@ -423,11 +423,13 @@
     <string name="lyrics_history_more">さらに読み込む</string>
     <string name="lyrics_history_success">成功</string>
     <string name="lyrics_history_failed">失敗</string>
+    <string name="lyrics_history_skipped">翻訳不要</string>
     <string name="lyrics_history_applied">適用済み</string>
     <string name="lyrics_history_superseded">キャンセル</string>
     <string name="tuning_hdr_second_row">2行目の歌詞も含める</string>
     <string name="hdr_settings">HDR 設定</string>
     <string name="hdr_first_row">1行目の歌詞</string>
+    <string name="hdr_track_info">楽曲情報</string>
     <string name="hdr_second_row">2行目の歌詞・翻訳・読み方</string>
     <string name="hdr_background">背景</string>
     <string name="hdr_countdown">カウントダウンアニメーション</string>

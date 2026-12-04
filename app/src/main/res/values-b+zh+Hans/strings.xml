@@ -423,11 +423,13 @@
     <string name="lyrics_history_more">加载更多</string>
     <string name="lyrics_history_success">成功</string>
     <string name="lyrics_history_failed">失败</string>
+    <string name="lyrics_history_skipped">无需翻译</string>
     <string name="lyrics_history_applied">已采用</string>
     <string name="lyrics_history_superseded">已取消</string>
     <string name="tuning_hdr_second_row">包括第二排歌词</string>
     <string name="hdr_settings">HDR 设置</string>
     <string name="hdr_first_row">第一排歌词</string>
+    <string name="hdr_track_info">歌曲信息</string>
     <string name="hdr_second_row">第二排歌词、翻译和读音</string>
     <string name="hdr_background">背景</string>
     <string name="hdr_countdown">倒计时动画</string>

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,18 +46,43 @@ internal class LyricsSearchSession(
 
     private val work = scope.launch {
         try {
-            search { rows -> mutableProgress.update { it.copy(candidates = rows) } }
-            val candidates = progress.value.candidates
-            mutableProgress.update { it.copy(searching = false, searched = true, recognizing = candidates.isNotEmpty()) }
             coroutineScope {
-                candidates.forEach { row ->
+                val scheduled = mutableSetOf<Pair<String, String>>()
+                val pending = linkedMapOf<Pair<String, String>, SearchCandidate>()
+                val available = Channel<Unit>(Channel.UNLIMITED)
+                var inFlight = 0
+                repeat(4) {
                     launch {
-                        val result = try { inspect(row) }
-                        catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { CandidateLyricsResult.Unconfirmed }
-                        record(row, result)
+                        for (signal in available) {
+                            // Use the latest interleaved source order so a large early source
+                            // does not put every later source at the end of the queue.
+                            val row = progress.value.candidates.firstOrNull { it.inspectionKey() in pending }
+                                ?: pending.values.firstOrNull() ?: continue
+                            pending.remove(row.inspectionKey())
+                            inFlight++
+                            try {
+                                val result = try { inspect(row) }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { CandidateLyricsResult.Unconfirmed }
+                                record(row, result)
+                            } finally {
+                                inFlight--
+                                mutableProgress.update { it.copy(recognizing = pending.isNotEmpty() || inFlight > 0) }
+                            }
+                        }
                     }
                 }
+                search { rows ->
+                    mutableProgress.update { it.copy(candidates = rows) }
+                    rows.forEach { row ->
+                        if (!scheduled.add(row.inspectionKey())) return@forEach
+                        pending[row.inspectionKey()] = row
+                        available.trySend(Unit)
+                    }
+                    if (pending.isNotEmpty() || inFlight > 0) mutableProgress.update { it.copy(recognizing = true) }
+                }
+                mutableProgress.update { it.copy(searching = false, searched = true) }
+                available.close()
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

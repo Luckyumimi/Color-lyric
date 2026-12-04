@@ -29,7 +29,13 @@ internal class CommunityLyricsSource(
     }.toHttpUrl()
 
     override fun fetchLyrics(query: TrackQuery): LyricResult? {
-        if (query.title.isBlank() || query.artist.isBlank()) return null
+        var first: LyricResult? = null
+        fetchLyricsCandidates(query) { first = it; false }
+        return first
+    }
+
+    override fun fetchLyricsCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean) {
+        if (query.title.isBlank() || query.artist.isBlank()) return
         val term = listOf(query.title, query.artist).joinToString(" ")
         val rows = search(if (id == LyricsSourceAggregator.SourceId.AMLL) query.title else term)
         val candidates = rows.mapNotNull { row ->
@@ -52,13 +58,12 @@ internal class CommunityLyricsSource(
             val runnerUp = pool.getOrNull(1)
             if (runnerUp != null && best.score - runnerUp.score < 0.015 &&
                 (best.row.durationMs != runnerUp.row.durationMs ||
-                    normalized(best.row.album) != normalized(runnerUp.row.album))) return null
+                    normalized(best.row.album) != normalized(runnerUp.row.album))) return
             val result = fetchLyricByCandidate(best.row)?.copy(sourceDurationMs = best.row.durationMs.takeIf { it > 0L })
             if (result != null && (!best.unverified || fitsTrack(result, query.durationMs)) &&
-                (!query.preferWordTimed || wordDurationAccepted(query, result))) return result
+                (!query.preferWordTimed || wordDurationAccepted(query, result, 3L)) && !onCandidate(result)) return
             pool = pool.drop(1)
         }
-        return null
     }
 
     private class Ranked(val row: SearchCandidate, val score: Double, val unverified: Boolean)

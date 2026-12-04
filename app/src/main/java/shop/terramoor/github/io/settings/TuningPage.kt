@@ -478,6 +478,7 @@ internal fun HdrSettingsPage(modifier: Modifier, bottomClearance: Dp, state: Ter
                 val options = listOf(
                     Triple(R.string.hdr_first_row, CapsuleSettings.HDR_FIRST_ROW, settings.hdrFirstRow),
                     Triple(R.string.hdr_second_row, CapsuleSettings.HDR_SECOND_ROW, settings.hdrSecondRow),
+                    Triple(R.string.hdr_track_info, CapsuleSettings.HDR_TRACK_INFO, settings.hdrTrackInfo),
                     Triple(R.string.hdr_background, CapsuleSettings.HDR_BACKGROUND, settings.hdrBackground),
                     Triple(R.string.hdr_countdown, CapsuleSettings.HDR_COUNTDOWN, settings.hdrCountdown),
                 )

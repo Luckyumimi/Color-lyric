@@ -45,7 +45,9 @@ class LyricsSearchSessionTest {
                     } else CandidateLyricsResult.Found(LyricResult("Song", "Artist", "[00:01]line", source = "QQ", format = "QRC"))
                 })
             }
-            session.progress.first { it.candidates.size == 1 }
+            val early = session.progress.first { first.inspectionKey() in it.inspections }
+            assertTrue(early.searching)
+            assertTrue(first.inspectionKey() in early.wordTimed)
             assertSame(session, cache.open(song, refresh = false) { error("duplicate search") })
             finishSearch.complete(Unit)
             val partial = session.progress.first { first.inspectionKey() in it.inspections }

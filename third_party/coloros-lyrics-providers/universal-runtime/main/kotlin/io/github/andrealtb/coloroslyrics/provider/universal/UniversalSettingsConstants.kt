@@ -3,7 +3,7 @@ package io.github.andrealtb.coloroslyrics.provider.universal
 object UniversalSettingsConstants {
     const val TRANSLATION_ENABLED = true
     const val WORD_TIMING_ENABLED = true
-    const val CLOCK_LINE_FALLBACK_ENABLED = true
+    const val CLOCK_LINE_FALLBACK_ENABLED = false
     const val RAW_LYRIC_ENABLED = true
     const val DEBUG_ENABLED = false
 

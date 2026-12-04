@@ -2,6 +2,7 @@ package io.github.andrealtb.coloroslyrics.provider.universal
 
 import org.json.JSONObject
 import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricsSourceAggregator.SourceId
+import io.github.andrealtb.coloroslyrics.provider.universal.api.WordTimedLyricConverter
 
 /** Direct-player results must not masquerade as network results after changing modes. */
 internal object UniversalCacheSourcePolicy {
@@ -11,14 +12,18 @@ internal object UniversalCacheSourcePolicy {
     private const val POLICY_KEY = "colorLyricSearchPolicy"
 
     data class SearchPolicy(val sources: List<SourceId>, val wordTiming: Boolean, val ttmlFirst: Boolean) {
-        private val stamp = "2:$wordTiming:$ttmlFirst:${sources.joinToString(",") { it.name }}"
+        private val suffix = "$wordTiming:$ttmlFirst:${sources.joinToString(",") { it.name }}"
+        private val stamp = "4:$suffix"
 
         fun record(json: JSONObject) { json.put(POLICY_KEY, stamp) }
 
         fun accepts(raw: String): Boolean {
             if (!canUse(raw, directMode = false)) return false
             val json = JSONObject(raw)
-            if (json.optBoolean("noLyric") || json.optString(POLICY_KEY) != stamp) return false
+            val cachedStamp = json.optString(POLICY_KEY)
+            val safeOldWord = cachedStamp in setOf("2:$suffix", "3:$suffix") &&
+                WordTimedLyricConverter.hasRealWordTiming(json.optString("rawLyric"))
+            if (json.optBoolean("noLyric") || (cachedStamp != stamp && !safeOldWord)) return false
             val source = json.optString("source")
             return sources.any {
                 when (it) {

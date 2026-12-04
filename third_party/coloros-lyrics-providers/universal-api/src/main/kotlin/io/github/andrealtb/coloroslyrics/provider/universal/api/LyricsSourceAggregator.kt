@@ -122,8 +122,10 @@ class LyricsSourceAggregator(
         shouldContinue: () -> Boolean = { true },
         preferWordTimed: Boolean = false,
         onFirstLine: (LyricResult) -> Unit = {},
+        onBetterWord: (LyricResult) -> Unit = {},
+        referenceLineDurationMs: Long? = null,
     ): FetchReport = bounded {
-        val report = fetchInOrder(query, priority, shouldContinue, preferWordTimed, onFirstLine)
+        val report = fetchInOrder(query, priority, shouldContinue, preferWordTimed, onFirstLine, onBetterWord, referenceLineDurationMs)
         val result = report.result ?: return@bounded report
         if (!preferTtml || SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) return@bounded report
         report.copy(result = TtmlLyricWriter.withConvertedTtml(result))
@@ -135,6 +137,8 @@ class LyricsSourceAggregator(
         shouldContinue: () -> Boolean,
         preferWordTimed: Boolean,
         onFirstLine: (LyricResult) -> Unit,
+        onBetterWord: (LyricResult) -> Unit,
+        referenceLineDurationMs: Long?,
     ): FetchReport {
         val ordered = priority.distinct()
         if (ordered.isEmpty()) {
@@ -145,9 +149,18 @@ class LyricsSourceAggregator(
         val reasons = mutableListOf<String>()
         var instrumentalFallback: LyricResult? = null
         var lineFallback: LyricResult? = null
+        var closestLineGap: Long? = query.durationMs?.takeIf { it > 0L }?.let { track ->
+            referenceLineDurationMs?.takeIf { it > 0L }?.let { line ->
+                kotlin.math.abs(track / 1_000L - line / 1_000L)
+            }
+        }
         var bestWord: LyricResult? = null
         var bestWordGap = Long.MAX_VALUE
+        var relaxedWord: LyricResult? = null
+        var relaxedWordGap = Long.MAX_VALUE
         var firstPublished = false
+        var immediate: LyricResult? = null
+        var exactWord = false
 
         for (id in ordered) {
             if (!shouldContinue()) return FetchReport(null, false, reasons.size, "superseded")
@@ -156,9 +169,60 @@ class LyricsSourceAggregator(
             lookupBudget.get()?.beginSource(System.nanoTime())
             val started = System.currentTimeMillis()
             UniversalDiagnostics.sourceAttempt(id.name, query.generation, priorityText)
-            val attempt = runCatching { source(id).fetchLyrics(query.copy(preferWordTimed = preferWordTimed)) }
+            var sawUsable = false
+            val attempt = runCatching {
+                source(id).fetchLyricsCandidates(query.copy(preferWordTimed = preferWordTimed)) candidate@ { result ->
+                    if (!shouldContinue()) return@candidate false
+                    if (StructuredLyrics.parseLrc(result.lyric).isEmpty()) return@candidate true
+                    sawUsable = true
+                    if (SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)) {
+                        if (instrumentalFallback == null) instrumentalFallback = result
+                        return@candidate true
+                    }
+                    val wordTimed = WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)
+                    if (!preferWordTimed) {
+                        immediate = result
+                        return@candidate false
+                    }
+                    if (!wordTimed) {
+                        val displayedGap = displayedDurationGap(query, result)
+                        if (displayedGap != null && (closestLineGap == null || displayedGap < closestLineGap!!)) {
+                            closestLineGap = displayedGap
+                        }
+                        if (lineFallback == null) {
+                            lineFallback = result
+                            if (!firstPublished) {
+                                onFirstLine(result)
+                                firstPublished = true
+                            }
+                        }
+                        return@candidate true
+                    }
+                    if (!wordDurationAccepted(query, result)) {
+                        val displayedGap = displayedDurationGap(query, result)
+                        val gap = wordDurationGap(query, result)
+                        if (displayedGap != null && displayedGap in 2L..3L && gap < relaxedWordGap) {
+                            relaxedWord = result
+                            relaxedWordGap = gap
+                        }
+                        return@candidate true
+                    }
+                    val gap = wordDurationGap(query, result)
+                    if (bestWord == null || gap < bestWordGap) {
+                        bestWord = result
+                        bestWordGap = gap
+                        if (!firstPublished) {
+                            onFirstLine(result)
+                            firstPublished = true
+                        } else {
+                            onBetterWord(result)
+                        }
+                    }
+                    exactWord = gap == 0L
+                    !exactWord
+                }
+            }
             val elapsed = System.currentTimeMillis() - started
-            val result = attempt.getOrNull()
             if (attempt.isFailure) {
                 transientFailure = true
                 val exceptionName = attempt.exceptionOrNull()?.javaClass?.simpleName ?: "Unknown"
@@ -166,64 +230,24 @@ class LyricsSourceAggregator(
                 reasons += id.name + ":exception:" + exceptionName
                 continue
             }
-            if (result == null || StructuredLyrics.parseLrc(result.lyric).isEmpty()) {
+            if (!shouldContinue()) return FetchReport(null, false, reasons.size, "superseded")
+            if (!sawUsable) {
                 UniversalDiagnostics.sourceEmpty(id.name, query.generation, elapsed, "blankOrUnmatched")
                 reasons += id.name + ":empty"
                 continue
             }
-
-            val instrumental = SongMatchScorer.isInstrumentalOrCreditsOnly(result.lyric)
-            if (instrumental) {
-                reasons += id.name + ":instrumental"
-                if (instrumentalFallback == null) instrumentalFallback = result
-                continue
-            }
-
-            val wordTimed = WordTimedLyricConverter.hasRealWordTiming(result.rawLyric ?: result.lyric)
-            if (preferWordTimed && wordTimed) {
-                if (!wordDurationAccepted(query, result)) {
-                    reasons += id.name + ":wordDurationMismatch"
-                    if (lineFallback == null) {
-                        lineFallback = result.asLineOnly()
-                        if (!firstPublished) {
-                            onFirstLine(lineFallback)
-                            firstPublished = true
-                        }
-                    }
-                    continue
-                }
-                val gap = wordDurationGap(query, result)
-                if (!firstPublished) {
-                    onFirstLine(result)
-                    firstPublished = true
-                }
-                if (bestWord == null || gap < bestWordGap) {
-                    bestWord = result
-                    bestWordGap = gap
-                }
-                if (gap == 0L) break
-                continue
-            }
-            if (preferWordTimed && !wordTimed) {
-                if (lineFallback == null) {
-                    lineFallback = result
-                    if (!firstPublished) {
-                        onFirstLine(result)
-                        firstPublished = true
-                    }
-                }
-                continue
-            }
-            return FetchReport(
-                result = result,
-                transientFailure = false,
-                attemptCount = reasons.size + 1,
-                reason = "hit:" + id.name + if (wordTimed) ":wordTimed" else ":line"
-            )
+            immediate?.let { return FetchReport(it, false, reasons.size + 1, "hit:" + id.name) }
+            if (exactWord) break
         }
 
         bestWord?.let {
             return FetchReport(it, transientFailure, reasons.size, "bestWordTimed")
+        }
+        relaxedWord?.let {
+            val wordGap = displayedDurationGap(query, it)
+            if (wordGap != null && closestLineGap != null && wordGap <= closestLineGap!!) {
+                return FetchReport(it, transientFailure, reasons.size, "relaxedWordTimed")
+            }
         }
         lineFallback?.let {
             return FetchReport(it, transientFailure, reasons.size, "lineFallback")

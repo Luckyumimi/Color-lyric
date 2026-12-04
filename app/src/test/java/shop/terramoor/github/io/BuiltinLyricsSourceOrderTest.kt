@@ -60,6 +60,79 @@ class BuiltinLyricsSourceOrderTest {
     }
 
     @Test
+    fun publishesEachCloserWordTimedResultBeforeContinuingSearch() {
+        val calls = mutableListOf<String>()
+        val line = LyricResult("Song", "Artist", "[00:01]First\n[00:03]Second", source = "line")
+        val words = "[00:01.000]<00:01.000>Fi<00:01.500>rst<00:02.000>\n[00:03.000]Second"
+        val firstWord = line.copy(source = "first", rawLyric = words, sourceDurationMs = 180_800)
+        val closerWord = firstWord.copy(source = "closer", sourceDurationMs = 180_200)
+        val aggregator = LyricsSourceAggregator(
+            qqSource = Source("qq", line, calls),
+            netEaseSource = Source("netease", firstWord, calls),
+            kugouSource = Source("kugou", closerWord, calls),
+            appleMusicSource = Source("apple", null, calls),
+        )
+        val published = mutableListOf<String>()
+        val report = aggregator.fetchFirst(TrackQuery("Song", "Artist", durationMs = 180_000),
+            listOf(LyricsSourceAggregator.SourceId.QQ, LyricsSourceAggregator.SourceId.NETEASE,
+                LyricsSourceAggregator.SourceId.KUGOU, LyricsSourceAggregator.SourceId.APPLE_MUSIC),
+            preferWordTimed = true,
+            onFirstLine = { published += "${it.source}:${calls.size}" },
+            onBetterWord = { published += "${it.source}:${calls.size}" },
+        )
+        assertEquals(listOf("line:1", "first:2", "closer:3"), published)
+        assertEquals("closer", report.result?.source)
+    }
+
+    @Test
+    fun durationMismatchNeverTurnsWordTimedLyricsIntoALineFallback() {
+        val calls = mutableListOf<String>()
+        val line = LyricResult("Song", "Artist", "[00:01]First\n[00:03]Second", source = "genuine-line")
+        val mismatch = line.copy(source = "word-mismatch", sourceDurationMs = 183_000,
+            rawLyric = "[00:01.000]<00:01.000>Fi<00:01.500>rst<00:02.000>")
+        val aggregator = LyricsSourceAggregator(
+            qqSource = Source("qq", mismatch, calls), netEaseSource = Source("netease", line, calls),
+            kugouSource = Source("kugou", null, calls), appleMusicSource = Source("apple", null, calls),
+        )
+        val published = mutableListOf<String>()
+        val query = TrackQuery("Song", "Artist", durationMs = 180_000)
+        val both = aggregator.fetchFirst(query, listOf(LyricsSourceAggregator.SourceId.QQ,
+            LyricsSourceAggregator.SourceId.NETEASE), preferWordTimed = true,
+            onFirstLine = { published += it.source })
+        assertEquals("genuine-line", both.result?.source)
+        assertEquals(listOf("genuine-line"), published)
+        published.clear()
+        val onlyMismatch = aggregator.fetchFirst(query, listOf(LyricsSourceAggregator.SourceId.QQ),
+            preferWordTimed = true, onFirstLine = { published += it.source })
+        assertNull(onlyMismatch.result)
+        assertEquals(emptyList<String>(), published)
+    }
+
+    @Test
+    fun relaxedWordTimingRequiresAComparableLineAndLosesToStrictWordTiming() {
+        val calls = mutableListOf<String>()
+        val line = LyricResult("Song", "Artist", "[00:01]First\n[00:03]Second",
+            source = "line", sourceDurationMs = 183_000)
+        val word = line.copy(source = "word", sourceDurationMs = 182_000,
+            rawLyric = "[00:01.000]<00:01.000>Fi<00:01.500>rst<00:02.000>")
+        val strict = word.copy(source = "strict", sourceDurationMs = 181_000)
+        fun lookup(lineResult: LyricResult?, strictResult: LyricResult? = null): LyricResult? {
+            val aggregator = LyricsSourceAggregator(
+                qqSource = Source("qq", word, calls), netEaseSource = Source("netease", lineResult, calls),
+                kugouSource = Source("kugou", strictResult, calls), appleMusicSource = Source("apple", null, calls),
+            )
+            return aggregator.fetchFirst(TrackQuery("Song", "Artist", durationMs = 180_000),
+                listOf(LyricsSourceAggregator.SourceId.QQ, LyricsSourceAggregator.SourceId.NETEASE,
+                    LyricsSourceAggregator.SourceId.KUGOU), preferWordTimed = true).result
+        }
+        assertEquals("word", lookup(line)?.source)
+        assertEquals("line", lookup(line.copy(sourceDurationMs = 181_000))?.source)
+        assertEquals("line", lookup(line.copy(sourceDurationMs = null))?.source)
+        assertNull(lookup(null))
+        assertEquals("strict", lookup(line, strict)?.source)
+    }
+
+    @Test
     fun automaticSearchMatchesNeteaseUsingTitleAlbumAndDuration() {
         val calls = mutableListOf<String>()
         val client = OkHttpClient.Builder().addInterceptor { chain ->

@@ -151,7 +151,7 @@ internal class CapsuleLabels(
         displayTrackIdentity = trackIdentity
         displaySettings = settings
         val hdrRatio = if (settings.hdrLyricHighlight &&
-            (settings.hdrFirstRow || settings.hdrSecondRow || settings.hdrBackground || settings.hdrCountdown)) {
+            (settings.hdrFirstRow || settings.hdrSecondRow || settings.hdrTrackInfo || settings.hdrBackground || settings.hdrCountdown)) {
             settings[CapsuleTuning.HDR_LYRIC_BRIGHTNESS] / 100f
         } else 1f
         hdrWindow.setRequestedRatio(hdrRatio)

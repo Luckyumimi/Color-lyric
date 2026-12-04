@@ -18,7 +18,7 @@ internal class LrclibSource(private val client: OkHttpClient) : LyricsSource {
             if (lyric.lyric.isBlank()) return@mapIndexedNotNull null
             val score = SongMatchScorer.calculate(query.title, query.artist, query.durationMs,
                 song.title, song.artist, song.durationMs.takeIf { it > 0 }, rank)
-            (score to lyric).takeIf { score >= 0.65 }
+            (score to lyric.copy(sourceDurationMs = song.durationMs.takeIf { it > 0L })).takeIf { score >= 0.65 }
         }.maxByOrNull { it.first }?.second
     }
 

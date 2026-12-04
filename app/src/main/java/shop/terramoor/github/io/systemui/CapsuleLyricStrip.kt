@@ -56,6 +56,7 @@ internal class CapsuleLyricStrip(
     private var trueFullScreen = false
     private var hdrSecondRow = false
     private var hdrFirstRow = true
+    private var hdrTrackInfo = false
     private var hdrCountdown = false
     private val cameraMask = CameraLyricMask()
     private val introDots = CapsuleIntroDots()
@@ -75,6 +76,7 @@ internal class CapsuleLyricStrip(
         trueFullScreen = settings.trueFullScreen
         hdrSecondRow = settings.hdrSecondRow
         hdrFirstRow = settings.hdrFirstRow
+        hdrTrackInfo = settings.hdrTrackInfo
         hdrCountdown = settings.hdrCountdown
         avoidCameraWords = settings.cameraWordAvoidance && !trueFullScreen
         introColor = ink.first
@@ -140,8 +142,26 @@ internal class CapsuleLyricStrip(
             val save = canvas.save()
             try {
                 if (!canvas.clipRect(left, top, right, bottom)) return null
-                val infoDelay = if (countdown.isIntro) drawIntroTrack(canvas, left, top, infoRight, bottom,
-                    main, second, elapsed, duration, alpha, textureArea, offsetY) else null
+                val infoDelay = if (countdown.isIntro) {
+                    val mainRatio = main.hdrRatio
+                    val secondRatio = second.hdrRatio
+                    val mainAllInk = main.hdrAllInk
+                    val secondAllInk = second.hdrAllInk
+                    try {
+                        val infoRatio = if (hdrTrackInfo && canvas.isHardwareAccelerated) hdrRatio else 1f
+                        main.hdrRatio = infoRatio
+                        second.hdrRatio = infoRatio
+                        main.hdrAllInk = hdrTrackInfo
+                        second.hdrAllInk = hdrTrackInfo
+                        drawIntroTrack(canvas, left, top, infoRight, bottom,
+                            main, second, elapsed, duration, alpha, textureArea, offsetY)
+                    } finally {
+                        main.hdrRatio = mainRatio
+                        second.hdrRatio = secondRatio
+                        main.hdrAllInk = mainAllInk
+                        second.hdrAllInk = secondAllInk
+                    }
+                } else null
                 return introDots.draw(canvas, dotsLeft, top, right, bottom, density,
                     elapsed, duration, countdown.isIntro, introColor, alpha * introOpacity, offsetY,
                     if (hdrCountdown) hdrRatio else 1f) ?: infoDelay
@@ -158,12 +178,19 @@ internal class CapsuleLyricStrip(
         val incomingY = travel * (1f - easing)
         val incomingOpacity = opacity * if (crossfade) easing else 1f
         val countdown = current.countdown
-        val useHdr = hdrRatio > 1f && canvas.isHardwareAccelerated && current.supportsHdrHighlight()
-        firstRow.hdrRatio = if (useHdr && hdrFirstRow) hdrRatio else 1f
-        secondRow.hdrRatio = if (useHdr && hdrSecondRow) hdrRatio else 1f
-        priorFirstRow.hdrRatio = firstRow.hdrRatio
-        priorSecondRow.hdrRatio = secondRow.hdrRatio
-        firstRow.hdrAllInk = hdrFirstRow && current.rows.translationRow == TranslationRow.FIRST
+        val useHdr = hdrRatio > 1f && canvas.isHardwareAccelerated
+        val lyricHdr = useHdr && current.supportsHdrHighlight()
+        val trackHdr = useHdr && current.isTrackInfo && hdrTrackInfo
+        val priorTrackHdr = useHdr && current.priorTrackProgress != null && hdrTrackInfo
+        firstRow.hdrRatio = if (trackHdr || lyricHdr && hdrFirstRow) hdrRatio else 1f
+        secondRow.hdrRatio = if (trackHdr || lyricHdr && hdrSecondRow) hdrRatio else 1f
+        priorFirstRow.hdrRatio = if (current.priorTrackProgress != null) {
+            if (priorTrackHdr) hdrRatio else 1f
+        } else if (useHdr && hdrFirstRow) hdrRatio else 1f
+        priorSecondRow.hdrRatio = if (current.priorTrackProgress != null) {
+            if (priorTrackHdr) hdrRatio else 1f
+        } else if (useHdr && hdrSecondRow) hdrRatio else 1f
+        firstRow.hdrAllInk = trackHdr || hdrFirstRow && current.rows.translationRow == TranslationRow.FIRST
         if (countdown != null) {
             if (position >= countdown.endMs) return null
             if (phase >= 1f) return drawCountdown(countdown, firstRow, secondRow, position, 0f, opacity)
@@ -190,9 +217,9 @@ internal class CapsuleLyricStrip(
                 ?: TrackTitleMarquee.sample(position, overflow, inset)
         } else null
         val secondIsStatic = current.isTrackInfo || current.rows.nextLyricStartMs != null
-        secondRow.hdrAllInk = hdrSecondRow && secondIsStatic
-        priorFirstRow.hdrAllInk = hdrFirstRow && current.priorRows?.translationRow == TranslationRow.FIRST
-        priorSecondRow.hdrAllInk = hdrSecondRow && (current.priorRows?.nextLyricStartMs != null || current.priorTrackProgress != null)
+        secondRow.hdrAllInk = trackHdr || hdrSecondRow && secondIsStatic
+        priorFirstRow.hdrAllInk = priorTrackHdr || hdrFirstRow && current.priorRows?.translationRow == TranslationRow.FIRST
+        priorSecondRow.hdrAllInk = priorTrackHdr || hdrSecondRow && current.priorRows?.nextLyricStartMs != null
         val priorPreviewIsStatic = current.priorRows?.nextLyricStartMs != null || current.priorTrackProgress != null
         firstRow.sampleWords(position)
         secondRow.sampleWords(if (secondIsStatic) Long.MIN_VALUE else position)

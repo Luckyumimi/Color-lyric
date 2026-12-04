@@ -25,6 +25,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -412,6 +415,7 @@ private fun SettingsPage(
     val pager = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
     val pageState = rememberSaveableStateHolder()
+    val tuningPageState = rememberSaveableStateHolder()
     val currentTab = tabs.getOrElse(pager.currentPage) { SettingsTab.HOME }
     val restartReminderVisible by app.restartReminder.visible.collectAsState()
     var showRestartConfirmation by remember { mutableStateOf(false) }
@@ -476,12 +480,12 @@ private fun SettingsPage(
     val lyricsBehaviors = LyricsSection.entries.map { section ->
         androidx.compose.runtime.key(section) { COUIScrollBehavior() }
     }
+    val hdrBehavior = COUIScrollBehavior()
     // Each animated page owns its bar and content insets for the entire transition.
-    val routeFrame: @Composable (SettingsTab, LyricsSection?, @Composable () -> Unit) -> Unit = { tab, section, content ->
+    val routeFrame: @Composable (SettingsTab, LyricsSection?, Boolean, @Composable () -> Unit) -> Unit = { tab, section, inHdrDetail, content ->
         val inLyricsDetail = section != null && section != LyricsSection.HOME
         val inCache = section?.isCacheList == true
-        val barBehavior = if (section == null) barBehaviors[tab.ordinal] else lyricsBehaviors[section.ordinal]
-        val inHdrDetail = tab == SettingsTab.TUNING && hdrPage
+        val barBehavior = if (inHdrDetail) hdrBehavior else if (section == null) barBehaviors[tab.ordinal] else lyricsBehaviors[section.ordinal]
         val barTitle = section?.titleRes ?: if (inHdrDetail) R.string.hdr_settings else if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
         val pageBackdrop = rememberPageBackdrop()
         val pageMaterial = rememberMaterialBackdropProvider(pageBackdrop)
@@ -586,26 +590,39 @@ private fun SettingsPage(
                         val tab = tabs[page]
                         pageState.SaveableStateProvider(tab.name) {
                             when (tab) {
-                                SettingsTab.HOME -> routeFrame(tab, null) { HomePage(
+                                SettingsTab.HOME -> routeFrame(tab, null, false) { HomePage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app,
                                     installedSinceBoot, firstInstall, restartReminderVisible,
                                     hookEvidenceSince, currentTab == tab,
                                     updateResult, checkForUpdates, openReleases,
                                     simulateColorOs16,
                                 ) }
-                                SettingsTab.TUNING -> routeFrame(tab, null) {
-                                    if (hdrPage) HdrSettingsPage(Modifier.fillMaxSize(), bottomClearance, state, app)
-                                    else TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
-                                        translationHelpHidden, onHideTranslationHelp, customFontBusy,
-                                        onChooseCustomFont, onClearCustomFont, { hdrPage = true })
+                                SettingsTab.TUNING -> AnimatedContent(
+                                    targetState = hdrPage,
+                                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                                    transitionSpec = {
+                                        val direction = if (targetState) 1 else -1
+                                        (slideInHorizontally(tween(280)) { direction * it } togetherWith
+                                            slideOutHorizontally(tween(280)) { -direction * it }).using(null)
+                                    },
+                                    label = "hdrSettingsNavigation",
+                                ) { inHdrDetail ->
+                                    tuningPageState.SaveableStateProvider(if (inHdrDetail) "hdr" else "tuning") {
+                                        routeFrame(tab, null, inHdrDetail) {
+                                            if (inHdrDetail) HdrSettingsPage(Modifier.fillMaxSize(), bottomClearance, state, app)
+                                            else TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
+                                                translationHelpHidden, onHideTranslationHelp, customFontBusy,
+                                                onChooseCustomFont, onClearCustomFont, { hdrPage = true })
+                                        }
+                                    }
                                 }
                                 SettingsTab.SETTINGS -> BuiltinLyricsPage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab, lyricSection, lyricStack.size, ::openLyricSection,
                                     ::closeLyricSection, clearLyricCachePrompt, { clearLyricCachePrompt = false },
                                     cacheQuery.takeIf { cacheSearching }.orEmpty(), cacheSearchState,
-                                    pageFrame = { section, content -> routeFrame(tab, section, content) },
+                                    pageFrame = { section, content -> routeFrame(tab, section, false, content) },
                                 )
-                                SettingsTab.ABOUT -> routeFrame(tab, null) { AboutPage(
+                                SettingsTab.ABOUT -> routeFrame(tab, null, false) { AboutPage(
                                     Modifier.fillMaxSize(), bottomClearance, version, canUseBackup, onExport, onImport,
                                     openWeb, {
                                         copySupportGroup()
