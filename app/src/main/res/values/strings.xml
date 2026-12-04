@@ -209,6 +209,12 @@
     <string name="section_capsule_elements">Capsule elements</string>
     <string name="show_cover">Show cover art</string>
     <string name="show_waveform">Show audio bars</string>
+    <string name="border_progress" tools:ignore="MissingTranslation">Border playback progress</string>
+    <string name="border_progress_start" tools:ignore="MissingTranslation">Progress start</string>
+    <string name="border_progress_start_top" tools:ignore="MissingTranslation">Top center</string>
+    <string name="border_progress_start_left" tools:ignore="MissingTranslation">Left center</string>
+    <string name="border_progress_brightness" tools:ignore="MissingTranslation">Progress brightness</string>
+    <string name="light_background_border" tools:ignore="MissingTranslation">Show native border on light backgrounds</string>
     <string name="section_lyric_behavior">Lyric behavior</string>
     <string name="lyric_word_search_summary">Automatically searches available sources for word-timed lyrics.</string>
     <string name="lyric_word_highlight">Word-by-word lyrics</string>
@@ -232,6 +238,7 @@
     <string name="no_lyrics_empty">Hide text</string>
     <string name="no_lyrics_track">Show title and artist</string>
     <string name="pause_behavior">When music is paused</string>
+    <string name="pause_track_info_scroll" tools:ignore="MissingTranslation">Stop text scrolling while paused</string>
     <string name="pause_keep_current">Keep current style</string>
     <string name="pause_restore_native">Restore default</string>
     <string name="section_reset">Defaults</string>
@@ -379,6 +386,7 @@
     <string name="tuning_true_full_screen_summary" tools:ignore="MissingTranslation">Draw lyrics across the front camera area on displays with an under-display camera.</string>
     <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Front camera edge fade</string>
     <string name="tuning_playback" tools:ignore="MissingTranslation">Playback display</string>
+    <string name="tuning_playback_progress" tools:ignore="MissingTranslation">Playback progress</string>
     <string name="tuning_restore_style" tools:ignore="MissingTranslation">Restore default styling</string>
     <string name="about_description" tools:ignore="MissingTranslation">Live Alert lyrics for ColorOS</string>
     <string name="about_contributors" tools:ignore="MissingTranslation">Contributors</string>
@@ -434,6 +442,7 @@
     <string name="hdr_second_row">Second row: lyrics, translation and pronunciation</string>
     <string name="hdr_background">Background</string>
     <string name="hdr_countdown">Countdown animation</string>
+    <string name="border_progress_hdr" tools:ignore="MissingTranslation">Progress border</string>
     <string name="qq_music_name" tools:ignore="MissingTranslation">QQ Music</string>
     <string name="qq_music_login" tools:ignore="MissingTranslation">QQ Music sign-in</string>
     <string name="qq_music_login_hint" tools:ignore="MissingTranslation">Sign in on the QQ Music website. You’ll return here automatically.</string>

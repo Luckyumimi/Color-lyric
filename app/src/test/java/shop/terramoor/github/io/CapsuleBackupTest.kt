@@ -17,6 +17,51 @@ import shop.terramoor.github.io.settings.SecondRowContent
 import shop.terramoor.github.io.settings.parseNativeMediaPackageInput
 
 class CapsuleBackupTest {
+    @Test fun borderSwitchesRestoreIndependentlyAndOldBackupsDisableBoth() {
+        val lightOnly = CapsuleBackup.decode(CapsuleBackup.encode(
+            CapsuleSettings(lightBackgroundBorder = true),
+        ).byteInputStream())
+        assertTrue(lightOnly.lightBackgroundBorder)
+        assertFalse(lightOnly.borderProgress)
+        assertFalse(lightOnly.borderProgressHdr)
+
+        val hdrOnly = CapsuleBackup.decode(CapsuleBackup.encode(
+            CapsuleSettings(borderProgressHdr = true),
+        ).byteInputStream())
+        assertTrue(hdrOnly.borderProgressHdr)
+        assertFalse(hdrOnly.borderProgress)
+        assertFalse(hdrOnly.hdrLyricHighlight)
+
+        val progressOnly = CapsuleBackup.decode(CapsuleBackup.encode(
+            CapsuleSettings(borderProgress = true),
+        ).byteInputStream())
+        assertTrue(progressOnly.borderProgress)
+        assertFalse(progressOnly.lightBackgroundBorder)
+
+        val old = JSONObject(CapsuleBackup.encode(CapsuleSettings(borderProgress = true, lightBackgroundBorder = true)))
+        old.getJSONObject("settings").remove(CapsuleSettings.BORDER_PROGRESS)
+        old.getJSONObject("settings").remove(CapsuleSettings.BORDER_PROGRESS_HDR)
+        old.getJSONObject("settings").remove(CapsuleSettings.LIGHT_BACKGROUND_BORDER)
+        val restored = CapsuleBackup.decode(old.toString().byteInputStream())
+        assertFalse(restored.borderProgress)
+        assertFalse(restored.borderProgressHdr)
+        assertFalse(restored.lightBackgroundBorder)
+    }
+
+    @Test fun oldBackupRestoresUpstreamAndBranchDefaults() {
+        val original = CapsuleSettings(hdrTrackInfo = true, borderProgress = true)
+        val backup = JSONObject(CapsuleBackup.encode(original))
+        val data = backup.getJSONObject("settings")
+        data.remove(CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS.key)
+        data.remove(CapsuleSettings.BORDER_PROGRESS_START)
+        val restored = CapsuleBackup.decode(backup.toString().byteInputStream())
+        assertTrue(restored.hdrTrackInfo)
+        assertTrue(restored.borderProgress)
+        assertEquals(CapsuleSettings().borderProgressStart, restored.borderProgressStart)
+        assertEquals(CapsuleSettings()[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS],
+            restored[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS])
+    }
+
     @Test fun lyricTimingAndLiftSurviveBackupAndOldBackupsUseDefaults() {
         val option = CapsuleTuning.LYRIC_DELAY
         val settings = CapsuleSettings(wordLift = false).withTuning(mapOf(option to -1200))
@@ -192,7 +237,7 @@ class CapsuleBackupTest {
         assertEquals(PauseBehavior.KEEP_CURRENT, restored.pauseBehavior)
     }
 
-    @Test fun v17RoundTripPreservesTintPauseBehaviorAndInactiveSettings() {
+    @Test fun v20RoundTripPreservesTintPauseBehaviorAndInactiveSettings() {
         val expected = CapsuleSettings(
             doubleLine = false,
             secondRowContent = SecondRowContent.LYRIC,
@@ -216,7 +261,7 @@ class CapsuleBackupTest {
         })
         val encoded = CapsuleBackup.encode(expected)
         val root = JSONObject(encoded)
-        assertEquals(17, root.getInt("version"))
+        assertEquals(20, root.getInt("version"))
         val data = root.getJSONObject("settings")
         assertFalse(data.getBoolean(CapsuleSettings.LYRIC_TINT_ENABLED))
         assertFalse(data.getBoolean(CapsuleSettings.COS16_AOD_LYRICS))

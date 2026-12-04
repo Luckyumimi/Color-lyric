@@ -6,7 +6,7 @@ import java.io.InputStream
 
 internal object CapsuleBackup {
     private const val FORMAT = "terramoor.settings"
-    private const val VERSION = 17
+    private const val VERSION = 20
     private const val MAX_BYTES = 16 * 1024
     const val TRANSLATION_HELP_HIDDEN = "translation_help_hidden"
 
@@ -33,6 +33,10 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.LYRIC_TINT_MODE, settings.lyricTintMode.name)
             .put(CapsuleSettings.SHOW_COVER, settings.showCover)
             .put(CapsuleSettings.SHOW_WAVEFORM, settings.showWaveform)
+            .put(CapsuleSettings.BORDER_PROGRESS, settings.borderProgress)
+            .put(CapsuleSettings.BORDER_PROGRESS_START, settings.borderProgressStart.name)
+            .put(CapsuleSettings.BORDER_PROGRESS_HDR, settings.borderProgressHdr)
+            .put(CapsuleSettings.LIGHT_BACKGROUND_BORDER, settings.lightBackgroundBorder)
             .put(CapsuleSettings.LYRIC_ALIGNMENT, settings.lyricAlignment.name)
             .put(CapsuleSettings.CAMERA_FADE, settings.cameraFade)
             .put(CapsuleSettings.TRUE_FULL_SCREEN, settings.trueFullScreen)
@@ -45,6 +49,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.MOTION, settings.motion.name)
             .put(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
             .put(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
+            .put(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, settings.pauseTrackInfoScroll)
             .put(CapsuleSettings.COS16_AOD_LYRICS, settings.cos16AodLyrics)
             .put(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST, settings.cos16AodUnlockWhitelist)
         CapsuleTuning.entries.forEach { data.put(it.key, settings[it]) }
@@ -72,7 +77,10 @@ internal object CapsuleBackup {
             if (version < option.since) return@associateWith option.default
             if (version < 3 && option == CapsuleTuning.ISLAND_WIDTH) return@associateWith 202 // Historical width for backups before v3.
             // Older v17 backups and settings broadcasts do not contain the HDR slider.
-            if (option in setOf(CapsuleTuning.HDR_LYRIC_BRIGHTNESS, CapsuleTuning.LYRIC_DELAY) && !data.has(option.key)) return@associateWith option.default
+            if (!data.has(option.key) && (option == CapsuleTuning.HDR_LYRIC_BRIGHTNESS ||
+                    option == CapsuleTuning.LYRIC_DELAY || option == CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS)) {
+                return@associateWith option.default
+            }
             if (option == CapsuleTuning.LYRIC_DELAY) return@associateWith option.normalize(data.getInt(option.key))
             // Backups created before the blur limit was lowered may contain values up to 24.
             if (option == CapsuleTuning.BLUR) {
@@ -112,6 +120,12 @@ internal object CapsuleBackup {
                 else LyricTintMode.fromStored(storedTintMode) ?: error("Invalid lyric tint mode"),
             showCover = if (version < 5) true else flag(CapsuleSettings.SHOW_COVER),
             showWaveform = if (version < 5) true else flag(CapsuleSettings.SHOW_WAVEFORM),
+            borderProgress = data.opt(CapsuleSettings.BORDER_PROGRESS) as? Boolean ?: false,
+            borderProgressStart = if (data.has(CapsuleSettings.BORDER_PROGRESS_START)) {
+                BorderProgressStart.valueOf(data.getString(CapsuleSettings.BORDER_PROGRESS_START))
+            } else BorderProgressStart.TOP_CENTER,
+            borderProgressHdr = data.opt(CapsuleSettings.BORDER_PROGRESS_HDR) as? Boolean ?: false,
+            lightBackgroundBorder = data.opt(CapsuleSettings.LIGHT_BACKGROUND_BORDER) as? Boolean ?: false,
             lyricAlignment = if (version < 3) LyricAlignment.CENTER
             else LyricAlignment.valueOf(data.getString(CapsuleSettings.LYRIC_ALIGNMENT)),
             cameraFade = flag(CapsuleSettings.CAMERA_FADE),
@@ -126,6 +140,7 @@ internal object CapsuleBackup {
             noLyricsMode = NoLyricsMode.valueOf(data.getString(CapsuleSettings.NO_LYRICS)),
             pauseBehavior = if (version >= 14) PauseBehavior.valueOf(data.getString(CapsuleSettings.PAUSE_BEHAVIOR))
             else lyrics.pauseBehavior,
+            pauseTrackInfoScroll = data.opt(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL) as? Boolean ?: false,
             cos16AodLyrics = if (version >= 17) flag(CapsuleSettings.COS16_AOD_LYRICS) else true,
             cos16AodUnlockWhitelist = if (version >= 17) flag(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST) else true,
             tuning = tuning,
@@ -163,6 +178,10 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putString(CapsuleSettings.LYRIC_TINT_MODE, settings.lyricTintMode.name)
     putBoolean(CapsuleSettings.SHOW_COVER, settings.showCover)
     putBoolean(CapsuleSettings.SHOW_WAVEFORM, settings.showWaveform)
+    putBoolean(CapsuleSettings.BORDER_PROGRESS, settings.borderProgress)
+    putString(CapsuleSettings.BORDER_PROGRESS_START, settings.borderProgressStart.name)
+    putBoolean(CapsuleSettings.BORDER_PROGRESS_HDR, settings.borderProgressHdr)
+    putBoolean(CapsuleSettings.LIGHT_BACKGROUND_BORDER, settings.lightBackgroundBorder)
     remove("camera_shape") // Retired in version 4.
     remove("camera_fade_radius")
     remove("single_line_switch_mode")
@@ -180,6 +199,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putString(CapsuleSettings.MOTION, settings.motion.name)
     putString(CapsuleSettings.NO_LYRICS, settings.noLyricsMode.name)
     putString(CapsuleSettings.PAUSE_BEHAVIOR, settings.pauseBehavior.name)
+    putBoolean(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, settings.pauseTrackInfoScroll)
     putBoolean(CapsuleSettings.COS16_AOD_LYRICS, settings.cos16AodLyrics)
     putBoolean(CapsuleSettings.COS16_AOD_UNLOCK_WHITELIST, settings.cos16AodUnlockWhitelist)
     CapsuleSettings.retiredTintKeys.forEach { remove(it) }

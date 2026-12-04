@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -60,6 +61,8 @@ internal class CapsuleLabels(
     private val trackInfoMarquee = TrackInfoDisplayMarquee()
     private val redrawContent = Runnable { if (capsule.isShown) capsule.invalidate() }
     private var displaySettings: CapsuleSettings? = null
+    private var requestedLyricHdrRatio = 1f
+    private var requestedProgressHdrRatio = 1f
     private var sizedParams: ViewGroup.LayoutParams? = null
     private var nativeWidth = 0
     private var nativeMinimumWidth = capsule.minimumWidth
@@ -71,6 +74,7 @@ internal class CapsuleLabels(
     private val area = RectF()
     private val artworkArea = RectF()
     private val clip = Path()
+    private val nativeClip = CapsuleNativeClip()
     private val location = IntArray(2)
 
     val hasCustomContent: Boolean get() = displayLine != null || backgrounds.needsBackground()
@@ -89,6 +93,7 @@ internal class CapsuleLabels(
     fun render(
         frame: LyricFrame?, settings: CapsuleSettings, artwork: Bitmap?,
         clock: PlaybackClock? = null, ink: LyricInk = LyricInk.WHITE, trackIdentity: Any? = null, tintArtworkPending: Boolean = false,
+        pauseTrackInfoScroll: Boolean = false,
     ) {
         if (displaySettings == null) nativeMinimumWidth = capsule.minimumWidth
         nativeWhilePaused = false
@@ -118,6 +123,9 @@ internal class CapsuleLabels(
             capsule.removeCallbacks(redrawContent)
             trackInfoMarquee.reset()
         }
+        val marqueePauseChanged = trackInfoMarquee.setPaused(SystemClock.elapsedRealtime(),
+            line?.isTrackInfo == true && pauseTrackInfoScroll)
+        if (marqueePauseChanged) capsule.removeCallbacks(redrawContent)
         val changed = displayLine != line || displaySettings != settings || requestedArtwork !== artwork ||
             this.clock != clock || requestedInk != ink || trackInfoVisibilityChanged
         if (displayLine?.countdown != line?.countdown || displayTrackIdentity !== trackIdentity ||
@@ -150,18 +158,21 @@ internal class CapsuleLabels(
         displayLine = line
         displayTrackIdentity = trackIdentity
         displaySettings = settings
-        val hdrRatio = if (settings.hdrLyricHighlight &&
+        requestedLyricHdrRatio = if (settings.hdrLyricHighlight &&
             (settings.hdrFirstRow || settings.hdrSecondRow || settings.hdrTrackInfo || settings.hdrBackground || settings.hdrCountdown)) {
             settings[CapsuleTuning.HDR_LYRIC_BRIGHTNESS] / 100f
         } else 1f
-        hdrWindow.setRequestedRatio(hdrRatio)
+        requestedProgressHdrRatio = if (settings.hdrLyricHighlight && settings.borderProgress && settings.borderProgressHdr) {
+            settings[CapsuleTuning.HDR_LYRIC_BRIGHTNESS] / 100f
+        } else 1f
+        hdrWindow.setRequestedRatio(maxOf(requestedLyricHdrRatio, requestedProgressHdrRatio))
         japaneseFont.requestCustom(settings.customLyricFontId.takeIf { settings.japaneseLyricFont })
         enforceNativeVisibility()
         dimAlpha = alpha(settings[CapsuleTuning.ARTWORK_DIM])
         if (changed) {
             strip.update(line, settings, this.ink)
-            capsule.invalidate()
         }
+        if (changed || marqueePauseChanged) capsule.invalidate()
         maintainNativeSizing()
     }
 
@@ -223,6 +234,36 @@ internal class CapsuleLabels(
 
     fun paintDiagnostics() = strip.paintDiagnostics()
 
+    fun progressHdrRatio(): Float = minOf(requestedProgressHdrRatio, hdrWindow.highlightRatio())
+
+    fun windowHdrRatio(): Float = hdrWindow.windowHeadroom()
+
+    /** Recreates the layer behind the native stroke without reading screen pixels. */
+    fun drawBorderBackdrop(canvas: Canvas) {
+        capsule.background?.draw(canvas)
+        if (clip.isEmpty) return
+        val layers = backgrounds.sample(SystemClock.elapsedRealtime())
+        val save = canvas.save()
+        try {
+            canvas.clipPath(clip)
+            if (layers.size == 1) {
+                layers.keys.first()?.takeUnless { it.isRecycled }?.let {
+                    artworkBackground.draw(canvas, it, artworkArea, area, dimAlpha)
+                }
+            } else {
+                layerBlend.draw(canvas, area, layers) { image ->
+                    image?.takeUnless { it.isRecycled }?.let {
+                        artworkBackground.draw(canvas, it, artworkArea, area, dimAlpha)
+                    }
+                }
+            }
+        } finally {
+            canvas.restoreToCount(save)
+        }
+    }
+
+    private fun lyricHdrRatio(): Float = minOf(requestedLyricHdrRatio, hdrWindow.highlightRatio())
+
     fun draw(canvas: Canvas, animatedWidth: Int?): String {
         if (!capsule.isShown) return "CAPSULE_HIDDEN"
         val activeSettings = displaySettings
@@ -244,8 +285,12 @@ internal class CapsuleLabels(
         area.set(shapeLeft.toFloat(), 0f, (shapeLeft + drawingWidth).toFloat(), height)
         artworkArea.set(0f, 0f, width.toFloat(), height)
         clip.rewind()
-        val radius = area.height() / 2f
-        clip.addRoundRect(area, radius, radius, Path.Direction.CW)
+        val smoothClip = nativeClip.add(clip, area, capsule.background as? GradientDrawable)
+        if (!smoothClip) {
+            clip.rewind()
+            val radius = area.height() / 2f
+            clip.addRoundRect(area, radius, radius, Path.Direction.CW)
+        }
         val save = canvas.save()
         try {
             canvas.clipPath(clip)
@@ -286,7 +331,7 @@ internal class CapsuleLabels(
                 return strip.draw(canvas, left, area.top, right, area.bottom,
                     lens, position, artworkArea = artworkArea,
                     trackInfoMarquee = trackInfoMarquee, trackInfoSettled = settled,
-                    hdrRatio = hdrWindow.highlightRatio())
+                    hdrRatio = lyricHdrRatio())
             }
             val redrawDelay = if (inkLayers.size > 1 && inkLayers.keys.any { it.texture != null }) {
                 var delay: Long? = null

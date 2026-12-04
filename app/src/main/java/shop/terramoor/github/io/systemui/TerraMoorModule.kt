@@ -269,6 +269,11 @@ class TerraMoorModule : XposedModule() {
             hooks += after(plugin.draw) { receiver, args, _ ->
                 (args.firstOrNull() as? Canvas)?.let { runtime.draw(receiver, it) }
             }
+            plugin.strokeAppearance?.let { method -> installOptional(hooks, "Native capsule stroke appearance hook") {
+                after(method) { receiver, args, _ ->
+                    (args.firstOrNull() as? Number)?.toFloat()?.let { runtime.nativeStrokeUpdated(receiver, it) }
+                }
+            } }
             diagnostics?.note("Required plugin hook installed: ${plugin.draw.declaringClass.name}#${plugin.draw.name}")
             if (runtime.isCos16Mode) {
                 plugin.measure?.let { method -> installOptional(hooks, "ColorOS 16 capsule measure width hook") {
@@ -284,8 +289,15 @@ class TerraMoorModule : XposedModule() {
             } }
             plugin.drawableWidth?.let { installOptional(hooks, "Native capsule foreground hook") {
                 val draw = GradientDrawable::class.java.getDeclaredMethod("draw", Canvas::class.java)
-                before(draw, "Native capsule foreground") { receiver, _ ->
-                    runtime.beforeNativeForegroundDraw(receiver)
+                hook(draw).setExceptionMode(ExceptionMode.PROTECTIVE).intercept { chain ->
+                    val restore = chain.thisObject?.let(runtime::prepareNativeForegroundDraw)
+                    try {
+                        val result = chain.proceed()
+                        chain.thisObject?.let(runtime::updateNativeBorderShadow)
+                        result
+                    } finally {
+                        restore?.invoke()
+                    }
                 }
             } }
             plugin.closeAnimation?.let { installMediaClose(hooks, it, runtime) }
