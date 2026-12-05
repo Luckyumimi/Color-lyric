@@ -1,13 +1,13 @@
 package shop.terramoor.github.io
 
-import com.hchen.superlyricapi.LyricView
 import com.hchen.superlyricapi.LyricListener
+import com.hchen.superlyricapi.LyricView
 import com.hchen.superlyricapi.Receiver
 import com.hchen.superlyricapi.model.Line
 import com.hchen.superlyricapi.model.Lyric
-import com.hchen.superlyricapi.model.Word
 import com.hchen.superlyricapi.model.Stop
 import com.hchen.superlyricapi.model.StopReason
+import com.hchen.superlyricapi.model.Word
 import io.github.andrealtb.coloroslyrics.provider.core.publisher.ColorOSLyricJsonEncoder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,11 +15,15 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import shop.terramoor.github.io.lyrics.provider.ExternalLyricsTrackMatcher
+import shop.terramoor.github.io.lyrics.LyricPayload
+import shop.terramoor.github.io.lyrics.LyricPresentation
 import shop.terramoor.github.io.lyrics.provider.ExternalLyricsCallbacks
 import shop.terramoor.github.io.lyrics.provider.ExternalLyricsPublication
+import shop.terramoor.github.io.lyrics.provider.ExternalLyricsTrackMatcher
 import shop.terramoor.github.io.lyrics.provider.SuperLyricExternalLyricsSource
 import shop.terramoor.github.io.lyrics.provider.SuperLyricPublicationMapper
+import shop.terramoor.github.io.settings.CapsuleSettings
+import shop.terramoor.github.io.settings.SecondRowContent
 
 class SuperLyricExternalSourceTest {
     private class FakeReceiver : Receiver {
@@ -56,6 +60,20 @@ class SuperLyricExternalSourceTest {
         assertTrue(payload.rawLyric.contains("<00:01.000>Hello "))
         assertTrue(payload.rawLyric.contains("<00:01.600>world"))
         assertTrue(payload.translationLyric.contains("你好"))
+    }
+
+    @Test
+    fun preservesPhoneticInPronunciationPayload() {
+        val publication = SuperLyricPublicationMapper.read(view(lines = listOf(
+            Line("こんにちは", 1_000, 3_000, null, null, "konnichiwa"),
+        )))!!
+        assertEquals("konnichiwa", publication.lines.single().pronunciation)
+        val payload = ColorOSLyricJsonEncoder.encode(publication.track, publication.lines, 3, publication.playerPackage)!!
+        assertTrue(org.json.JSONObject(payload.jsonValue).getString("pronunciationLyric").contains("konnichiwa"))
+        val timeline = requireNotNull(LyricPayload.parse(payload.jsonValue, "Song", false))
+        val presentation = LyricPresentation(timeline,
+            CapsuleSettings(secondRowContent = SecondRowContent.PRONUNCIATION))
+        assertEquals("konnichiwa", presentation.frameAt(0, 20_000)?.rows?.second)
     }
 
     @Test
