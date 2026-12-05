@@ -20,8 +20,6 @@
 
 「歌词」支持内置联网取词、LyricInfo、词幕和 SuperLyric，也可手动搜索、管理缓存及配置 AI 翻译。各方式的启用条件见[歌词获取方式比较](docs/歌词获取方式比较.md)。
 
-需要用 QQ 音乐账号搜索或获取歌词时，可在「歌词 → QQ 音乐登录」打开官网。应用识别到登录态后会自动保存并返回。手动搜索与自动联网取词使用现有的 QQ 音乐来源，登录请求失败时会尝试匿名请求。
-
 词幕模块现已可以通过 Color lyric 获取歌词
 
 顺带一提，本模块使用网络取词，词幕取词时，自身也可作为 Lyricinfo 歌词提供者，可为其他读取 Lyricinfo 字段的模块提供歌词
@@ -46,7 +44,7 @@
 
 遇到问题可在「关于」导出诊断日志，并附上设备型号、系统和播放器版本、复现步骤及 LSPosed 日志提交到 [Issues](https://github.com/Luckyumimi/Color-lyric/issues)。QQ 群 `1102727864`。
 
-## Star 增长
+## Star
 
 <a href="https://www.star-history.com/#Luckyumimi/Color-lyric&Date">
   <picture>
