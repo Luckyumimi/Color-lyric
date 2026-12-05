@@ -83,7 +83,7 @@ internal object UniversalLyricHistory {
     /** Puts [row] first, replacing the same song without conflating different artists. */
     internal fun moveToTop(previous: String, row: String): String {
         val rows = previous.lines().filter(::validRow)
-        val replacement = keepDuration(row, rows.firstOrNull { sameTrack(it, row) })
+        val replacement = mergeRow(row, rows.firstOrNull { sameTrack(it, row) })
         return (listOf(replacement) + rows.filterNot { sameTrack(it, row) }).take(MAX_ROWS).joinToString("\n")
     }
 
@@ -92,7 +92,7 @@ internal object UniversalLyricHistory {
         val rows = previous.lines().filter(::validRow)
         val index = rows.indexOfFirst { sameTrack(it, row) }
         if (index < 0) return moveToTop(previous, row)
-        return rows.toMutableList().apply { set(index, keepDuration(row, rows[index])) }.joinToString("\n")
+        return rows.toMutableList().apply { set(index, mergeRow(row, rows[index])) }.joinToString("\n")
     }
 
     /** `historyN=row` snapshot lines for system_server's rows. */
@@ -119,12 +119,35 @@ internal object UniversalLyricHistory {
     /** Includes labels that older builds stored already localized. */
     private val fetchingStatuses = setOf("pending", "fetching", "正在获取", "Fetching")
 
+    private val resolvedStatuses = setOf("success", "ready", "noLyric")
+
     private fun isFetching(row: String): Boolean = parse(row).firstOrNull()?.status in fetchingStatuses
 
-    private fun keepDuration(row: String, previous: String?): String {
-        if (row.count { it == '\t' } >= 4 || previous == null) return row
-        val durationMs = previous.split('\t').getOrNull(4)?.toLongOrNull() ?: return row
-        return "$row\t$durationMs"
+    private fun mergeRow(row: String, previous: String?): String {
+        if (previous == null) return row
+        val nextFields = row.split('\t').toMutableList()
+        val oldFields = previous.split('\t')
+        val nextDuration = nextFields.getOrNull(4)?.toLongOrNull()
+        val oldDuration = oldFields.getOrNull(4)?.toLongOrNull()
+        val sameArtist = nextFields.getOrNull(1)?.equals(oldFields.getOrNull(1), ignoreCase = true) == true
+        val sameDuration = nextDuration == null || oldDuration == null ||
+            kotlin.math.abs(nextDuration - oldDuration) <= 1_000L
+        if (nextFields.size >= 4 && oldFields.size >= 4 && sameArtist && sameDuration) {
+            val source = nextFields[2]
+            val status = nextFields[3]
+            // The playback payload can disappear during a track transition or a retry.
+            // Only a new resolved lyric or an explicit no-lyric result replaces the last source.
+            if ((status in fetchingStatuses || status == "failed") &&
+                (source.isBlank() || source == "none") && oldFields[3] in resolvedStatuses &&
+                oldFields[2].isNotBlank() && oldFields[2] != "none"
+            ) {
+                nextFields[2] = oldFields[2]
+                nextFields[3] = oldFields[3]
+            }
+        }
+        // Retain the known duration when a newer snapshot omits it.
+        if (nextFields.size == 4 && oldDuration != null) nextFields.add(oldDuration.toString())
+        return nextFields.joinToString("\t")
     }
 
     private fun sameTrack(first: String, second: String): Boolean {
