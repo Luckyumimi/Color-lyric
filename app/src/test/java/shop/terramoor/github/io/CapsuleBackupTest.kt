@@ -39,6 +39,14 @@ class CapsuleBackupTest {
         assertFalse(restored.borderProgressHdr)
     }
 
+    @Test fun borderProgressFollowTintDefaultsOffAndSurvivesBackup() {
+        val enabled = CapsuleSettings(borderProgress = true, borderProgressFollowTint = true)
+        val backup = JSONObject(CapsuleBackup.encode(enabled))
+        assertTrue(CapsuleBackup.decode(backup.toString().byteInputStream()).borderProgressFollowTint)
+        backup.getJSONObject("settings").remove(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT)
+        assertFalse(CapsuleBackup.decode(backup.toString().byteInputStream()).borderProgressFollowTint)
+    }
+
     @Test fun oldBackupRestoresUpstreamAndBranchDefaults() {
         val original = CapsuleSettings(hdrTrackInfo = true, borderProgress = true)
         val backup = JSONObject(CapsuleBackup.encode(original))

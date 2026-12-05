@@ -80,6 +80,7 @@ internal data class CapsuleSettings(
     val showCover: Boolean = true,
     val showWaveform: Boolean = true,
     val borderProgress: Boolean = false,
+    val borderProgressFollowTint: Boolean = false,
     val borderProgressStart: BorderProgressStart = BorderProgressStart.TOP_CENTER,
     val borderProgressHdr: Boolean = false,
     val lyricAlignment: LyricAlignment = LyricAlignment.LEFT,
@@ -149,6 +150,7 @@ internal data class CapsuleSettings(
         const val SHOW_COVER = "show_cover"
         const val SHOW_WAVEFORM = "show_waveform"
         const val BORDER_PROGRESS = "border_progress"
+        const val BORDER_PROGRESS_FOLLOW_TINT = "border_progress_follow_tint"
         const val BORDER_PROGRESS_START = "border_progress_start"
         const val BORDER_PROGRESS_HDR = "border_progress_hdr"
         const val LYRIC_ALIGNMENT = "lyric_alignment"
@@ -196,6 +198,7 @@ internal data class CapsuleSettings(
                 showCover = prefs.getBoolean(SHOW_COVER, defaults.showCover),
                 showWaveform = prefs.getBoolean(SHOW_WAVEFORM, defaults.showWaveform),
                 borderProgress = prefs.getBoolean(BORDER_PROGRESS, defaults.borderProgress),
+                borderProgressFollowTint = prefs.getBoolean(BORDER_PROGRESS_FOLLOW_TINT, defaults.borderProgressFollowTint),
                 borderProgressStart = prefs.enumValue(BORDER_PROGRESS_START, defaults.borderProgressStart),
                 borderProgressHdr = prefs.getBoolean(BORDER_PROGRESS_HDR, defaults.borderProgressHdr),
                 lyricAlignment = prefs.enumValue(LYRIC_ALIGNMENT, defaults.lyricAlignment),
