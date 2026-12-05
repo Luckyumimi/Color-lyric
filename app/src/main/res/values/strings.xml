@@ -214,7 +214,6 @@
     <string name="border_progress_start_top" tools:ignore="MissingTranslation">Top center</string>
     <string name="border_progress_start_left" tools:ignore="MissingTranslation">Left center</string>
     <string name="border_progress_brightness" tools:ignore="MissingTranslation">Progress brightness</string>
-    <string name="light_background_border" tools:ignore="MissingTranslation">Show native border on light backgrounds</string>
     <string name="section_lyric_behavior">Lyric behavior</string>
     <string name="lyric_word_search_summary">Automatically searches available sources for word-timed lyrics.</string>
     <string name="lyric_word_highlight">Word-by-word lyrics</string>
@@ -386,7 +385,6 @@
     <string name="tuning_true_full_screen_summary" tools:ignore="MissingTranslation">Draw lyrics across the front camera area on displays with an under-display camera.</string>
     <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Front camera edge fade</string>
     <string name="tuning_playback" tools:ignore="MissingTranslation">Playback display</string>
-    <string name="tuning_playback_progress" tools:ignore="MissingTranslation">Playback progress</string>
     <string name="tuning_restore_style" tools:ignore="MissingTranslation">Restore default styling</string>
     <string name="about_description" tools:ignore="MissingTranslation">Live Alert lyrics for ColorOS</string>
     <string name="about_contributors" tools:ignore="MissingTranslation">Contributors</string>

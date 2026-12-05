@@ -14,6 +14,10 @@ import kotlin.math.roundToInt
 
 /** Colors the stroke pixels drawn by ColorOS' own GradientDrawable; the foreground is never replaced. */
 internal class CapsuleBorderProgress(private val capsule: View) {
+    var shadowTrackAlpha = 0f
+        private set
+    var shadowActiveAlpha = 1f
+        private set
     private val strokeField: Field? = runCatching {
         GradientDrawable::class.java.getDeclaredField("mStrokePaint").apply { isAccessible = true }
     }.getOrNull()
@@ -55,14 +59,16 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             return null
         }
         val radius = (drawable.cornerRadius - half).coerceIn(0f, (bottom - top) / 2f)
-        // Use the OEM stroke for the unplayed interval; HDR may correct its output brightness.
-        val track = if (forcedStroke) originalColor and 0x00FFFFFF else originalColor
+        // Keep the native stroke shape, but draw no ink on the unplayed interval.
+        val track = originalColor and 0x00FFFFFF
         // The live ColorOS stroke may already be white (#40FFFFFF). Mixing white into white
         // cannot change its brightness, so anchor the slider at the OEM's default gray (#959595).
         val baseColor = borderBrightnessBase(originalColor)
         val progress = brightenBorderColor(baseColor, brightness.coerceIn(0f, 1f), 180)
         val useHdr = windowHdrRatio > 1.001f && hdrShader != null
         val activeAlpha = (progress ushr 24) / 255f
+        shadowTrackAlpha = (track ushr 24) / 255f
+        shadowActiveAlpha = activeAlpha
         try {
             effect.setFloatUniform("bounds", left, top, right, bottom)
             effect.setFloatUniform("radius", radius)

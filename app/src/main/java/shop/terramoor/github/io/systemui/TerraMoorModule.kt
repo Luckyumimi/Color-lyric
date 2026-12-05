@@ -293,7 +293,7 @@ class TerraMoorModule : XposedModule() {
                     val restore = chain.thisObject?.let(runtime::prepareNativeForegroundDraw)
                     try {
                         val result = chain.proceed()
-                        chain.thisObject?.let(runtime::updateNativeBorderShadow)
+                        chain.thisObject?.let { runtime.updateNativeBorderShadow(it, restore != null) }
                         result
                     } finally {
                         restore?.invoke()

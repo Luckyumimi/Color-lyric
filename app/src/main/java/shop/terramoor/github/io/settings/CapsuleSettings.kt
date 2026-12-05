@@ -82,7 +82,6 @@ internal data class CapsuleSettings(
     val borderProgress: Boolean = false,
     val borderProgressStart: BorderProgressStart = BorderProgressStart.TOP_CENTER,
     val borderProgressHdr: Boolean = false,
-    val lightBackgroundBorder: Boolean = false,
     val lyricAlignment: LyricAlignment = LyricAlignment.LEFT,
     val cameraFade: Boolean = true,
     val trueFullScreen: Boolean = false,
@@ -152,7 +151,6 @@ internal data class CapsuleSettings(
         const val BORDER_PROGRESS = "border_progress"
         const val BORDER_PROGRESS_START = "border_progress_start"
         const val BORDER_PROGRESS_HDR = "border_progress_hdr"
-        const val LIGHT_BACKGROUND_BORDER = "light_background_border"
         const val LYRIC_ALIGNMENT = "lyric_alignment"
         const val CAMERA_FADE = "camera_fade"
         const val TRUE_FULL_SCREEN = "true_full_screen"
@@ -200,7 +198,6 @@ internal data class CapsuleSettings(
                 borderProgress = prefs.getBoolean(BORDER_PROGRESS, defaults.borderProgress),
                 borderProgressStart = prefs.enumValue(BORDER_PROGRESS_START, defaults.borderProgressStart),
                 borderProgressHdr = prefs.getBoolean(BORDER_PROGRESS_HDR, defaults.borderProgressHdr),
-                lightBackgroundBorder = prefs.getBoolean(LIGHT_BACKGROUND_BORDER, defaults.lightBackgroundBorder),
                 lyricAlignment = prefs.enumValue(LYRIC_ALIGNMENT, defaults.lyricAlignment),
                 cameraFade = prefs.getBoolean(CAMERA_FADE, defaults.cameraFade),
                 trueFullScreen = prefs.getBoolean(TRUE_FULL_SCREEN, defaults.trueFullScreen),

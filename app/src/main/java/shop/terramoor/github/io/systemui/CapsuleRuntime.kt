@@ -156,9 +156,6 @@ internal class CapsuleRuntime(
             settings.borderProgressStart != previous.borderProgressStart) {
             labels?.target?.capsule?.invalidate()
         }
-        if (settings.lightBackgroundBorder != previous.lightBackgroundBorder || settings.enabled != previous.enabled) {
-            refreshNativeStrokes()
-        }
         if (settings.introDots != previous.introDots) session?.lastLoggedLine = null
         if (!settings.enabled) {
             if (isCos16Mode) aodOverlay.restoreNative()
@@ -629,26 +626,10 @@ internal class CapsuleRuntime(
             }
             return
         }
-        if (!settings.enabled || !settings.lightBackgroundBorder) return
-        val foreground = capsule.foreground as? GradientDrawable ?: return
-        val widthId = capsule.resources.getIdentifier("capsule_stroke_width", "dimen", NativeContract.PLUGIN_PACKAGE)
-        if (widthId == 0) return
-        val color = nativeBorderProgress?.strokePaint(foreground)?.color ?: return
-        foreground.setStroke(capsule.resources.getDimensionPixelSize(widthId), color)
-        capsule.invalidate()
     }
 
     private fun isLightBackground(capsule: View): Boolean =
         (strokeIntensityByCapsule[capsule] ?: 0f) > 0.13f
-
-    private fun refreshNativeStrokes() {
-        val method = plugin?.strokeAppearance ?: return
-        val capsules = strokeIntensityByCapsule.keys.toList() + listOfNotNull(labels?.target?.capsule)
-        capsules.distinct().forEach { capsule ->
-            val intensity = strokeIntensityByCapsule[capsule] ?: return@forEach
-            runCatching { method.invoke(capsule, intensity) }
-        }
-    }
 
     fun prepareNativeForegroundDraw(drawable: Any): (() -> Unit)? {
         beforeNativeForegroundDraw(drawable)
@@ -666,12 +647,13 @@ internal class CapsuleRuntime(
             binding.windowHdrRatio(), brightness / 100f, settings.borderProgressStart)
     }
 
-    fun updateNativeBorderShadow(drawable: Any) {
+    fun updateNativeBorderShadow(drawable: Any, progressPrepared: Boolean) {
         if (updatingBorderShadow) return
         val binding = labels ?: return
         val capsule = binding.target.capsule
         if (drawable !== capsule.foreground) return
-        if (!settings.enabled || binding.nativeWhilePaused || !capsule.isShown || !isLightBackground(capsule)) {
+        if (!settings.enabled || !settings.borderProgress || !progressPrepared || binding.nativeWhilePaused ||
+            !capsule.isShown || !isLightBackground(capsule)) {
             borderShadow?.detach()
             borderShadow = null
             return
@@ -689,7 +671,10 @@ internal class CapsuleRuntime(
         }
         updatingBorderShadow = true
         try {
-            shadow.update(foreground, paint, binding)
+            shadow.update(foreground, paint, binding,
+                progressActive = true,
+                nativeBorderProgress?.shadowTrackAlpha ?: 0f,
+                nativeBorderProgress?.shadowActiveAlpha ?: 1f)
         } finally {
             updatingBorderShadow = false
         }

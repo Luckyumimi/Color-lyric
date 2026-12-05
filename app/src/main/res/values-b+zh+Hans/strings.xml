@@ -212,7 +212,6 @@
     <string name="border_progress_start_top">顶部中间</string>
     <string name="border_progress_start_left">左侧中间</string>
     <string name="border_progress_brightness">进度亮度</string>
-    <string name="light_background_border">浅色背景显示原生描边</string>
     <string name="section_lyric_behavior">歌词行为</string>
     <string name="lyric_word_search_summary">会自动尝试获取到逐字歌词为止</string>
     <string name="lyric_word_highlight">逐字歌词</string>
@@ -384,7 +383,6 @@
     <string name="tuning_true_full_screen_summary">歌词连续绘制经过前摄区域，适用于屏下摄像头。</string>
     <string name="tuning_camera_fade">前摄边缘模糊</string>
     <string name="tuning_playback">播放表现</string>
-    <string name="tuning_playback_progress">播放进度</string>
     <string name="tuning_restore_style">恢复默认样式</string>
     <string name="about_description">在 ColorOS 流体云中显示歌词</string>
     <string name="about_contributors">贡献者</string>

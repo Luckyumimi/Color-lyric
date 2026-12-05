@@ -17,14 +17,7 @@ import shop.terramoor.github.io.settings.SecondRowContent
 import shop.terramoor.github.io.settings.parseNativeMediaPackageInput
 
 class CapsuleBackupTest {
-    @Test fun borderSwitchesRestoreIndependentlyAndOldBackupsDisableBoth() {
-        val lightOnly = CapsuleBackup.decode(CapsuleBackup.encode(
-            CapsuleSettings(lightBackgroundBorder = true),
-        ).byteInputStream())
-        assertTrue(lightOnly.lightBackgroundBorder)
-        assertFalse(lightOnly.borderProgress)
-        assertFalse(lightOnly.borderProgressHdr)
-
+    @Test fun borderProgressAndHdrRestoreIndependentlyAndOldBackupsDisableBoth() {
         val hdrOnly = CapsuleBackup.decode(CapsuleBackup.encode(
             CapsuleSettings(borderProgressHdr = true),
         ).byteInputStream())
@@ -36,16 +29,14 @@ class CapsuleBackupTest {
             CapsuleSettings(borderProgress = true),
         ).byteInputStream())
         assertTrue(progressOnly.borderProgress)
-        assertFalse(progressOnly.lightBackgroundBorder)
 
-        val old = JSONObject(CapsuleBackup.encode(CapsuleSettings(borderProgress = true, lightBackgroundBorder = true)))
+        val old = JSONObject(CapsuleBackup.encode(CapsuleSettings(borderProgress = true)))
+        old.getJSONObject("settings").put("light_background_border", true)
         old.getJSONObject("settings").remove(CapsuleSettings.BORDER_PROGRESS)
         old.getJSONObject("settings").remove(CapsuleSettings.BORDER_PROGRESS_HDR)
-        old.getJSONObject("settings").remove(CapsuleSettings.LIGHT_BACKGROUND_BORDER)
         val restored = CapsuleBackup.decode(old.toString().byteInputStream())
         assertFalse(restored.borderProgress)
         assertFalse(restored.borderProgressHdr)
-        assertFalse(restored.lightBackgroundBorder)
     }
 
     @Test fun oldBackupRestoresUpstreamAndBranchDefaults() {

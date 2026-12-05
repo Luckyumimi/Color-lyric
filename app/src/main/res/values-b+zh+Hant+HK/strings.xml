@@ -361,7 +361,6 @@
     <string name="tuning_true_full_screen_summary">歌詞連續顯示於前置鏡頭區域，適用於屏下鏡頭。</string>
     <string name="tuning_camera_fade">前置鏡頭邊緣模糊</string>
     <string name="tuning_playback">播放顯示</string>
-    <string name="tuning_playback_progress">播放進度</string>
     <string name="border_progress_start">進度起點</string>
     <string name="border_progress_start_top">頂部中間</string>
     <string name="border_progress_start_left">左側中間</string>
