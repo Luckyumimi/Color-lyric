@@ -2730,7 +2730,7 @@ class UniversalModuleEntry : XposedModule() {
         if (!manualRetry && io.github.andrealtb.coloroslyrics.provider.universal.api.StructuredLyrics
                 .parseLrc(UniversalLyricPayloadPolicy.stripWordTiming(lyric)).isEmpty()) return false
         val lines = AiLyricsTranslator.lines(UniversalLyricPayloadPolicy.stripWordTiming(lyric))
-        if (lines.isEmpty()) return false
+        if (!AiLyricsTranslator.hasUsableTimeline(lines)) return false
         val key = AiLyricsTranslator.cacheKey(config, language, lines)
         if (!manualRetry) {
             val liveTracks = repository.snapshot().sessions.map {

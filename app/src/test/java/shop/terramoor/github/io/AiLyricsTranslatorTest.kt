@@ -166,6 +166,19 @@ class AiLyricsTranslatorTest {
     }
 
     @Test
+    fun rejectsLyricsWhoseLinesAllHaveTheSameTimestampBeforeTranslation() {
+        assertFalse(AiLyricsTranslator.hasUsableTimeline(
+            AiLyricsTranslator.lines("[00:00.000]First\n[00:00.000]Second\n[00:00.000]Third"),
+        ))
+        assertFalse(AiLyricsTranslator.hasUsableTimeline(
+            AiLyricsTranslator.lines("[00:00.00]First\n[00:00.000]Second"),
+        ))
+        assertTrue(AiLyricsTranslator.hasUsableTimeline(
+            AiLyricsTranslator.lines("[00:00.000]First\n[00:02.500]Second"),
+        ))
+    }
+
+    @Test
     fun distinguishesAlreadyTargetLanguageFromARealTranslation() {
         val lines = AiLyricsTranslator.lines("[00:01]First")
         val config = AiLyricsConfig("https://example.com/v1", "key", "model", "custom prompt")

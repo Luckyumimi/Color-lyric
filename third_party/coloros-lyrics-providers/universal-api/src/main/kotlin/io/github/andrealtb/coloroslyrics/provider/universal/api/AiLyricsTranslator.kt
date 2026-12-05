@@ -128,6 +128,18 @@ internal object AiLyricsTranslator {
         Line(match.groupValues[1], text)
     }.take(301).toList().takeIf { it.size <= 300 && it.sumOf { line -> line.text.length } <= 16_000 }.orEmpty()
 
+    fun hasUsableTimeline(lines: List<Line>): Boolean {
+        if (lines.size < 2) return false
+        val timestamps = Regex("""\[(\d{1,4}):(\d{2})(?:[.:](\d{1,3}))?]""")
+        val distinctTimes = lines.flatMap { line ->
+            timestamps.findAll(line.timestamps).map { match ->
+                val fraction = match.groupValues[3].padEnd(3, '0').toLongOrNull() ?: 0L
+                match.groupValues[1].toLong() * 60_000L + match.groupValues[2].toLong() * 1_000L + fraction
+            }.toList()
+        }.toSet()
+        return distinctTimes.size > 1
+    }
+
     fun cacheKey(config: AiLyricsConfig, language: String, lines: List<Line>): String {
         val fields = JSONArray(listOf("line-timed-v2", config.endpoint().toString(), config.model, language,
             config.systemPrompt,
