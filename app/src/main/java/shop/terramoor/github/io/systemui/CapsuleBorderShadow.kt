@@ -38,9 +38,14 @@ internal class CapsuleBorderShadow(private val capsule: View) : Drawable() {
     }
 
     fun update(drawable: GradientDrawable, nativePaint: Paint, labels: CapsuleLabels,
-        progressActive: Boolean, trackAlpha: Float, activeAlpha: Float) {
+        trackAlpha: Float, activeAlpha: Float) {
         if (nativePaint.strokeWidth <= 0f || !capsule.isShown ||
             (labels.hasInterludeViewport && !labels.hasCompactViewport)) {
+            stroke = null
+            invalidateSelf()
+            return
+        }
+        val borderInk = nativePaint.shader ?: run {
             stroke = null
             invalidateSelf()
             return
@@ -67,13 +72,7 @@ internal class CapsuleBorderShadow(private val capsule: View) : Drawable() {
         val visualInk = composite?.let { effect ->
             runCatching {
                 effect.setInputShader("backdrop", backgroundInk)
-                effect.setInputShader("border", nativePaint.shader ?: backgroundInk)
-                val color = nativePaint.color
-                val alpha = (color ushr 24) / 255f
-                effect.setFloatUniform("solid", ((color ushr 16) and 255) / 255f * alpha,
-                    ((color ushr 8) and 255) / 255f * alpha, (color and 255) / 255f * alpha, alpha)
-                effect.setFloatUniform("hasBorderShader", if (nativePaint.shader != null) 1f else 0f)
-                effect.setFloatUniform("maskUnplayed", if (progressActive) 1f else 0f)
+                effect.setInputShader("border", borderInk)
                 effect.setFloatUniform("trackAlpha", trackAlpha)
                 effect.setFloatUniform("activeAlpha", activeAlpha)
                 effect.setFloatUniform("center", drawable.bounds.exactCenterX(), drawable.bounds.exactCenterY())
@@ -81,7 +80,7 @@ internal class CapsuleBorderShadow(private val capsule: View) : Drawable() {
                 effect
             }.getOrNull()
         }
-        if (progressActive && visualInk == null) {
+        if (visualInk == null) {
             stroke = null
             invalidateSelf()
             return
@@ -90,8 +89,8 @@ internal class CapsuleBorderShadow(private val capsule: View) : Drawable() {
             set(nativePaint)
             // The outside half of this stroke is two thirds of the OEM stroke width.
             strokeWidth = nativePaint.strokeWidth * 4f / 3f
-            shader = visualInk ?: nativePaint.shader
-            alpha = if (visualInk != null) 191 else (nativePaint.alpha * 0.5f).toInt()
+            shader = visualInk
+            alpha = 191
             style = Paint.Style.STROKE
         }
         invalidateSelf()
@@ -154,23 +153,18 @@ internal class CapsuleBorderShadow(private val capsule: View) : Drawable() {
         const val COMPOSITE_SOURCE = """
             uniform shader border;
             uniform shader backdrop;
-            uniform half4 solid;
-            uniform float hasBorderShader;
-            uniform float maskUnplayed;
             uniform float trackAlpha;
             uniform float activeAlpha;
             uniform float2 center;
             uniform float sampleInset;
 
             half4 main(float2 p) {
-                half4 ink = hasBorderShader > 0.5 ? border.eval(p) : solid;
+                half4 ink = border.eval(p);
                 float2 inward = normalize(center - p);
                 half4 base = backdrop.eval(p + inward * sampleInset);
                 half3 rgb = ink.rgb + base.rgb * (1.0 - ink.a);
-                half visible = maskUnplayed > 0.5
-                    ? clamp((ink.a - half(trackAlpha)) /
-                        max(half(activeAlpha - trackAlpha), half(0.001)), half(0.0), half(1.0))
-                    : half(1.0);
+                half visible = clamp((ink.a - half(trackAlpha)) /
+                    max(half(activeAlpha - trackAlpha), half(0.001)), half(0.0), half(1.0));
                 return half4(rgb * visible, visible);
             }
         """

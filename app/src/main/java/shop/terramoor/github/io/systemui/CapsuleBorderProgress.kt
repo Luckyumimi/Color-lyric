@@ -105,7 +105,8 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             else paint.color = originalColor
             return null
         }
-        if (clock.moving && fraction < 1f && capsule.isShown) capsule.postInvalidateDelayed(100L)
+        if (clock.moving && fraction < 1f && capsule.isShown &&
+            capsule.windowVisibility == View.VISIBLE) capsule.postInvalidateDelayed(100L)
         return {
             paint.shader = originalShader
             if (forcedStroke) drawable.setStroke(originalWidth.roundToInt(), originalColor)

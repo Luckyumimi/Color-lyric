@@ -353,6 +353,7 @@
     <string name="about_contributors" tools:ignore="MissingTranslation">Участники проекта</string>
     <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Дизайн значка и основные функции</string>
     <string name="about_hungnopro_role" tools:ignore="MissingTranslation">Совместимость с ColorOS 16 и перевод на вьетнамский язык</string>
+    <string name="about_sewolonx_role" tools:ignore="MissingTranslation">Улучшение функций модуля</string>
     <string name="about_project_license" tools:ignore="MissingTranslation">Лицензия проекта</string>
     <string name="about_acknowledgments" tools:ignore="MissingTranslation">Благодарности</string>
     <string name="about_upstream_projects" tools:ignore="MissingTranslation">Исходные проекты</string>

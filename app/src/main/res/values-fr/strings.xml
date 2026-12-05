@@ -351,6 +351,7 @@
     <string name="about_contributors" tools:ignore="MissingTranslation">Contributeurs</string>
     <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Conception des icônes et fonctionnalités principales</string>
     <string name="about_hungnopro_role" tools:ignore="MissingTranslation">Compatibilité ColorOS 16 et localisation vietnamienne</string>
+    <string name="about_sewolonx_role" tools:ignore="MissingTranslation">Améliorations des fonctionnalités du module</string>
     <string name="about_project_license" tools:ignore="MissingTranslation">Licence de projet</string>
     <string name="about_acknowledgments" tools:ignore="MissingTranslation">Remerciements</string>
     <string name="about_upstream_projects" tools:ignore="MissingTranslation">Projets en amont</string>

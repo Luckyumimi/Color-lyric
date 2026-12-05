@@ -138,7 +138,7 @@ internal class CapsuleLabels(
         }
         val now = SystemClock.elapsedRealtime()
         val previousSettings = displaySettings
-        val animate = previousSettings == settings && ValueAnimator.areAnimatorsEnabled()
+        val animate = keepsColorTransition(previousSettings, settings) && ValueAnimator.areAnimatorsEnabled()
         if (animate && displayTrackIdentity != null && displayTrackIdentity !== trackIdentity) {
             val deadline = now + CapsuleColorTransition.ARTWORK_WAIT_MS
             artworkHoldUntil = if (settings.artwork && backgrounds.needsBackground()) deadline else 0L

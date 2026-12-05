@@ -287,9 +287,10 @@ class TerraMoorModule : XposedModule() {
                     if (args.firstOrNull() == true) runtime.nativeWidthAnimationStarted(receiver)
                 }.also { runtime.viewportHookInstalled() }
             } }
-            plugin.drawableWidth?.let { installOptional(hooks, "Native capsule foreground hook") {
+            installOptional(hooks, "Native capsule foreground hook") {
                 val draw = GradientDrawable::class.java.getDeclaredMethod("draw", Canvas::class.java)
                 hook(draw).setExceptionMode(ExceptionMode.PROTECTIVE).intercept { chain ->
+                    if (!runtime.isNativeForeground(chain.thisObject)) return@intercept chain.proceed()
                     val restore = chain.thisObject?.let(runtime::prepareNativeForegroundDraw)
                     try {
                         val result = chain.proceed()
@@ -299,7 +300,7 @@ class TerraMoorModule : XposedModule() {
                         restore?.invoke()
                     }
                 }
-            } }
+            }
             plugin.closeAnimation?.let { installMediaClose(hooks, it, runtime) }
             plugin.mediaCardScene?.let { installMediaCardScene(hooks, it, runtime) }
             plugin.animation?.let { animation -> installOptional(hooks, "Content animation hook") {

@@ -1,6 +1,10 @@
 package shop.terramoor.github.io.systemui
 
+import shop.terramoor.github.io.settings.CapsuleSettings
 import kotlin.math.roundToInt
+
+internal fun keepsColorTransition(previous: CapsuleSettings?, current: CapsuleSettings): Boolean =
+    previous != null && previous.copy(lyricTintMode = current.lyricTintMode) == current
 
 /** Retargets from the currently visible mixture, including during a rapid skip. */
 internal class CapsuleColorTransition<T>(initial: T) {

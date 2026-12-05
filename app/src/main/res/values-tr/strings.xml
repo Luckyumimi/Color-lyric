@@ -353,6 +353,7 @@
     <string name="about_contributors" tools:ignore="MissingTranslation">Katkıda bulunanlar</string>
     <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Simge tasarımı ve temel özellikler</string>
     <string name="about_hungnopro_role" tools:ignore="MissingTranslation">ColorOS 16 uyumluluğu ve Vietnamca yerelleştirme</string>
+    <string name="about_sewolonx_role" tools:ignore="MissingTranslation">Modül işlevselliği iyileştirmeleri</string>
     <string name="about_project_license" tools:ignore="MissingTranslation">Proje lisansı</string>
     <string name="about_acknowledgments" tools:ignore="MissingTranslation">Teşekkürler</string>
     <string name="about_upstream_projects" tools:ignore="MissingTranslation">Üst projeler</string>

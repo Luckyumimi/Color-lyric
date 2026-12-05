@@ -401,6 +401,7 @@
     <string name="tuning_true_full_screen">完全フルスクリーン</string>
     <string name="tuning_true_full_screen_summary">画面内蔵カメラ向けに、フロントカメラ領域を横切るように歌詞を表示します。</string>
     <string name="about_oenderg_role">モジュール機能の改善</string>
+    <string name="about_sewolonx_role">モジュール機能の改善</string>
     <string name="tuning_hdr_lyric_highlight">HDR ハイライト</string>
     <string name="tuning_hdr_lyric_highlight_summary">HDR 対応ディスプレイで輝度に余裕がある場合、現在の歌詞をより明るく表示します。</string>
     <string name="tuning_hdr_lyric_brightness">HDR の明るさ</string>

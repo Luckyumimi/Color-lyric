@@ -648,6 +648,9 @@ internal class CapsuleRuntime(
             binding.windowHdrRatio(), brightness / 100f, settings.borderProgressStart, tint)
     }
 
+    fun isNativeForeground(drawable: Any?): Boolean =
+        drawable != null && drawable === labels?.target?.capsule?.foreground
+
     fun updateNativeBorderShadow(drawable: Any, progressPrepared: Boolean) {
         if (updatingBorderShadow) return
         val binding = labels ?: return
@@ -673,7 +676,6 @@ internal class CapsuleRuntime(
         updatingBorderShadow = true
         try {
             shadow.update(foreground, paint, binding,
-                progressActive = true,
                 nativeBorderProgress?.shadowTrackAlpha ?: 0f,
                 nativeBorderProgress?.shadowActiveAlpha ?: 1f)
         } finally {

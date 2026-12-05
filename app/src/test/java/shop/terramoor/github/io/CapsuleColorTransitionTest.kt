@@ -2,13 +2,25 @@ package shop.terramoor.github.io
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import shop.terramoor.github.io.settings.CapsuleSettings
+import shop.terramoor.github.io.settings.LyricTintMode
 import shop.terramoor.github.io.systemui.CapsuleColorTransition
 import shop.terramoor.github.io.systemui.LyricGradient
 import shop.terramoor.github.io.systemui.LyricInk
 import shop.terramoor.github.io.systemui.blendLyricInks
+import shop.terramoor.github.io.systemui.keepsColorTransition
 
 class CapsuleColorTransitionTest {
+    @Test
+    fun tintModeSwitchKeepsTheColorTransitionWithoutAnimatingOtherSettings() {
+        val previous = CapsuleSettings(lyricTintMode = LyricTintMode.GRADIENT)
+        assertTrue(keepsColorTransition(previous, previous.copy(lyricTintMode = LyricTintMode.TEXTURE)))
+        assertFalse(keepsColorTransition(previous, previous.copy(borderProgress = true)))
+        assertFalse(keepsColorTransition(null, previous))
+    }
+
     @Test
     fun rapidSkipContinuesFromTheVisibleBackgroundMix() {
         val color = CapsuleColorTransition("first")
