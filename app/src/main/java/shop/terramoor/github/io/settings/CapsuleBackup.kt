@@ -35,6 +35,7 @@ internal object CapsuleBackup {
             .put(CapsuleSettings.SHOW_WAVEFORM, settings.showWaveform)
             .put(CapsuleSettings.BORDER_PROGRESS, settings.borderProgress)
             .put(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT, settings.borderProgressFollowTint)
+            .put(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK, settings.borderProgressKeepNativeOnDark)
             .put(CapsuleSettings.BORDER_PROGRESS_START, settings.borderProgressStart.name)
             .put(CapsuleSettings.BORDER_PROGRESS_HDR, settings.borderProgressHdr)
             .put(CapsuleSettings.LYRIC_ALIGNMENT, settings.lyricAlignment.name)
@@ -122,6 +123,7 @@ internal object CapsuleBackup {
             showWaveform = if (version < 5) true else flag(CapsuleSettings.SHOW_WAVEFORM),
             borderProgress = data.opt(CapsuleSettings.BORDER_PROGRESS) as? Boolean ?: false,
             borderProgressFollowTint = data.opt(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT) as? Boolean ?: false,
+            borderProgressKeepNativeOnDark = data.opt(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK) as? Boolean ?: false,
             borderProgressStart = if (data.has(CapsuleSettings.BORDER_PROGRESS_START)) {
                 BorderProgressStart.valueOf(data.getString(CapsuleSettings.BORDER_PROGRESS_START))
             } else BorderProgressStart.TOP_CENTER,
@@ -180,6 +182,7 @@ internal fun SharedPreferences.Editor.writeSettings(settings: CapsuleSettings) {
     putBoolean(CapsuleSettings.SHOW_WAVEFORM, settings.showWaveform)
     putBoolean(CapsuleSettings.BORDER_PROGRESS, settings.borderProgress)
     putBoolean(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT, settings.borderProgressFollowTint)
+    putBoolean(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK, settings.borderProgressKeepNativeOnDark)
     putString(CapsuleSettings.BORDER_PROGRESS_START, settings.borderProgressStart.name)
     putBoolean(CapsuleSettings.BORDER_PROGRESS_HDR, settings.borderProgressHdr)
     remove("camera_shape") // Retired in version 4.

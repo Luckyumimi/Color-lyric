@@ -363,6 +363,7 @@
     <string name="tuning_playback">播放顯示</string>
     <string name="border_progress_start">進度起點</string>
     <string name="border_progress_follow_tint">跟隨著色</string>
+    <string name="border_progress_keep_native_on_dark">深色背景保留原生描邊</string>
     <string name="border_progress_start_top">頂部中間</string>
     <string name="border_progress_start_left">左側中間</string>
     <string name="tuning_restore_style">恢復預設樣式</string>

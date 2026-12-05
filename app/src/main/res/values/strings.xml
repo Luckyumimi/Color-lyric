@@ -211,6 +211,7 @@
     <string name="show_waveform">Show audio bars</string>
     <string name="border_progress" tools:ignore="MissingTranslation">Border playback progress</string>
     <string name="border_progress_follow_tint" tools:ignore="MissingTranslation">Follow lyric colors</string>
+    <string name="border_progress_keep_native_on_dark" tools:ignore="MissingTranslation">Keep native border on dark backgrounds</string>
     <string name="border_progress_start" tools:ignore="MissingTranslation">Progress start</string>
     <string name="border_progress_start_top" tools:ignore="MissingTranslation">Top center</string>
     <string name="border_progress_start_left" tools:ignore="MissingTranslation">Left center</string>
