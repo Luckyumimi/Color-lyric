@@ -285,6 +285,7 @@ class TerraMoorModule : XposedModule() {
             plugin.widthChange?.let { method -> installOptional(hooks, "Capsule width handoff hook") {
                 after(method) { receiver, args, _ ->
                     if (args.firstOrNull() == true) runtime.nativeWidthAnimationStarted(receiver)
+                    else runtime.nativeWidthAnimationEnded(receiver)
                 }.also { runtime.viewportHookInstalled() }
             } }
             installOptional(hooks, "Native capsule foreground hook") {
@@ -357,9 +358,21 @@ class TerraMoorModule : XposedModule() {
         val building = ThreadLocal<NativeContract.Plugin.CloseAnimation.Shape>()
         var geometryHook: HookHandle? = null
         try {
-            geometryHook = after(contract.buildGeometry) { helper, _, result ->
-                val shape = building.get()?.takeIf { it.helper === helper } ?: return@after
+            geometryHook = hook(contract.buildGeometry).setExceptionMode(ExceptionMode.PROTECTIVE).intercept { chain ->
+                val shape = building.get()?.takeIf { it.helper === chain.thisObject }
+                    ?: return@intercept chain.proceed()
+                val startBounds = try {
+                    if (runtime.useCurrentMediaCloseBounds(shape)) contract.currentBounds(shape.capsule) else null
+                } catch (failure: Throwable) {
+                    if (!isExpectedFailure(failure)) throw failure
+                    report("Media close start bounds", failure)
+                    null
+                }
+                val result = if (startBounds == null) chain.proceed() else {
+                    chain.proceed(chain.args.toTypedArray().apply { this[0] = startBounds })
+                }
                 (result as? ValueAnimator)?.let { runtime.anchorMediaClose(shape, it) }
+                result
             }
             hooks += hook(contract.build).setExceptionMode(ExceptionMode.PROTECTIVE).intercept { chain ->
                 val previous = building.get()

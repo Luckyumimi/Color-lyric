@@ -9,6 +9,13 @@ internal class WordLyricScroll private constructor(private val starts: FloatArra
         return starts[index] + (ends[index] - starts[index]) * fraction
     }
 
+    fun sweepAt(index: Int, fraction: Float, feather: Float): Float {
+        if (index < 0) return starts.first() - 1.5f * feather
+        val start = starts[index] - if (index == 0) 1.5f * feather else 0f
+        val end = ends[index] + if (index == starts.lastIndex) 0.5f * feather else 0f
+        return start + (end - start) * fraction
+    }
+
     companion object {
         fun fromLayout(words: List<LyricWord>, lineWidth: Float, advance: (Int) -> Float): WordLyricScroll? {
             if (!lineWidth.isFinite() || lineWidth <= 0f || words.none { (it.endMs ?: it.startMs) > it.startMs }) return null

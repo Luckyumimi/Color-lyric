@@ -13,30 +13,55 @@ import shop.terramoor.github.io.lyrics.LyricWord
 import shop.terramoor.github.io.lyrics.Timeline
 import shop.terramoor.github.io.settings.CapsuleSettings
 import shop.terramoor.github.io.settings.SecondRowContent
-import shop.terramoor.github.io.systemui.countdownDotScale
+import shop.terramoor.github.io.systemui.AmllCountdownAnimation
 import shop.terramoor.github.io.systemui.interludeCapsuleWidth
 import shop.terramoor.github.io.systemui.interludeViewportInset
+import shop.terramoor.github.io.systemui.interludeWidthRedrawDelay
 
 class LyricCountdownTest {
     private val enabled = CapsuleSettings(introDots = true, wordLyrics = true)
 
-    @Test fun dotsCompleteWholeBreathsBeforeTheFinalSecond() {
-        fun scale(elapsed: Long) = countdownDotScale(elapsed, 11000L, isIntro = true)
-        assertEquals(1f, scale(0L), 0f)
-        assertEquals(1.25f, scale(2500L), 0f)
-        assertEquals(1f, scale(5000L), 0f)
-        assertEquals(1.25f, scale(7500L), 0f)
-        assertEquals(1f, scale(9999L), 0.0001f)
-        assertEquals(1f, scale(10000L), 0f)
-        assertEquals(1f, scale(11000L), 0f)
+    @Test fun dotsBreatheThenExpandAndShrinkWhileFadingOut() {
+        val dots = AmllCountdownAnimation()
+        fun sample(time: Long) = dots.sample(time, 11000L, isIntro = true)
+        sample(2500L)
+        assertEquals(1.25f, dots.scale, 0.0001f)
+        sample(5000L)
+        assertEquals(1f, dots.scale, 0.0001f)
+        sample(10000L)
+        assertEquals(1f, dots.scale, 0f)
+        val third = dots.dotAlpha[2]
+        sample(10750L)
+        assertEquals(1.25f, dots.scale, 0f)
+        assertTrue(dots.dotAlpha[2] > third)
+        sample(10999L)
+        assertTrue(dots.scale < 0.5f)
+        assertTrue(dots.dotAlpha.all { it < 0.05f })
+        assertNull(sample(11000L))
     }
 
-    @Test fun shortIntroHoldsScaleAndInterludeLeavesRoomBeforeBreathing() {
-        assertEquals(1f, countdownDotScale(1500L, 3999L, isIntro = true), 0f)
-        assertEquals(1.25f, countdownDotScale(1500L, 4000L, isIntro = true), 0f)
-        assertEquals(1f, countdownDotScale(500L, 7500L, isIntro = false), 0f)
-        assertEquals(1.25f, countdownDotScale(3500L, 7500L, isIntro = false), 0f)
-        assertEquals(1f, countdownDotScale(6500L, 7500L, isIntro = false), 0f)
+    @Test fun entryHoldsAndStaggersAndShortRemainingTimeSkipsTheAnimation() {
+        val dots = AmllCountdownAnimation()
+        assertEquals(500L, dots.sample(0L, 7500L, isIntro = false))
+        assertEquals(0L, dots.sample(600L, 7500L, isIntro = false))
+        assertTrue(dots.dotAlpha[0] > dots.dotAlpha[1] && dots.dotAlpha[1] > dots.dotAlpha[2])
+        assertEquals(500L, dots.sample(0L, 4000L, isIntro = true, reentered = true))
+        assertEquals(0L, dots.sample(2000L, 4000L, isIntro = true, reentered = true))
+        assertEquals(1f, dots.scale, 0f)
+        assertTrue(dots.dotAlpha.all { kotlin.math.abs(it - 0.9f) < 0.0001f })
+        assertNull(dots.sample(500L, 2409L, isIntro = false))
+    }
+
+    @Test fun widthAnimatesWhileCountdownDotsWaitToEnterOrStayHidden() {
+        val gap = LyricCountdown(2000L, 9500L)
+        val dots = AmllCountdownAnimation()
+        assertEquals(240L, dots.sample(260L, 7500L, isIntro = false))
+        assertEquals(0L, interludeWidthRedrawDelay(gap, 2260L))
+        assertEquals(0L, interludeWidthRedrawDelay(gap, 2499L))
+        assertEquals(6580L, interludeWidthRedrawDelay(gap, 2500L))
+        assertEquals(0L, interludeWidthRedrawDelay(gap, 9080L))
+        assertNull(interludeWidthRedrawDelay(gap, 9468L))
+        assertNull(interludeWidthRedrawDelay(gap, 9500L))
     }
 
     @Test fun interludeWidthContractsAfterTheLyricTransitionBreathesAndReopensBeforeTheNextLine() {

@@ -386,6 +386,21 @@ internal object NativeContract {
             private val closeContainer = fragment.field("d", container)
             private val closeCapsule = fragment.field("e", capsule)
             private val closeGeometry = fragment.field("i", geometry)
+            private val boundsConstructor = try {
+                bounds.getDeclaredConstructor(
+                    Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+                    Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
+                ).apply { isAccessible = true }
+            } catch (_: NoSuchMethodException) {
+                null
+            }
+
+            fun currentBounds(capsule: ViewGroup): Any? = boundsConstructor?.newInstance(
+                capsule.alpha, capsule.scaleX, capsule.translationX, capsule.translationY,
+                capsule.left, capsule.top, capsule.right, capsule.bottom,
+            )
 
             fun shape(fragment: Any) = Shape(
                 checkNotNull(closeGeometry.get(fragment)),
@@ -395,6 +410,8 @@ internal object NativeContract {
 
             data class Shape(val helper: Any, val container: ViewGroup, val capsule: ViewGroup)
         }
+
+        fun hasNoItem(active: ViewGroup): Boolean = item.invoke(active) == null
 
         fun hasOwner(active: ViewGroup, notificationKey: String): Boolean {
             if (notificationKey.startsWith(COS16_KEY_PREFIX) && cos16BoundCapsules[active] == notificationKey) {

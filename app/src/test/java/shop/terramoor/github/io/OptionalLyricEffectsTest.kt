@@ -20,29 +20,18 @@ import shop.terramoor.github.io.systemui.cameraLyricTravel
 import shop.terramoor.github.io.systemui.cameraHeadInset
 import shop.terramoor.github.io.systemui.cameraWordFade
 import shop.terramoor.github.io.systemui.cameraWordShift
-import shop.terramoor.github.io.systemui.introDotFill
+import shop.terramoor.github.io.systemui.AmllCountdownAnimation
 import shop.terramoor.github.io.systemui.wordFollowAnchor
 import shop.terramoor.github.io.systemui.wordFollowProgress
 
 class OptionalLyricEffectsTest {
-    @Test fun longWordEmphasisRisesAfterTheBaselineAndFadesBeforeTheWordEnds() {
-        val word = LyricWord(0, 1, 1000L, 3000L)
-        assertEquals(0f, word.sustainEmphasis(999L), 0f)
-        assertEquals(0f, word.sustainEmphasis(1170L), 0f)
-        assertEquals(0.5f, word.sustainEmphasis(1330L), 0f)
-        assertEquals(1f, word.sustainEmphasis(1490L), 0f)
-        assertEquals(1f, word.sustainEmphasis(2680L), 0f)
-        assertEquals(0.5f, word.sustainEmphasis(2840L), 0f)
-        assertEquals(0f, word.sustainEmphasis(3000L), 0f)
-        assertEquals(0f, word.sustainEmphasis(3500L), 0f)
-    }
-
-    @Test fun untimedAndShortWordsNeverGetLongNoteEmphasis() {
-        val word = LyricWord(0, 1, 1000L, 2200L)
-        assertEquals(1f, word.sustainEmphasis(1600L), 0f)
-        for (end in listOf(null, 1000L, 2199L)) {
-            assertEquals(0f, word.copy(endMs = end).sustainEmphasis(1600L), 0f)
-        }
+    @Test fun longNoteLiftStartsPerGraphemeAndSettlesAboveTheBaseline() {
+        val word = AmllWordGlow(2000L, finalWord = false, characterCount = 2)
+        assertTrue(word.liftEm(300L, 0) > 0f)
+        assertEquals(0f, word.liftEm(300L, 1), 0f)
+        assertEquals(word.liftEm(1400L, 0), word.liftEm(1800L, 1), 0.0001f)
+        assertTrue(word.liftEm(1400L, 0) > word.liftEm(word.liftEndOffsetMs, 0))
+        assertEquals(0.05f, word.liftEm(word.liftEndOffsetMs, 1), 0.0001f)
     }
 
     @Test fun glowUsesAmllDurationAndWordLengthThresholds() {
@@ -121,13 +110,14 @@ class OptionalLyricEffectsTest {
         assertNull(WordLyricScroll.fromLayout(listOf(LyricWord(0, 1, 0L)), 100f) { it * 100f })
     }
 
-    @Test fun unsungWordStartsBelowTheBaselineAndSettlesFromBelow() {
-        val word = LyricWord(0, 1, 1000L, 1800L)
-        assertEquals(1f, word.baselineOffset(999L), 0f)
-        assertEquals(1f, word.baselineOffset(1000L), 0f)
-        assertEquals(0.5f, word.baselineOffset(1085L), 0f)
-        assertEquals(0f, word.baselineOffset(1170L), 0f)
-        assertEquals(0f, word.baselineOffset(1800L), 0f)
+    @Test fun shortWordKeepsRisingAfterItsHighlightFinishes() {
+        assertEquals(0f, AmllWordGlow.normalLiftEm(-1L, 200L), 0f)
+        val atWordEnd = AmllWordGlow.normalLiftEm(200L, 200L)
+        val atHalf = AmllWordGlow.normalLiftEm(500L, 200L)
+        assertTrue(atWordEnd in 0f..atHalf)
+        assertEquals(0.0342f, atHalf, 0.0002f)
+        assertEquals(0.05f, AmllWordGlow.normalLiftEm(1000L, 200L), 0.0001f)
+        assertEquals(atHalf, AmllWordGlow.normalLiftEm(1000L, 2000L), 0.0001f)
     }
 
     @Test fun cameraAvoidanceScrollsTightlyPackedLinesAndFadesOnlyTheCrossingCluster() {
@@ -190,8 +180,9 @@ class OptionalLyricEffectsTest {
         assertEquals(3000L, intro.endMs)
         assertNull(presenter.introAt(3000L) { error("Track data read after the intro") })
         assertNull(presenter.introAt(6900L))
-        assertEquals(1f, introDotFill(0, 1500L, 3000L), 0f)
-        assertTrue(introDotFill(1, 1500L, 3000L) > introDotFill(2, 1500L, 3000L))
+        val dots = AmllCountdownAnimation()
+        dots.sample(1500L, 3000L, isIntro = true)
+        assertTrue(dots.dotAlpha.all { kotlin.math.abs(it - 0.9f) < 0.0001f })
     }
 
     @Test fun rightCameraBufferOnlyOffsetsTheStartOfScrolling() {

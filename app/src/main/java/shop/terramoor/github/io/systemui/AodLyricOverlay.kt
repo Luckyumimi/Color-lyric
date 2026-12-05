@@ -27,9 +27,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import shop.terramoor.github.io.lyrics.LyricCountdown
 import java.lang.ref.WeakReference
-import kotlin.math.PI
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * Borderless multi-line AOD lyric overlay (HyperLyrics Enhanced / Fluid Cloud style) injected into
@@ -500,6 +498,7 @@ internal class AodLyricOverlay(
                     elapsedMs = (positionMs - countdown.startMs).coerceAtLeast(0L),
                     durationMs = (countdown.endMs - countdown.startMs).coerceAtLeast(1L),
                     moving = playing,
+                    isIntro = countdown.isIntro,
                 )
                 if (dv.visibility != View.VISIBLE) dv.visibility = View.VISIBLE
                 if (playing) dv.startWave() else dv.stopWave()
@@ -860,36 +859,34 @@ internal class AodLyricOverlay(
         runCatching { if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release() }
     }
 
-    /** Gentle wave-bobbing 3 dots combined with left-to-right countdown brightening on AOD. */
+    /** Uses the capsule timing with the AOD view's existing dimensions and wake policy. */
     private class AodCountdownDotsView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
         private val density = resources.displayMetrics.density
-        private var phaseRad: Float = 0f
+        private val countdownAnimation = AmllCountdownAnimation()
+        private var isIntro = false
         private var baseElapsedMs: Long = 0L
         private var baseRealtimeMs: Long = 0L
         private var durationMs: Long = 1L
         private var moving: Boolean = false
         private var animator: ValueAnimator? = null
 
-        fun updateCountdown(elapsedMs: Long, durationMs: Long, moving: Boolean) {
+        fun updateCountdown(elapsedMs: Long, durationMs: Long, moving: Boolean, isIntro: Boolean) {
             this.baseElapsedMs = elapsedMs
             this.baseRealtimeMs = SystemClock.elapsedRealtime()
             this.durationMs = durationMs.coerceAtLeast(1L)
             this.moving = moving
+            this.isIntro = isIntro
             invalidate()
         }
 
         fun startWave() {
             if (animator?.isRunning == true) return
-            animator = ValueAnimator.ofFloat(0f, (2.0 * PI).toFloat()).apply {
-                duration = WAVE_CYCLE_MS
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1_000L
                 repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.RESTART
                 interpolator = LinearInterpolator()
-                addUpdateListener { anim ->
-                    phaseRad = anim.animatedValue as Float
-                    invalidate()
-                }
+                addUpdateListener { invalidate() }
                 start()
             }
         }
@@ -912,19 +909,14 @@ internal class AodLyricOverlay(
             val liveElapsed = if (moving && baseRealtimeMs > 0L) {
                 (baseElapsedMs + (SystemClock.elapsedRealtime() - baseRealtimeMs)).coerceIn(0L, durationMs)
             } else baseElapsedMs
-            val baseRadius = 3.7f * density
-            val step = 15.5f * density
-            val amplitude = 2.0f * density
+            if (countdownAnimation.sample(liveElapsed, durationMs, isIntro) != 0L) return
+            val radius = 3.7f * density * countdownAnimation.scale
+            val step = 15.5f * density * countdownAnimation.scale
             val cx = w * 0.5f
             val cy = h * 0.5f
             repeat(3) { index ->
-                val wave = sin((phaseRad - index * 0.9f).toDouble()).toFloat()
-                val dy = -wave * amplitude
-                val radius = baseRadius * (1f + 0.08f * wave)
-                val countdownAlpha = introDotFill(index, liveElapsed, durationMs)
-                val alphaFactor = (countdownAlpha + 0.06f * wave).coerceIn(0.22f, 1f)
-                paint.alpha = (255 * alphaFactor).roundToInt().coerceIn(56, 255)
-                canvas.drawCircle(cx + (index - 1) * step, cy + dy, radius, paint)
+                paint.alpha = (255 * countdownAnimation.dotAlpha[index]).roundToInt()
+                canvas.drawCircle(cx + (index - 1) * step, cy, radius, paint)
             }
         }
     }
@@ -934,7 +926,6 @@ internal class AodLyricOverlay(
         const val OVERLAY_TAG = "colorlyric_aod_overlay"
         const val ALARM_TAG = "ColorLyricAodTick"
         const val CARD_WIDTH_FRACTION = 0.88f
-        const val WAVE_CYCLE_MS = 1_700L
         const val OVERLAY_ENTRY_DURATION_MS = 340L
         const val LINE_SLIDE_DURATION_MS = 280L
         val SLIDE_INTERPOLATOR = DecelerateInterpolator(2.0f)

@@ -420,7 +420,8 @@ private fun SettingsPage(
     val restartReminderVisible by app.restartReminder.visible.collectAsState()
     var showRestartConfirmation by remember { mutableStateOf(false) }
     var lyricStack by rememberSaveable { mutableStateOf(listOf(LyricsSection.HOME.name)) }
-    var hdrPage by rememberSaveable { mutableStateOf(false) }
+    var tuningSection by rememberSaveable { mutableStateOf(TuningSection.HOME) }
+    val inTuningDetail = currentTab == SettingsTab.TUNING && tuningSection != TuningSection.HOME
     val lyricSection = LyricsSection.entries.firstOrNull { it.name == lyricStack.lastOrNull() }
         ?: if (lyricStack.lastOrNull() == "PROCESSING") LyricsSection.AI_TRANSLATION else LyricsSection.HOME
     val inLyricsDetail = currentTab == SettingsTab.SETTINGS && lyricSection != LyricsSection.HOME
@@ -467,7 +468,7 @@ private fun SettingsPage(
     }
     BackHandler(currentTab != SettingsTab.HOME) {
         if (inCache && cacheSearching) closeCacheSearch()
-        else if (currentTab == SettingsTab.TUNING && hdrPage) hdrPage = false
+        else if (inTuningDetail) tuningSection = tuningSection.parent()
         else if (inLyricsDetail) closeLyricSection() else selectTab(SettingsTab.HOME)
     }
     val colors = COUITheme.colorScheme
@@ -480,13 +481,21 @@ private fun SettingsPage(
     val lyricsBehaviors = LyricsSection.entries.map { section ->
         androidx.compose.runtime.key(section) { COUIScrollBehavior() }
     }
-    val hdrBehavior = COUIScrollBehavior()
+    val tuningBehaviors = TuningSection.entries.map { section ->
+        androidx.compose.runtime.key(section) { COUIScrollBehavior() }
+    }
     // Each animated page owns its bar and content insets for the entire transition.
-    val routeFrame: @Composable (SettingsTab, LyricsSection?, Boolean, @Composable () -> Unit) -> Unit = { tab, section, inHdrDetail, content ->
+    val routeFrame: @Composable (SettingsTab, LyricsSection?, TuningSection?, @Composable () -> Unit) -> Unit = { tab, section, tuning, content ->
         val inLyricsDetail = section != null && section != LyricsSection.HOME
         val inCache = section?.isCacheList == true
-        val barBehavior = if (inHdrDetail) hdrBehavior else if (section == null) barBehaviors[tab.ordinal] else lyricsBehaviors[section.ordinal]
-        val barTitle = section?.titleRes ?: if (inHdrDetail) R.string.hdr_settings else if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
+        val barBehavior = when {
+            tuning != null -> tuningBehaviors[tuning.ordinal]
+            section != null -> lyricsBehaviors[section.ordinal]
+            else -> barBehaviors[tab.ordinal]
+        }
+        val barTitle = section?.titleRes ?: tuning?.titleRes
+            ?: if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
+        val inTuningDetail = tuning != null && tuning != TuningSection.HOME
         val pageBackdrop = rememberPageBackdrop()
         val pageMaterial = rememberMaterialBackdropProvider(pageBackdrop)
         val pagePopup = rememberPopupMaterialBlur(pageBackdrop)
@@ -497,11 +506,15 @@ private fun SettingsPage(
                 CompositionLocalProvider(LocalMaterialBackdrop provides pageMaterial) {
                     TopAppBar(
                         title = stringResource(barTitle),
-                        navigationIcon = { if (inLyricsDetail || inHdrDetail) LyricsBackButton {
-                            if (inHdrDetail) hdrPage = false
-                            else
-                            if (inCache && cacheSearching) closeCacheSearch() else closeLyricSection()
-                        } },
+                        navigationIcon = {
+                            if (inLyricsDetail || inTuningDetail) LyricsBackButton {
+                                when {
+                                    tuning != null -> tuningSection = tuning.parent()
+                                    inCache && cacheSearching -> closeCacheSearch()
+                                    else -> closeLyricSection()
+                                }
+                            }
+                        },
                         searchState = cacheSearchState.takeIf { inCache },
                         bottomContent = {
                             if (inCache) TopAppBarSearchBar(
@@ -584,13 +597,13 @@ private fun SettingsPage(
                         state = pager,
                         modifier = Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = bottomClearance)),
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !inLyricsDetail && !(currentTab == SettingsTab.TUNING && hdrPage),
+                        userScrollEnabled = !inLyricsDetail && !inTuningDetail,
                         key = { tabs[it].name },
                     ) { page ->
                         val tab = tabs[page]
                         pageState.SaveableStateProvider(tab.name) {
                             when (tab) {
-                                SettingsTab.HOME -> routeFrame(tab, null, false) { HomePage(
+                                SettingsTab.HOME -> routeFrame(tab, null, null) { HomePage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app,
                                     installedSinceBoot, firstInstall, restartReminderVisible,
                                     hookEvidenceSince, currentTab == tab,
@@ -598,21 +611,32 @@ private fun SettingsPage(
                                     simulateColorOs16,
                                 ) }
                                 SettingsTab.TUNING -> AnimatedContent(
-                                    targetState = hdrPage,
+                                    targetState = tuningSection,
                                     modifier = Modifier.fillMaxSize().clipToBounds(),
                                     transitionSpec = {
-                                        val direction = if (targetState) 1 else -1
+                                        val direction = if (targetState.depth > initialState.depth) 1 else -1
                                         (slideInHorizontally(tween(280)) { direction * it } togetherWith
                                             slideOutHorizontally(tween(280)) { -direction * it }).using(null)
                                     },
-                                    label = "hdrSettingsNavigation",
-                                ) { inHdrDetail ->
-                                    tuningPageState.SaveableStateProvider(if (inHdrDetail) "hdr" else "tuning") {
-                                        routeFrame(tab, null, inHdrDetail) {
-                                            if (inHdrDetail) HdrSettingsPage(Modifier.fillMaxSize(), bottomClearance, state, app)
-                                            else TuningPage(Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab,
-                                                translationHelpHidden, onHideTranslationHelp, customFontBusy,
-                                                onChooseCustomFont, onClearCustomFont, { hdrPage = true })
+                                    label = "tuningSectionNavigation",
+                                ) { section ->
+                                    tuningPageState.SaveableStateProvider(section.name) {
+                                        routeFrame(tab, null, section) {
+                                            val modifier = Modifier.fillMaxSize()
+                                            val pageVisible = currentTab == tab && tuningSection == section
+                                            when (section) {
+                                                TuningSection.HOME -> TuningOverviewPage(
+                                                    modifier, bottomClearance, state, app, pageVisible,
+                                                    onOpenSection = { tuningSection = it },
+                                                )
+                                                TuningSection.HDR -> HdrSettingsPage(modifier, bottomClearance, state, app)
+                                                else -> TuningCategoryPage(
+                                                    modifier, bottomClearance, state, app, pageVisible,
+                                                    translationHelpHidden, onHideTranslationHelp, customFontBusy,
+                                                    onChooseCustomFont, onClearCustomFont, section,
+                                                    onOpenHdr = { tuningSection = TuningSection.HDR },
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -620,9 +644,9 @@ private fun SettingsPage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab, lyricSection, lyricStack.size, ::openLyricSection,
                                     ::closeLyricSection, clearLyricCachePrompt, { clearLyricCachePrompt = false },
                                     cacheQuery.takeIf { cacheSearching }.orEmpty(), cacheSearchState,
-                                    pageFrame = { section, content -> routeFrame(tab, section, false, content) },
+                                    pageFrame = { section, content -> routeFrame(tab, section, null, content) },
                                 )
-                                SettingsTab.ABOUT -> routeFrame(tab, null, false) { AboutPage(
+                                SettingsTab.ABOUT -> routeFrame(tab, null, null) { AboutPage(
                                     Modifier.fillMaxSize(), bottomClearance, version, canUseBackup, onExport, onImport,
                                     openWeb, {
                                         copySupportGroup()

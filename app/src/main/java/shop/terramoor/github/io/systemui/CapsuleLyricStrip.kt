@@ -34,7 +34,8 @@ import java.util.Locale
 
 private const val CAMERA_FADE_RADIUS_DP = 2f
 private const val WORD_SWEEP_FEATHER_DP = 3f
-private const val UNPLAYED_ALPHA = 0.55f
+private const val LEGACY_UNPLAYED_ALPHA = 0.55f
+private const val AMLL_UNPLAYED_ALPHA = 0.4f
 internal const val LYRIC_MOTION_DURATION_MS = 260L
 
 /** Draws each lyric lane once, with an optional mask over the camera. */
@@ -45,9 +46,9 @@ internal class CapsuleLyricStrip(
     var customTypeface: (Boolean, Boolean) -> Typeface? = { _, _ -> null }
     private val lyricTypeface = Typeface.create(Typeface.DEFAULT, 600, false)
     private val boldTypeface = Typeface.create(Typeface.DEFAULT, 700, false)
-    private val firstRow = Lane(density, defaultUnsungOffsetPx = density)
+    private val firstRow = Lane(density)
     private val secondRow = Lane(density)
-    private val priorFirstRow = Lane(density, defaultUnsungOffsetPx = density)
+    private val priorFirstRow = Lane(density)
     private val priorSecondRow = Lane(density)
     private var frame: LyricFrame? = null
     private var motion = LineMotion.UP
@@ -70,7 +71,9 @@ internal class CapsuleLyricStrip(
     fun update(frame: LyricFrame?, settings: CapsuleSettings, ink: LyricInk = LyricInk.WHITE) {
         this.frame = frame
         firstRow.wordLiftEnabled = settings.wordLift
+        secondRow.wordLiftEnabled = settings.wordLift
         priorFirstRow.wordLiftEnabled = settings.wordLift
+        priorSecondRow.wordLiftEnabled = settings.wordLift
         motion = settings.motion
         lyricAlignment = settings.lyricAlignment
         trueFullScreen = settings.trueFullScreen
@@ -120,6 +123,7 @@ internal class CapsuleLyricStrip(
         trackInfoMarquee: TrackInfoDisplayMarquee? = null,
         trackInfoSettled: Boolean = true,
         hdrRatio: Float = 1f,
+        countdownReentryMs: Long? = null,
     ): Long? {
         val current = frame ?: return null
         if (right <= left || bottom <= top || opacity <= 0f) return null
@@ -162,9 +166,12 @@ internal class CapsuleLyricStrip(
                         second.hdrAllInk = secondAllInk
                     }
                 } else null
-                return introDots.draw(canvas, dotsLeft, top, right, bottom, density,
-                    elapsed, duration, countdown.isIntro, introColor, alpha * introOpacity, offsetY,
-                    if (hdrCountdown) hdrRatio else 1f) ?: infoDelay
+                val reentry = countdownReentryMs?.takeIf { countdown == current.countdown }
+                val anchor = reentry ?: countdown.startMs
+                val dotsDelay = introDots.draw(canvas, dotsLeft, top, right, bottom, density,
+                    time - anchor, countdown.endMs - anchor, countdown.isIntro, introColor, alpha * introOpacity, offsetY,
+                    if (hdrCountdown) hdrRatio else 1f, reentered = reentry != null)
+                return if (dotsDelay != null && infoDelay != null) minOf(dotsDelay, infoDelay) else dotsDelay ?: infoDelay
             } finally {
                 canvas.restoreToCount(save)
             }
@@ -223,8 +230,9 @@ internal class CapsuleLyricStrip(
         val priorPreviewIsStatic = current.priorRows?.nextLyricStartMs != null || current.priorTrackProgress != null
         firstRow.sampleWords(position)
         secondRow.sampleWords(if (secondIsStatic) Long.MIN_VALUE else position)
-        priorFirstRow.sampleWords(minOf(position, current.displayStartMs))
-        priorSecondRow.sampleWords(if (priorPreviewIsStatic) Long.MIN_VALUE else minOf(position, current.displayStartMs))
+        priorFirstRow.sampleOutgoingWords(position, current.displayStartMs)
+        if (priorPreviewIsStatic) priorSecondRow.sampleWords(Long.MIN_VALUE)
+        else priorSecondRow.sampleOutgoingWords(position, current.displayStartMs)
         // The timed original supplies the progress even when the translation is above it.
         val wordProgress = firstRow.wordProgress(viewport, feather, anchor, secondRow.takeUnless { secondIsStatic })
             ?: if (secondIsStatic) null else secondRow.wordProgress(viewport, feather, anchor, firstRow)
@@ -355,12 +363,13 @@ internal class CapsuleLyricStrip(
 
     private fun pairTop(center: Float, first: Lane, second: Lane) = center - (first.height + second.height) / 2f
 
-    private class Lane(density: Float, private val defaultUnsungOffsetPx: Float = 0f) {
+    private class Lane(density: Float) {
         var wordLiftEnabled = true
-        private val rowUnsungOffsetPx: Float get() = if (wordLiftEnabled) defaultUnsungOffsetPx else 0f
         private val outerMask = OuterLyricMask()
         private val cameraBufferPx = CAMERA_FADE_RADIUS_DP * density
-        private val wordSweep by lazy { WordHighlightSweep(WORD_SWEEP_FEATHER_DP * density) }
+        private val legacySweep by lazy { WordHighlightSweep(LEGACY_UNPLAYED_ALPHA) }
+        private val lineSweep by lazy { WordHighlightSweep(AMLL_UNPLAYED_ALPHA) }
+        private val legacyFeatherPx = WORD_SWEEP_FEATHER_DP * density
         private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         private val defaultLocales = paint.textLocales
         private val japaneseLocales = LocaleList(Locale.JAPAN)
@@ -386,17 +395,16 @@ internal class CapsuleLyricStrip(
         private var wordScroll: WordLyricScroll? = null
         private var wordIndex = -1
         private var wordFraction = 0f
-        private var wordOffset = 0f
         private data class GlowingWord(val glow: AmllWordGlow, val boundaries: IntArray, val startMs: Long) {
             val endMs = startMs + glow.endOffsetMs
         }
 
+        private var wordEmphases = emptyList<GlowingWord?>()
         private var glowingWords = emptyList<GlowingWord>()
+        private var liftEnds = longArrayOf()
         private var hasGlow = false
-        private var wordEmphasis = 0f
         private var wordPosition = 0L
-        private var liftText = ""
-        private var liftBreaks = intArrayOf()
+        private var retreatMs: Long? = null
         private var avoidWords = false
         private var cameraUnits = emptyList<CameraWordBounds>()
         private var cameraGraphemes = emptyList<CameraWordBounds>()
@@ -455,7 +463,9 @@ internal class CapsuleLyricStrip(
                 wordSource = emptyList()
                 words = emptyList()
                 wordScroll = null
+                wordEmphases = emptyList()
                 glowingWords = emptyList()
+                liftEnds = longArrayOf()
                 cameraUnits = emptyList()
                 cameraGraphemes = emptyList()
             }
@@ -487,13 +497,13 @@ internal class CapsuleLyricStrip(
                     val start = measured.getLineLeft(0)
                     WordLyricScroll.fromLayout(words, width) { measured.getPrimaryHorizontal(it) - start }
                 } else null
-                glowingWords = if (wordScroll != null && measured != null) {
+                wordEmphases = if (wordScroll != null && measured != null) {
                     val value = measured.text.toString()
                     val breaks = BreakIterator.getCharacterInstance().apply { setText(value) }
-                    words.mapIndexedNotNull { index, word ->
+                    words.mapIndexed { index, word ->
                         val duration = (word.endMs ?: word.startMs) - word.startMs
                         if (!AmllWordGlow.appliesTo(value.substring(word.from, word.until), duration)) {
-                            return@mapIndexedNotNull null
+                            return@mapIndexed null
                         }
                         val boundaries = buildList {
                             add(word.from)
@@ -508,19 +518,36 @@ internal class CapsuleLyricStrip(
                         GlowingWord(glow, boundaries, word.startMs)
                     }
                 } else emptyList()
+                glowingWords = wordEmphases.filterNotNull()
+                var latestEnd = Long.MIN_VALUE
+                liftEnds = LongArray(words.size) { index ->
+                    val word = words[index]
+                    val duration = (word.endMs ?: word.startMs) - word.startMs
+                    val liftDuration = wordEmphases.getOrNull(index)?.glow?.liftEndOffsetMs
+                        ?: AmllWordGlow.normalLiftDuration(duration)
+                    latestEnd = maxOf(latestEnd, word.startMs + liftDuration)
+                    latestEnd
+                }
             }
             paint.color = rgb
             paint.alpha = (opacity * 255 + 50) / 100
         }
 
+        fun sampleOutgoingWords(position: Long, exitMs: Long) {
+            sampleWords(minOf(position, exitMs))
+            if (position >= exitMs) {
+                retreatMs = position - exitMs
+                hasGlow = hasGlow && position - exitMs < AMLL_GLOW_SETTLE_MS
+            }
+        }
+
         fun sampleWords(position: Long) {
+            retreatMs = null
             val match = words.binarySearchBy(position) { it.startMs }
             wordIndex = if (match < 0) -match - 2 else match
             while (wordIndex + 1 < words.size && words[wordIndex + 1].startMs <= position) wordIndex++
             val word = words.getOrNull(wordIndex)
             wordFraction = word?.fraction(position) ?: 0f
-            wordOffset = word?.baselineOffset(position) ?: 1f
-            wordEmphasis = if (rowUnsungOffsetPx > 0f) word?.sustainEmphasis(position) ?: 0f else 0f
             wordPosition = position
             hasGlow = glowingWords.any { position >= it.startMs && position < it.endMs }
         }
@@ -562,7 +589,7 @@ internal class CapsuleLyricStrip(
 
         fun wordRedrawDelay(position: Long): Long? {
             val word = words.getOrNull(wordIndex)
-            if (hasGlow) return 0L
+            if (hasGlow || wordLiftEnabled && wordIndex >= 0 && position < liftEnds[wordIndex]) return 0L
             if (word != null && position < (word.endMs ?: word.startMs)) return 0L
             return words.getOrNull(wordIndex + 1)?.let { (it.startMs - position).coerceAtLeast(1L) }
         }
@@ -615,14 +642,13 @@ internal class CapsuleLyricStrip(
                 lerp(previous.paint.alpha.toFloat(), paint.alpha.toFloat(), phase) * alpha, fade,
                 blendInk(previous.paint.color, paint.color, phase.toDouble()),
                 head = lerp(previousHead, head, phase), tail = lerp(previousHead, tail, phase),
-                unsungOffsetPx = lerp(previous.rowUnsungOffsetPx, rowUnsungOffsetPx, phase),
             )
         }
 
         private fun drawAt(
             canvas: Canvas, viewport: CapsuleTextViewport, feather: OuterLyricFeather,
             y: Float, offset: Float, scale: Float, inkAlpha: Float, fade: EdgeFade, color: Int = paint.color,
-            head: Float, tail: Float, unsungOffsetPx: Float = rowUnsungOffsetPx,
+            head: Float, tail: Float,
         ) {
             val measured = layout ?: return
             if (inkAlpha <= 0f) return
@@ -633,11 +659,10 @@ internal class CapsuleLyricStrip(
             val viewportWidth = viewport.right - viewport.left
             val shift = cameraShift(width * scale, viewportWidth, offset, head, tail, scale)
             val crossing = cameraWordFade(cameraGraphemes, cameraSeam, offset, scale, shift)
-            val lowerMargin = if (words.isEmpty()) 0f else unsungOffsetPx
-            val lift = if (rowUnsungOffsetPx > 0f) wordEmphasis * unsungOffsetPx else 0f
+            val liftScale = if (wordLiftEnabled && wordIndex >= 0) paint.textSize * scale else 0f
             val glowPadding = if (hasGlow) paint.textSize * 0.5f * scale else 0f
-            val top = y - inkTopExtra * scale - lift - glowPadding
-            val bottom = y + (measured.height + inkBottomExtra) * scale + lowerMargin + glowPadding
+            val top = y - inkTopExtra * scale - liftScale * AMLL_WORD_LIFT_CLIP_EM - glowPadding
+            val bottom = y + (measured.height + inkBottomExtra) * scale + glowPadding
             try {
                 outerMask.draw(canvas, viewport.left, top, viewport.right, bottom, feather, fade) masked@{ target ->
                     // Clip from the translated split so ink from the left slice cannot reappear on the right.
@@ -657,7 +682,7 @@ internal class CapsuleLyricStrip(
                         sx = 0f
                         sy = 0f
                     }
-                    drawLayout(target, measured, shift, crossing, unsungOffsetPx, lift) { dx, dy, brightness, sweep, lit ->
+                    drawLayout(target, measured, shift, crossing, liftScale) { dx, dy, brightness, sweep, lit ->
                         paint.alpha = (inkAlpha * brightness).toInt()
                         if (textured) {
                             textureMatrix.setScale(sx / scale, sy / scale)
@@ -668,13 +693,13 @@ internal class CapsuleLyricStrip(
                             shader.setLocalMatrix(textureMatrix)
                             paint.shader = shader
                         } else paint.shader = gradientShader
-                        if (sweep) paint.shader = wordSweep.applyTo(paint.shader, color)
+                        if (sweep != null) paint.shader = sweep.applyTo(paint.shader, color)
                         if (hdrRatio > 1f && (lit || hdrAllInk)) {
                             paint.shader = hdrInk.apply(
-                                paint.shader ?: wordSweep.solidShader(color), hdrRatio,
-                                if (sweep) wordSweep.gradientStart else 0f,
-                                if (sweep) wordSweep.featherWidth else 0f,
-                                movingInk = textured || sweep,
+                                paint.shader ?: lineSweep.solidShader(color), hdrRatio,
+                                sweep?.gradientStart ?: 0f,
+                                sweep?.featherWidth ?: 0f,
+                                movingInk = textured || sweep != null,
                             )
                         }
                         target.translate(x + dx, y + dy)
@@ -690,25 +715,25 @@ internal class CapsuleLyricStrip(
 
         private fun drawLayout(
             canvas: Canvas, measured: StaticLayout, shift: CameraWordShift?, crossing: CameraWordFade?,
-            unsungOffsetPx: Float, lift: Float,
-            prepare: (dx: Float, dy: Float, alpha: Float, sweep: Boolean, lit: Boolean) -> Unit,
+            liftScale: Float,
+            prepare: (dx: Float, dy: Float, alpha: Float, sweep: WordHighlightSweep?, lit: Boolean) -> Unit,
         ) {
             val length = measured.text.length
             val active = words.getOrNull(wordIndex)
-            if (!hasGlow && shift == null && crossing == null && (words.isEmpty() || active?.until == length && wordFraction == 1f)) {
-                prepare(0f, 0f, 1f, false, true)
+            if (words.isEmpty() && shift == null && crossing == null) {
+                prepare(0f, 0f, 1f, null, true)
                 measured.draw(canvas)
                 return
             }
 
-            fun drawRange(from: Int, until: Int, inkAlpha: Float, dy: Float, sweep: Boolean = false) {
+            fun drawRange(from: Int, until: Int, inkAlpha: Float, dy: Float, sweep: WordHighlightSweep? = null) {
                 if (from >= until) return
                 val split = shift?.split?.coerceIn(from, until) ?: until
                 fun drawPart(first: Int, last: Int, dx: Float, alpha: Float) {
                     if (first >= last || alpha <= 0f) return
                     val save = canvas.save()
                     try {
-                        prepare(dx, dy, alpha, sweep, sweep || inkAlpha == 1f)
+                        prepare(dx, dy, alpha, sweep, sweep != null || inkAlpha == 1f)
                         drawWithGlow(canvas, measured, first, last, sweep)
                     } finally {
                         canvas.restoreToCount(save)
@@ -735,48 +760,58 @@ internal class CapsuleLyricStrip(
 
             if (words.isEmpty()) {
                 drawRange(0, length, 1f, 0f)
-            } else if (active == null) {
-                drawRange(0, length, UNPLAYED_ALPHA, unsungOffsetPx)
-            } else if (wordFraction == 1f) {
-                drawRange(0, active.until, 1f, 0f)
-                drawRange(active.until, length, UNPLAYED_ALPHA, unsungOffsetPx)
+                return
+            }
+            val retreat = retreatMs
+            val scroll = wordScroll
+            val continuous = scroll != null || retreat != null
+            val mask = if (scroll != null && retreat == null) {
+                // Match the reference's half-line-height linear feather. Keep it in
+                // unshifted layout coordinates so the camera split doesn't reset it.
+                val feather = measured.getLineBottom(0) * 0.5f
+                lineSweep.position(measured.getLineLeft(0) + scroll.sweepAt(wordIndex, wordFraction, feather), feather)
+                lineSweep
+            } else null
+            if (active == null) {
+                drawRange(0, length, if (continuous) 1f else LEGACY_UNPLAYED_ALPHA, 0f, mask)
+                return
+            }
+            val fallbackMask = if (!continuous && wordFraction > 0f && wordFraction < 1f &&
+                legacySweep.moveWithin(selection(measured, active.from, active.until), wordFraction, legacyFeatherPx)
+            ) legacySweep else null
+            val activeAlpha = if (continuous || wordFraction == 1f || fallbackMask != null) 1f else LEGACY_UNPLAYED_ALPHA
+            if (liftScale == 0f) {
+                drawRange(0, active.from, 1f, 0f, mask)
+                drawRange(active.from, active.until, activeAlpha, 0f, mask ?: fallbackMask)
             } else {
-                drawRange(0, active.from, 1f, 0f)
-                drawRange(active.until, length, UNPLAYED_ALPHA, unsungOffsetPx)
-                val sweeping = wordFraction > 0f &&
-                    wordSweep.move(selection(measured, active.from, active.until), wordFraction)
-                val alpha = if (sweeping) 1f else UNPLAYED_ALPHA
-                val value = measured.text.toString()
-                val latin = value.substring(active.from, active.until).any {
-                    it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN
-                }
-                if (sweeping && latin && unsungOffsetPx > 0f && measured.getParagraphDirection(0) == Layout.DIR_LEFT_TO_RIGHT) {
-                    if (liftText != value) {
-                        liftText = value
-                        val iterator = BreakIterator.getCharacterInstance().apply { setText(value) }
-                        liftBreaks = buildList {
-                            var boundary = iterator.first()
-                            while (boundary != BreakIterator.DONE) {
-                                add(boundary)
-                                boundary = iterator.next()
-                            }
-                        }.toIntArray()
+                // At rest, all earlier words share one translation. While leaving a row,
+                // rewind each word from its own current phase.
+                var movingFrom = 0
+                if (retreat == null) while (movingFrom < wordIndex && liftEnds[movingFrom] <= wordPosition) movingFrom++
+                drawRange(0, words[movingFrom].from, 1f, -AMLL_WORD_LIFT_EM * liftScale, mask)
+                for (index in movingFrom..wordIndex) {
+                    val word = words[index]
+                    val elapsed = wordPosition - word.startMs
+                    val emphasis = wordEmphases.getOrNull(index)
+                    val alpha = if (index == wordIndex) activeAlpha else 1f
+                    val sweep = mask ?: fallbackMask.takeIf { index == wordIndex }
+                    if (emphasis != null && (retreat != null || elapsed < emphasis.glow.liftEndOffsetMs)) {
+                        for (i in 0 until emphasis.boundaries.lastIndex) {
+                            val dy = -emphasis.glow.liftEm(elapsed, i, retreat) * liftScale
+                            drawRange(emphasis.boundaries[i], emphasis.boundaries[i + 1], alpha, dy, sweep)
+                        }
+                    } else {
+                        val duration = (word.endMs ?: word.startMs) - word.startMs
+                        val rise = if (emphasis != null) AMLL_WORD_LIFT_EM
+                            else AmllWordGlow.normalLiftEm(elapsed, duration, retreat)
+                        drawRange(word.from, word.until, alpha, -rise * liftScale, sweep)
                     }
-                    for (i in 0 until liftBreaks.lastIndex) {
-                        val from = liftBreaks[i]
-                        val until = liftBreaks[i + 1]
-                        if (from < active.from || until > active.until) continue
-                        val x = (measured.getPrimaryHorizontal(from) + measured.getPrimaryHorizontal(until)) / 2f
-                        val progress = ((wordSweep.opacityAt(x) - UNPLAYED_ALPHA) / (1f - UNPLAYED_ALPHA)).coerceIn(0f, 1f)
-                        drawRange(from, until, alpha, unsungOffsetPx * (1f - progress) - lift * progress, true)
-                    }
-                } else {
-                    drawRange(active.from, active.until, alpha, unsungOffsetPx * wordOffset - lift, sweeping)
                 }
             }
+            drawRange(active.until, length, if (continuous) 1f else LEGACY_UNPLAYED_ALPHA, 0f, mask)
         }
 
-        private fun drawWithGlow(canvas: Canvas, measured: StaticLayout, first: Int, last: Int, sweep: Boolean) {
+        private fun drawWithGlow(canvas: Canvas, measured: StaticLayout, first: Int, last: Int, sweep: WordHighlightSweep?) {
             val length = measured.text.length
             fun drawPlain(from: Int, until: Int) {
                 if (from >= until) return
@@ -800,21 +835,26 @@ internal class CapsuleLyricStrip(
                     val from = word.boundaries[index]
                     val until = word.boundaries[index + 1]
                     if (from < first || until > last) continue
-                    val opacity = word.glow.opacity(wordPosition - word.startMs, index)
-                    if (opacity <= 0f) continue
+                    val level = word.glow.strengthAt(wordPosition - word.startMs, index, retreatMs)
+                    if (level <= 0f) continue
                     val left = measured.getPrimaryHorizontal(from)
-                    val maskAlpha = if (sweep) {
-                        wordSweep.opacityAt((left + measured.getPrimaryHorizontal(until)) / 2f)
-                    } else 1f
-                    val glowAlpha = (paint.alpha * opacity * maskAlpha).toInt()
-                    if (glowAlpha == 0) continue
+                    val center = (left + measured.getPrimaryHorizontal(until)) / 2f
+                    val baseline = measured.getLineBaseline(0).toFloat()
+                    val maskAlpha = sweep?.opacityAt(center) ?: 1f
+                    val glowAlpha = (paint.alpha * word.glow.opacityForStrength(level) * maskAlpha).toInt()
+                    val glyphScale = word.glow.glyphScale(level)
                     drawPlain(plainStart, from)
-                    paint.setShadowLayer(word.glow.radiusEm * paint.textSize, 0f, 0f, Color.argb(glowAlpha, 255, 255, 255))
+                    val save = canvas.save()
                     try {
-                        canvas.drawTextRun(measured.text, from, until, 0, length, left,
-                            measured.getLineBaseline(0).toFloat(), false, paint)
+                        canvas.translate(word.glow.glyphShiftXEm(level, index, word.boundaries.lastIndex) * paint.textSize,
+                            word.glow.glyphShiftYEm(level) * paint.textSize)
+                        canvas.scale(glyphScale, glyphScale, center, baseline - paint.textSize * 0.3f)
+                        if (glowAlpha > 0) paint.setShadowLayer(word.glow.radiusEm * paint.textSize,
+                            0f, 0f, Color.argb(glowAlpha, 255, 255, 255))
+                        canvas.drawTextRun(measured.text, from, until, 0, length, left, baseline, false, paint)
                     } finally {
                         paint.clearShadowLayer()
+                        canvas.restoreToCount(save)
                     }
                     plainStart = until
                 }
@@ -887,19 +927,13 @@ internal class CapsuleLyricStrip(
     }
 }
 
-/** Modulates the word's existing ink in layout coordinates, even when the camera splits it. */
-private class WordHighlightSweep(private val maxFeatherWidth: Float) {
+/** Modulates the existing ink in layout coordinates, even when the camera splits it. */
+private class WordHighlightSweep(private val dimAlpha: Float) {
     private val bounds = RectF()
     private val matrix = Matrix()
     private val mask = LinearGradient(
         0f, 0f, 1f, 0f,
-        IntArray(5) { index ->
-            val fraction = index / 4f
-            val eased = fraction * fraction * (3f - 2f * fraction)
-            val alpha = (255f * (1f - (1f - UNPLAYED_ALPHA) * eased)).toInt()
-            Color.argb(alpha, 255, 255, 255)
-        },
-        null, Shader.TileMode.CLAMP,
+        Color.WHITE, Color.argb((255 * dimAlpha).toInt(), 255, 255, 255), Shader.TileMode.CLAMP,
     )
     private var solidColor = Color.TRANSPARENT
     private var solidInk: Shader? = null
@@ -913,21 +947,24 @@ private class WordHighlightSweep(private val maxFeatherWidth: Float) {
 
     fun opacityAt(x: Float): Float {
         val fraction = ((x - gradientStart) / featherWidth).coerceIn(0f, 1f)
-        return 1f - (1f - UNPLAYED_ALPHA) * fraction * fraction * (3f - 2f * fraction)
+        return 1f - (1f - dimAlpha) * fraction
     }
 
-    fun move(selection: Path, fraction: Float): Boolean {
+    fun moveWithin(selection: Path, fraction: Float, maxFeatherWidth: Float): Boolean {
         selection.computeBounds(bounds, true)
         val width = bounds.width()
         if (width <= 0f) return false
         val feather = minOf(maxFeatherWidth, width / 2f)
-        // At the exact start and end, the entire transition is outside the word.
-        gradientStart = bounds.left - feather + (width + feather) * fraction
+        position(bounds.left - feather / 2f + (width + feather) * fraction, feather)
+        return true
+    }
+
+    fun position(center: Float, feather: Float) {
+        gradientStart = center - feather / 2f
         featherWidth = feather
         matrix.setScale(feather, 1f)
         matrix.postTranslate(gradientStart, 0f)
         mask.setLocalMatrix(matrix)
-        return true
     }
 
     fun applyTo(ink: Shader?, color: Int): Shader {

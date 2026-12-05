@@ -34,6 +34,9 @@ import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.SliderDefaults
 import io.github.suqi8.coui.kmp.basic.Text
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Background
+import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.SliderPreference
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
@@ -43,33 +46,28 @@ import shop.terramoor.github.io.R
 import shop.terramoor.github.io.settings.TerraMoorApp.Connection
 import kotlin.math.roundToInt
 
+internal enum class TuningSection(@StringRes val titleRes: Int? = null, val depth: Int = 1) {
+    HOME(depth = 0),
+    LYRICS_LAYOUT(R.string.section_text_tuning),
+    COLOR_BACKGROUND(R.string.tuning_color_background),
+    CAPSULE_LAYOUT(R.string.tuning_capsule_layout),
+    PLAYBACK(R.string.tuning_playback),
+    HDR(R.string.hdr_settings, depth = 2);
+
+    fun parent(): TuningSection = if (this == HDR) PLAYBACK else HOME
+}
+
 @Composable
-internal fun TuningPage(
+internal fun TuningOverviewPage(
     modifier: Modifier,
     bottomClearance: Dp,
     state: TerraMoorApp.State,
     app: TerraMoorApp,
     pageVisible: Boolean,
-    translationHelpHidden: Boolean,
-    onHideTranslationHelp: () -> Unit,
-    customFontBusy: Boolean,
-    onChooseCustomFont: () -> Unit,
-    onClearCustomFont: () -> Unit,
-    onOpenHdr: () -> Unit,
+    onOpenSection: (TuningSection) -> Unit,
 ) {
-    val haptic = rememberCouiHaptic()
-    val settings = state.settings
     val ready = state.connection == Connection.READY
-    DisposableEffect(app, pageVisible) {
-        onDispose { if (pageVisible) app.finishTuning() }
-    }
-    var showTranslationHelp by rememberSaveable { mutableStateOf(false) }
-    var showCustomFontActions by rememberSaveable { mutableStateOf(false) }
     var showResetConfirmation by rememberSaveable { mutableStateOf(false) }
-    val manageCustomFont = {
-        if (settings.customLyricFontId == null) onChooseCustomFont()
-        else showCustomFontActions = true
-    }
     if (pageVisible && showResetConfirmation) {
         val dismiss = { showResetConfirmation = false }
         SettingsDialog(
@@ -90,7 +88,77 @@ internal fun TuningPage(
             destructive = true,
         )
     }
-    if (pageVisible && showCustomFontActions) {
+    SettingsList(modifier, bottomClearance) {
+        SettingsPreferenceGroup(null) {
+            val sections = listOf(
+                TuningSection.LYRICS_LAYOUT,
+                TuningSection.COLOR_BACKGROUND,
+                TuningSection.CAPSULE_LAYOUT,
+                TuningSection.PLAYBACK,
+            )
+            sections.forEach { section ->
+                item(section) {
+                    ArrowPreference(
+                        title = stringResource(requireNotNull(section.titleRes)),
+                        startAction = { TuningSectionIcon(section) },
+                        onClick = { onOpenSection(section) },
+                    )
+                }
+            }
+        }
+        SettingsPreferenceGroup(null) {
+            item {
+                BasicComponent(
+                    title = stringResource(R.string.tuning_restore_style),
+                    enabled = ready,
+                    onClick = { showResetConfirmation = true },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TuningSectionIcon(section: TuningSection) {
+    val modifier = Modifier.size(24.dp)
+    val tint = COUITheme.colorScheme.primary
+    when (section) {
+        TuningSection.COLOR_BACKGROUND -> Icon(COUIIcons.Background, null, modifier, tint = tint)
+        TuningSection.LYRICS_LAYOUT -> Icon(painterResource(R.drawable.ic_tuning_lyrics_layout), null, modifier, tint = tint)
+        TuningSection.CAPSULE_LAYOUT -> Icon(painterResource(R.drawable.ic_tuning_capsule_layout), null, modifier, tint = tint)
+        TuningSection.PLAYBACK -> Icon(painterResource(R.drawable.ic_tuning_playback), null, modifier, tint = tint)
+        TuningSection.HOME, TuningSection.HDR -> Unit
+    }
+}
+
+@Composable
+internal fun TuningCategoryPage(
+    modifier: Modifier,
+    bottomClearance: Dp,
+    state: TerraMoorApp.State,
+    app: TerraMoorApp,
+    pageVisible: Boolean,
+    translationHelpHidden: Boolean,
+    onHideTranslationHelp: () -> Unit,
+    customFontBusy: Boolean,
+    onChooseCustomFont: () -> Unit,
+    onClearCustomFont: () -> Unit,
+    section: TuningSection,
+    onOpenHdr: () -> Unit,
+) {
+    val haptic = rememberCouiHaptic()
+    val settings = state.settings
+    val ready = state.connection == Connection.READY
+    DisposableEffect(app, pageVisible) {
+        onDispose { if (pageVisible) app.finishTuning() }
+    }
+    var showTranslationHelp by rememberSaveable { mutableStateOf(false) }
+    var showCustomFontActions by rememberSaveable { mutableStateOf(false) }
+    val manageCustomFont = {
+        if (settings.customLyricFontId == null) onChooseCustomFont()
+        else showCustomFontActions = true
+    }
+    if (pageVisible && section == TuningSection.LYRICS_LAYOUT && showCustomFontActions) {
         val dismiss = { showCustomFontActions = false }
         SettingsDialog(
             onDismissRequest = dismiss,
@@ -105,7 +173,7 @@ internal fun TuningPage(
             }),
         )
     }
-    if (pageVisible && showTranslationHelp && !translationHelpHidden) {
+    if (pageVisible && section == TuningSection.LYRICS_LAYOUT && showTranslationHelp && !translationHelpHidden) {
         TranslationHelpDialog(
             onDismiss = { showTranslationHelp = false },
             onHide = {
@@ -137,7 +205,7 @@ internal fun TuningPage(
                     },
                 )
             }
-            SettingsPreferenceGroup(stringResource(R.string.section_text_tuning)) {
+            if (section == TuningSection.LYRICS_LAYOUT) SettingsPreferenceGroup(null) {
                 item(R.string.double_line_lyrics) {
                     TactileSwitchPreference(
                         checked = settings.doubleLine,
@@ -270,8 +338,8 @@ internal fun TuningPage(
                     }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsPreferenceGroup(stringResource(R.string.tuning_color_background)) {
+            if (section == TuningSection.COLOR_BACKGROUND) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsPreferenceGroup(null) {
                     item {
                         TactileSwitchPreference(
                             checked = settings.artwork,
@@ -328,8 +396,8 @@ internal fun TuningPage(
                     }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsPreferenceGroup(stringResource(R.string.tuning_capsule_layout)) {
+            if (section == TuningSection.CAPSULE_LAYOUT) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsPreferenceGroup(null) {
                     item(R.string.tune_island_width) {
                         slider(CapsuleTuning.ISLAND_WIDTH, R.string.tune_island_width, R.string.value_dp, ready)
                     }
@@ -378,8 +446,8 @@ internal fun TuningPage(
                     }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsPreferenceGroup(stringResource(R.string.tuning_playback)) {
+            if (section == TuningSection.PLAYBACK) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsPreferenceGroup(null) {
                     item {
                         TactileSwitchPreference(
                             checked = settings.wordLyrics,
@@ -389,8 +457,9 @@ internal fun TuningPage(
                             enabled = ready,
                         )
                     }
-                    animatedPreferenceRows("wordLiftOptions", settings.wordLyrics) {
-                        item {
+                    item(R.string.lyric_word_lift) {
+                        // Keep the switch attached to the surrounding CardListGroup for its divider.
+                        ExpandableGroupContent(expanded = settings.wordLyrics) {
                             TactileSwitchPreference(
                                 title = stringResource(R.string.lyric_word_lift),
                                 checked = settings.wordLift,
@@ -491,15 +560,6 @@ internal fun TuningPage(
                             onCheckedChange = { app.set(CapsuleSettings.PAUSE_TRACK_INFO_SCROLL, it) },
                         )
                     }
-                }
-            }
-            SettingsPreferenceGroup(null) {
-                item {
-                    BasicComponent(
-                        title = stringResource(R.string.tuning_restore_style),
-                        enabled = ready,
-                        onClick = { showResetConfirmation = true },
-                    )
                 }
             }
         }

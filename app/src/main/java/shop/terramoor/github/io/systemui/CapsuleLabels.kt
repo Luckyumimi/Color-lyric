@@ -1,5 +1,7 @@
 package shop.terramoor.github.io.systemui
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -10,6 +12,7 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import shop.terramoor.github.io.lyrics.LyricFrame
 import shop.terramoor.github.io.lyrics.PlaybackClock
@@ -39,8 +42,12 @@ internal class CapsuleLabels(
     private val waveformVisibility = NativeSlotVisibility(target.waveform)
     private val leftSectionVisibility = if (isCos16) target.leftSection?.takeIf { it !== target.capsule }?.let(::NativeSlotVisibility) else null
     private val rightSectionVisibility = if (isCos16) target.rightSection?.takeIf { it !== target.capsule }?.let(::NativeSlotVisibility) else null
-    private val titleStockVisibility = if (isCos16) target.title.stock.takeIf { it !== target.capsule && it !== target.artwork && it !== target.waveform }?.let(::NativeSlotVisibility) else null
-    private val translationStockVisibility = if (isCos16) target.translation.stock.takeIf { it !== target.capsule && it !== target.title.stock && it !== target.artwork && it !== target.waveform }?.let(::NativeSlotVisibility) else null
+    private val titleStockVisibility = target.title.stock.takeIf {
+        it !== capsule && it !== target.artwork && it !== target.waveform
+    }?.let(::NativeSlotVisibility)
+    private val translationStockVisibility = target.translation.stock.takeIf {
+        it !== capsule && it !== target.title.stock && it !== target.artwork && it !== target.waveform
+    }?.let(::NativeSlotVisibility)
     private val filler = View(capsule.context).apply {
         visibility = View.INVISIBLE
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -59,6 +66,7 @@ internal class CapsuleLabels(
     private var displayLine: LyricFrame? = null
     private var displayTrackIdentity: Any? = null
     private var clock: PlaybackClock? = null
+    private var countdownReentryMs: Long? = null
     private var trackInfoShown = false
     private val trackInfoMarquee = TrackInfoDisplayMarquee()
     private val redrawContent = Runnable { if (capsule.isShown) capsule.invalidate() }
@@ -69,6 +77,15 @@ internal class CapsuleLabels(
     private var nativeWidth = 0
     private var nativeMinimumWidth = capsule.minimumWidth
     private var appliedWidth: Int? = null
+    private var nativeTakeover: ValueAnimator? = null
+    private var nativeReturn: ValueAnimator? = null
+    private var nativePresentationWidth: Int? = null
+    val hasNativeReturn: Boolean get() = nativeReturn != null
+    private var takeoverWaitUntil: Long? = null
+    private var takeoverWidth: Int? = null
+    private var takeoverProgress = 1f
+    private var replaceNativeText = isCos16
+    val hasNativeTakeover: Boolean get() = takeoverWaitUntil != null || nativeTakeover != null
     private val viewport = CapsuleVisualViewport(target)
     private var viewportStartedAt: Long? = null
     private var viewportPosition: Long? = null
@@ -96,9 +113,14 @@ internal class CapsuleLabels(
         frame: LyricFrame?, settings: CapsuleSettings, artwork: Bitmap?,
         clock: PlaybackClock? = null, ink: LyricInk = LyricInk.WHITE,
         progressInk: LyricInk = ink, trackIdentity: Any? = null, tintArtworkPending: Boolean = false,
-        pauseTrackInfoScroll: Boolean = false,
+        pauseTrackInfoScroll: Boolean = false, animateNativeTakeover: Boolean = false,
     ) {
-        if (displaySettings == null) nativeMinimumWidth = capsule.minimumWidth
+        if (displaySettings == null) {
+            nativeMinimumWidth = capsule.minimumWidth
+            nativePresentationWidth = capsule.width.takeIf { capsule.isShown && capsule.isLaidOut && it > 0 }
+        }
+        val reversingReturn = hasNativeReturn
+        stopNativeReturnAnimator()
         nativeWhilePaused = false
         val line = if (frame != null && !frame.isTrackInfo && frame.countdown == null &&
             trackIdentity != null && trackIdentity === displayTrackIdentity &&
@@ -119,6 +141,14 @@ internal class CapsuleLabels(
                 else -> frame
             }
         } else frame
+        if ((displaySettings == null || reversingReturn) && animateNativeTakeover &&
+            (line != null || artwork != null) && ValueAnimator.areAnimatorsEnabled()) {
+            takeoverWaitUntil = SystemClock.elapsedRealtime() + NATIVE_TAKEOVER_WAIT_MS
+            if (!reversingReturn) takeoverProgress = 0f
+            replaceNativeText = true
+        } else if (reversingReturn) {
+            takeoverProgress = 1f
+        }
         val showingTrackInfo = line?.isTrackInfo == true && capsule.isShown
         val trackInfoVisibilityChanged = trackInfoShown != showingTrackInfo
         trackInfoShown = showingTrackInfo
@@ -137,6 +167,19 @@ internal class CapsuleLabels(
             suspendViewport()
         }
         val now = SystemClock.elapsedRealtime()
+        val previousClock = this.clock
+        val countdown = line?.countdown
+        val position = clock?.position(now)
+        if (countdown == null || displayTrackIdentity !== trackIdentity) countdownReentryMs = null
+        if (countdown != null && clock != null && position != null) {
+            val newGap = displayLine?.countdown != countdown || displayTrackIdentity !== trackIdentity
+            val jumped = previousClock != null && clock.updatedAtMs != previousClock.updatedAtMs &&
+                abs(position - previousClock.position(now)) >= 500L
+            if (jumped || newGap) {
+                // A late attach/seek restarts the dots from the landed position using the remaining time.
+                countdownReentryMs = position.takeIf { jumped || position - countdown.startMs >= 500L }
+            }
+        }
         val previousSettings = displaySettings
         val animate = keepsColorTransition(previousSettings, settings) && ValueAnimator.areAnimatorsEnabled()
         if (animate && displayTrackIdentity != null && displayTrackIdentity !== trackIdentity) {
@@ -196,12 +239,83 @@ internal class CapsuleLabels(
         return blendLyricInks(progressInks.sample(now)).takeUnless { it == LyricInk.WHITE }
     }
 
+    fun prepareNativeTakeover(ready: Boolean, nativeAnimating: Boolean) {
+        val deadline = takeoverWaitUntil ?: return
+        if (nativeAnimating) return
+        if (ready) {
+            if (takeoverProgress == 0f) nativePresentationWidth = capsule.width
+            startNativeTakeover()
+        } else if (SystemClock.elapsedRealtime() >= deadline) {
+            finishNativeTakeover()
+        } else {
+            capsule.postInvalidateOnAnimation()
+        }
+    }
+
+    private fun startNativeTakeover() {
+        takeoverWaitUntil = null
+        val startWidth = capsule.width
+        val startingProgress = takeoverProgress
+        val animator = ValueAnimator.ofFloat(startingProgress, 1f).apply {
+            duration = (NATIVE_TAKEOVER_MS * (1f - startingProgress)).toLong().coerceAtLeast(1L)
+            interpolator = PathInterpolator(0.2f, 0f, 0.2f, 1f)
+            addUpdateListener {
+                val settings = displaySettings ?: return@addUpdateListener
+                takeoverProgress = it.animatedValue as Float
+                if (it.animatedFraction > 0f) {
+                    val width = capsuleWidthPixels(settings[CapsuleTuning.ISLAND_WIDTH], density)
+                    takeoverWidth = (startWidth + (width - startWidth) * it.animatedFraction).roundToInt()
+                    maintainNativeSizing()
+                }
+                enforceNativeVisibility()
+                capsule.invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (nativeTakeover === animation) finishNativeTakeover()
+                }
+            })
+        }
+        nativeTakeover = animator
+        animator.start()
+    }
+
+    fun finishNativeTakeover() {
+        cancelNativeTakeover()
+        maintainNativeSizing()
+        enforceNativeVisibility()
+        capsule.invalidate()
+    }
+
+    fun deferNativeTakeover() {
+        if (nativeTakeover == null) return
+        // Let the system own the width until its animation finishes, then use its new bounds.
+        stopNativeTakeoverAnimator()
+        takeoverWaitUntil = SystemClock.elapsedRealtime() + NATIVE_TAKEOVER_WAIT_MS
+    }
+
+    fun cancelNativeTakeover() {
+        stopNativeTakeoverAnimator()
+        takeoverWaitUntil = null
+        takeoverProgress = 1f
+    }
+
+    private fun stopNativeTakeoverAnimator() {
+        val animator = nativeTakeover
+        nativeTakeover = null
+        takeoverWidth = null
+        animator?.removeAllUpdateListeners()
+        animator?.removeAllListeners()
+        animator?.cancel()
+    }
+
     fun maintainNativeSizing() {
         val settings = displaySettings ?: return
+        if (hasNativeReturn || hasNativeTakeover && takeoverWidth == null) return
         // Keep the verified slot measured across gaps and card transitions. A single invisible
         // child lets the native container measure its own width, including reserved icon space.
         val normalWidth = capsuleWidthPixels(settings[CapsuleTuning.ISLAND_WIDTH], density)
-        updateCapsuleWidth(normalWidth)
+        updateCapsuleWidth(takeoverWidth ?: normalWidth)
         setFillerWidth(capsuleWidthPixels(CapsuleTuning.ISLAND_WIDTH.range.last / 2, density))
     }
 
@@ -281,6 +395,8 @@ internal class CapsuleLabels(
 
     fun draw(canvas: Canvas, animatedWidth: Int?): String {
         if (!capsule.isShown) return "CAPSULE_HIDDEN"
+        val contentAlpha = (((takeoverProgress - 0.12f) / 0.88f).coerceIn(0f, 1f) * 255).roundToInt()
+        if (contentAlpha == 0) return "NATIVE_TAKEOVER"
         val activeSettings = displaySettings
         val activeRatio = hdrWindow.highlightRatio()
         val now = SystemClock.elapsedRealtime()
@@ -306,7 +422,7 @@ internal class CapsuleLabels(
             val radius = area.height() / 2f
             clip.addRoundRect(area, radius, radius, Path.Direction.CW)
         }
-        val save = canvas.save()
+        val save = if (contentAlpha < 255) canvas.saveLayerAlpha(area, contentAlpha) else canvas.save()
         try {
             canvas.clipPath(clip)
             if (backgrounds.isMoving(now) || inks.isMoving(now) || progressInks.isMoving(now)) {
@@ -337,7 +453,7 @@ internal class CapsuleLabels(
             val right = capsuleLyricsRight(width.toFloat(), waveformLeft, density, settings) - inset
             val timing = clock
             val position = if (line.isTrackInfo) now else viewportPosition ?: timing?.position(now) ?: line.startMs
-            val settled = animatedWidth == null && abs(width - capsule.measuredWidth) <= 1
+            val settled = !hasNativeTakeover && !hasNativeReturn && animatedWidth == null && abs(width - capsule.measuredWidth) <= 1
             fun drawLyrics(color: LyricInk): Long? {
                 if (ink != color) {
                     ink = color
@@ -346,15 +462,20 @@ internal class CapsuleLabels(
                 return strip.draw(canvas, left, area.top, right, area.bottom,
                     lens, position, artworkArea = artworkArea,
                     trackInfoMarquee = trackInfoMarquee, trackInfoSettled = settled,
-                    hdrRatio = lyricHdrRatio())
+                    hdrRatio = lyricHdrRatio(), countdownReentryMs = countdownReentryMs)
             }
-            val redrawDelay = if (inkLayers.size > 1 && inkLayers.keys.any { it.texture != null }) {
+            val contentDelay = if (inkLayers.size > 1 && inkLayers.keys.any { it.texture != null }) {
                 var delay: Long? = null
                 layerBlend.draw(canvas, area, inkLayers) { color ->
                     drawLyrics(color)?.let { delay = minOf(delay ?: it, it) }
                 }
                 delay
             } else drawLyrics(blendLyricInks(inkLayers))
+            val widthDelay = viewportPosition?.let { sampledPosition ->
+                line.countdown?.let { interludeWidthRedrawDelay(it, sampledPosition) }
+            }
+            val redrawDelay = if (contentDelay != null && widthDelay != null) minOf(contentDelay, widthDelay)
+                else contentDelay ?: widthDelay
             capsule.removeCallbacks(redrawContent)
             if (line.isTrackInfo) {
                 if (capsule.windowVisibility == View.VISIBLE && redrawDelay != null) {
@@ -480,27 +601,82 @@ internal class CapsuleLabels(
 
     fun enforceNativeVisibility() {
         val settings = displaySettings ?: return
-        coverVisibility.apply(!settings.showCover)
-        waveformVisibility.apply(!settings.showWaveform)
+        fun updateSlot(slot: NativeSlotVisibility?, hide: Boolean) {
+            val hiddenFraction = (takeoverProgress / 0.75f).coerceAtMost(1f)
+            when {
+                hide && hasNativeReturn -> slot?.reveal(hiddenFraction)
+                hide && hasNativeTakeover -> slot?.fadeOut(hiddenFraction)
+                else -> slot?.apply(hide)
+            }
+        }
+        updateSlot(coverVisibility, !settings.showCover)
+        updateSlot(waveformVisibility, !settings.showWaveform)
+        val hideStock = replaceNativeText && displayLine != null
+        updateSlot(titleStockVisibility, hideStock)
+        updateSlot(translationStockVisibility, hideStock)
         if (isCos16) {
             leftSectionVisibility?.apply(!settings.showCover)
             rightSectionVisibility?.apply(!settings.showWaveform)
-            val hideStock = displayLine != null
-            titleStockVisibility?.apply(hideStock)
-            translationStockVisibility?.apply(hideStock)
         }
     }
 
-    fun restoreForPause() {
+    fun restoreForPause(animate: Boolean = false) {
         nativeWhilePaused = true
-        close()
+        if (hasNativeReturn && animate) return
+        if (!animate || displaySettings == null || takeoverProgress <= 0f ||
+            !ValueAnimator.areAnimatorsEnabled()) {
+            close()
+            return
+        }
+        val startProgress = takeoverProgress
+        val startWidth = viewportWidth
+        val endWidth = nativeWidth.takeIf { it > 0 } ?: nativePresentationWidth
+        cancelNativeTakeover()
+        takeoverProgress = startProgress
+        capsule.removeCallbacks(redrawContent)
+        val now = SystemClock.elapsedRealtime()
+        clock = clock?.let { it.copy(basePositionMs = it.position(now) + it.lyricDelayMs, moving = false) }
+        trackInfoMarquee.setPaused(now, true)
+        val animator = ValueAnimator.ofFloat(startProgress, 0f).apply {
+            duration = (NATIVE_TAKEOVER_MS * startProgress).toLong().coerceAtLeast(1L)
+            interpolator = PathInterpolator(0.2f, 0f, 0.2f, 1f)
+            addUpdateListener {
+                takeoverProgress = it.animatedValue as Float
+                if (startWidth > 0 && endWidth != null && it.animatedFraction > 0f) {
+                    val width = (startWidth + (endWidth - startWidth) * it.animatedFraction).roundToInt()
+                    updateCapsuleWidth(width)
+                    if (viewport.inset > 0) suspendViewport()
+                }
+                enforceNativeVisibility()
+                capsule.invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (nativeReturn === animation) close()
+                }
+            })
+        }
+        nativeReturn = animator
+        animator.start()
+    }
+
+    fun stopNativeReturnAnimator() {
+        val animator = nativeReturn
+        nativeReturn = null
+        animator?.removeAllUpdateListeners()
+        animator?.removeAllListeners()
+        animator?.cancel()
     }
 
     fun close() {
+        stopNativeReturnAnimator()
+        cancelNativeTakeover()
+        replaceNativeText = isCos16
         hdrWindow.setRequestedRatio(1f)
         suspendViewport()
         val previousSettings = displaySettings ?: return
         displaySettings = null
+        nativePresentationWidth = null
         capsule.removeCallbacks(redrawContent)
         coverVisibility.restore()
         waveformVisibility.restore()
@@ -523,10 +699,16 @@ internal class CapsuleLabels(
         ink = LyricInk.WHITE
         strip.update(null, previousSettings, ink)
         clock = null
+        countdownReentryMs = null
         trackInfoShown = false
         trackInfoMarquee.reset()
         capsule.invalidate()
     }
 
     private fun alpha(percent: Int): Int = (percent * 255 + 50) / 100
+
+    private companion object {
+        const val NATIVE_TAKEOVER_MS = 280L
+        const val NATIVE_TAKEOVER_WAIT_MS = 450L
+    }
 }
