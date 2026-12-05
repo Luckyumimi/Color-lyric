@@ -208,11 +208,11 @@
     <string name="show_cover">显示歌曲封面</string>
     <string name="show_waveform">显示律动频段</string>
     <string name="border_progress">描边播放进度条</string>
+    <string name="border_progress_follow_tint">跟随着色</string>
     <string name="border_progress_start">进度起点</string>
     <string name="border_progress_start_top">顶部中间</string>
     <string name="border_progress_start_left">左侧中间</string>
     <string name="border_progress_brightness">进度亮度</string>
-    <string name="light_background_border">浅色背景显示原生描边</string>
     <string name="section_lyric_behavior">歌词行为</string>
     <string name="lyric_word_search_summary">会自动尝试获取到逐字歌词为止</string>
     <string name="lyric_word_highlight">逐字歌词</string>
@@ -384,13 +384,13 @@
     <string name="tuning_true_full_screen_summary">歌词连续绘制经过前摄区域，适用于屏下摄像头。</string>
     <string name="tuning_camera_fade">前摄边缘模糊</string>
     <string name="tuning_playback">播放表现</string>
-    <string name="tuning_playback_progress">播放进度</string>
     <string name="tuning_restore_style">恢复默认样式</string>
     <string name="about_description">在 ColorOS 流体云中显示歌词</string>
     <string name="about_contributors">贡献者</string>
     <string name="about_luckyumimi_role">图标设计与基础功能</string>
     <string name="about_hungnopro_role">ColorOS 16 适配与越南语本地化</string>
     <string name="about_oenderg_role">优化模块功能</string>
+    <string name="about_sewolonx_role">优化模块功能</string>
     <string name="about_project_license">项目许可证</string>
     <string name="about_acknowledgments">鸣谢</string>
     <string name="about_upstream_projects">上游项目</string>

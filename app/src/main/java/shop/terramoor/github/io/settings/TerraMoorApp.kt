@@ -149,8 +149,8 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.SHOW_COVER -> current.copy(showCover = checked)
             CapsuleSettings.SHOW_WAVEFORM -> current.copy(showWaveform = checked)
             CapsuleSettings.BORDER_PROGRESS -> current.copy(borderProgress = checked)
+            CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT -> current.copy(borderProgressFollowTint = checked)
             CapsuleSettings.BORDER_PROGRESS_HDR -> current.copy(borderProgressHdr = checked)
-            CapsuleSettings.LIGHT_BACKGROUND_BORDER -> current.copy(lightBackgroundBorder = checked)
             CapsuleSettings.CAMERA_FADE -> current.copy(cameraFade = checked)
             CapsuleSettings.TRUE_FULL_SCREEN -> current.copy(trueFullScreen = checked)
             CapsuleSettings.HDR_LYRIC_HIGHLIGHT -> current.copy(hdrLyricHighlight = checked)
@@ -336,9 +336,9 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             remove(CapsuleSettings.SHOW_COVER)
             remove(CapsuleSettings.SHOW_WAVEFORM)
             remove(CapsuleSettings.BORDER_PROGRESS)
+            remove(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT)
             remove(CapsuleSettings.BORDER_PROGRESS_START)
             remove(CapsuleSettings.BORDER_PROGRESS_HDR)
-            remove(CapsuleSettings.LIGHT_BACKGROUND_BORDER)
         }
         if (completion != null && current.customLyricFontId != null) {
             scope.launch {

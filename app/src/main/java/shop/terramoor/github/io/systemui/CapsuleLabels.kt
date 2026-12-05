@@ -47,9 +47,11 @@ internal class CapsuleLabels(
     }
     private val backgrounds = CapsuleColorTransition<Bitmap?>(null)
     private val inks = CapsuleColorTransition(LyricInk.WHITE)
+    private val progressInks = CapsuleColorTransition(LyricInk.WHITE)
     private val layerBlend = CapsuleLayerBlend()
     private var requestedArtwork: Bitmap? = null
     private var requestedInk = LyricInk.WHITE
+    private var requestedProgressInk = LyricInk.WHITE
     private var artworkHoldUntil = 0L
     private var inkHoldUntil = 0L
     private var ink = LyricInk.WHITE
@@ -92,7 +94,8 @@ internal class CapsuleLabels(
 
     fun render(
         frame: LyricFrame?, settings: CapsuleSettings, artwork: Bitmap?,
-        clock: PlaybackClock? = null, ink: LyricInk = LyricInk.WHITE, trackIdentity: Any? = null, tintArtworkPending: Boolean = false,
+        clock: PlaybackClock? = null, ink: LyricInk = LyricInk.WHITE,
+        progressInk: LyricInk = ink, trackIdentity: Any? = null, tintArtworkPending: Boolean = false,
         pauseTrackInfoScroll: Boolean = false,
     ) {
         if (displaySettings == null) nativeMinimumWidth = capsule.minimumWidth
@@ -127,7 +130,7 @@ internal class CapsuleLabels(
             line?.isTrackInfo == true && pauseTrackInfoScroll)
         if (marqueePauseChanged) capsule.removeCallbacks(redrawContent)
         val changed = displayLine != line || displaySettings != settings || requestedArtwork !== artwork ||
-            this.clock != clock || requestedInk != ink || trackInfoVisibilityChanged
+            this.clock != clock || requestedInk != ink || requestedProgressInk != progressInk || trackInfoVisibilityChanged
         if (displayLine?.countdown != line?.countdown || displayTrackIdentity !== trackIdentity ||
                 displaySettings?.showCover != settings.showCover || displaySettings?.showWaveform != settings.showWaveform ||
                 displaySettings?.get(CapsuleTuning.ISLAND_WIDTH) != settings[CapsuleTuning.ISLAND_WIDTH]) {
@@ -135,19 +138,22 @@ internal class CapsuleLabels(
         }
         val now = SystemClock.elapsedRealtime()
         val previousSettings = displaySettings
-        val animate = previousSettings == settings && ValueAnimator.areAnimatorsEnabled()
+        val animate = keepsColorTransition(previousSettings, settings) && ValueAnimator.areAnimatorsEnabled()
         if (animate && displayTrackIdentity != null && displayTrackIdentity !== trackIdentity) {
             val deadline = now + CapsuleColorTransition.ARTWORK_WAIT_MS
             artworkHoldUntil = if (settings.artwork && backgrounds.needsBackground()) deadline else 0L
-            inkHoldUntil = if (settings.lyricTintEnabled && inks.target != LyricInk.WHITE) deadline else 0L
+            inkHoldUntil = if ((settings.lyricTintEnabled && inks.target != LyricInk.WHITE) ||
+                (settings.borderProgressFollowTint && progressInks.target != LyricInk.WHITE)) deadline else 0L
         }
         requestedArtwork = artwork
         requestedInk = ink
+        requestedProgressInk = progressInk
         if (!animate) {
             artworkHoldUntil = 0L
             inkHoldUntil = 0L
             backgrounds.snap(artwork)
             inks.snap(ink)
+            progressInks.snap(progressInk)
         } else {
             if (artwork != null) artworkHoldUntil = 0L
             if (!tintArtworkPending) inkHoldUntil = 0L
@@ -178,7 +184,16 @@ internal class CapsuleLabels(
 
     private fun advanceColors(now: Long) {
         if (now >= artworkHoldUntil) backgrounds.moveTo(requestedArtwork, now)
-        if (now >= inkHoldUntil) inks.moveTo(requestedInk, now)
+        if (now >= inkHoldUntil) {
+            inks.moveTo(requestedInk, now)
+            progressInks.moveTo(requestedProgressInk, now)
+        }
+    }
+
+    fun progressTint(now: Long): LyricInk? {
+        if (displaySettings?.borderProgressFollowTint != true) return null
+        advanceColors(now)
+        return blendLyricInks(progressInks.sample(now)).takeUnless { it == LyricInk.WHITE }
     }
 
     fun maintainNativeSizing() {
@@ -294,7 +309,7 @@ internal class CapsuleLabels(
         val save = canvas.save()
         try {
             canvas.clipPath(clip)
-            if (backgrounds.isMoving(now) || inks.isMoving(now)) {
+            if (backgrounds.isMoving(now) || inks.isMoving(now) || progressInks.isMoving(now)) {
                 capsule.postInvalidateOnAnimation()
             } else {
                 val next = listOf(artworkHoldUntil, inkHoldUntil).filter { it > now }.minOrNull()
@@ -499,10 +514,12 @@ internal class CapsuleLabels(
         displayTrackIdentity = null
         requestedArtwork = null
         requestedInk = LyricInk.WHITE
+        requestedProgressInk = LyricInk.WHITE
         artworkHoldUntil = 0L
         inkHoldUntil = 0L
         backgrounds.snap(null)
         inks.snap(LyricInk.WHITE)
+        progressInks.snap(LyricInk.WHITE)
         ink = LyricInk.WHITE
         strip.update(null, previousSettings, ink)
         clock = null

@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
 
 internal data class LyricInk(
     val first: Int, val second: Int, val texture: Bitmap? = null, val gradient: LyricGradient? = null,
+    val progressAccent: Int? = null,
 ) {
     companion object {
         val WHITE = LyricInk(-1, -1)

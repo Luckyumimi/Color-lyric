@@ -350,6 +350,7 @@
     <string name="about_contributors" tools:ignore="MissingTranslation">Penyumbang</string>
     <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Reka bentuk ikon dan ciri teras</string>
     <string name="about_hungnopro_role" tools:ignore="MissingTranslation">Keserasian ColorOS 16 dan penyetempatan Vietnam</string>
+    <string name="about_sewolonx_role" tools:ignore="MissingTranslation">Penambahbaikan fungsi modul</string>
     <string name="about_project_license" tools:ignore="MissingTranslation">Lesen projek</string>
     <string name="about_acknowledgments" tools:ignore="MissingTranslation">Ucapan terima kasih</string>
     <string name="about_upstream_projects" tools:ignore="MissingTranslation">Projek huluan</string>

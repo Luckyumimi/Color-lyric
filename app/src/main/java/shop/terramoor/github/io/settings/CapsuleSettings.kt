@@ -80,9 +80,9 @@ internal data class CapsuleSettings(
     val showCover: Boolean = true,
     val showWaveform: Boolean = true,
     val borderProgress: Boolean = false,
+    val borderProgressFollowTint: Boolean = false,
     val borderProgressStart: BorderProgressStart = BorderProgressStart.TOP_CENTER,
     val borderProgressHdr: Boolean = false,
-    val lightBackgroundBorder: Boolean = false,
     val lyricAlignment: LyricAlignment = LyricAlignment.LEFT,
     val cameraFade: Boolean = true,
     val trueFullScreen: Boolean = false,
@@ -150,9 +150,9 @@ internal data class CapsuleSettings(
         const val SHOW_COVER = "show_cover"
         const val SHOW_WAVEFORM = "show_waveform"
         const val BORDER_PROGRESS = "border_progress"
+        const val BORDER_PROGRESS_FOLLOW_TINT = "border_progress_follow_tint"
         const val BORDER_PROGRESS_START = "border_progress_start"
         const val BORDER_PROGRESS_HDR = "border_progress_hdr"
-        const val LIGHT_BACKGROUND_BORDER = "light_background_border"
         const val LYRIC_ALIGNMENT = "lyric_alignment"
         const val CAMERA_FADE = "camera_fade"
         const val TRUE_FULL_SCREEN = "true_full_screen"
@@ -198,9 +198,9 @@ internal data class CapsuleSettings(
                 showCover = prefs.getBoolean(SHOW_COVER, defaults.showCover),
                 showWaveform = prefs.getBoolean(SHOW_WAVEFORM, defaults.showWaveform),
                 borderProgress = prefs.getBoolean(BORDER_PROGRESS, defaults.borderProgress),
+                borderProgressFollowTint = prefs.getBoolean(BORDER_PROGRESS_FOLLOW_TINT, defaults.borderProgressFollowTint),
                 borderProgressStart = prefs.enumValue(BORDER_PROGRESS_START, defaults.borderProgressStart),
                 borderProgressHdr = prefs.getBoolean(BORDER_PROGRESS_HDR, defaults.borderProgressHdr),
-                lightBackgroundBorder = prefs.getBoolean(LIGHT_BACKGROUND_BORDER, defaults.lightBackgroundBorder),
                 lyricAlignment = prefs.enumValue(LYRIC_ALIGNMENT, defaults.lyricAlignment),
                 cameraFade = prefs.getBoolean(CAMERA_FADE, defaults.cameraFade),
                 trueFullScreen = prefs.getBoolean(TRUE_FULL_SCREEN, defaults.trueFullScreen),

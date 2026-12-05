@@ -156,9 +156,6 @@ internal class CapsuleRuntime(
             settings.borderProgressStart != previous.borderProgressStart) {
             labels?.target?.capsule?.invalidate()
         }
-        if (settings.lightBackgroundBorder != previous.lightBackgroundBorder || settings.enabled != previous.enabled) {
-            refreshNativeStrokes()
-        }
         if (settings.introDots != previous.introDots) session?.lastLoggedLine = null
         if (!settings.enabled) {
             if (isCos16Mode) aodOverlay.restoreNative()
@@ -629,26 +626,10 @@ internal class CapsuleRuntime(
             }
             return
         }
-        if (!settings.enabled || !settings.lightBackgroundBorder) return
-        val foreground = capsule.foreground as? GradientDrawable ?: return
-        val widthId = capsule.resources.getIdentifier("capsule_stroke_width", "dimen", NativeContract.PLUGIN_PACKAGE)
-        if (widthId == 0) return
-        val color = nativeBorderProgress?.strokePaint(foreground)?.color ?: return
-        foreground.setStroke(capsule.resources.getDimensionPixelSize(widthId), color)
-        capsule.invalidate()
     }
 
     private fun isLightBackground(capsule: View): Boolean =
         (strokeIntensityByCapsule[capsule] ?: 0f) > 0.13f
-
-    private fun refreshNativeStrokes() {
-        val method = plugin?.strokeAppearance ?: return
-        val capsules = strokeIntensityByCapsule.keys.toList() + listOfNotNull(labels?.target?.capsule)
-        capsules.distinct().forEach { capsule ->
-            val intensity = strokeIntensityByCapsule[capsule] ?: return@forEach
-            runCatching { method.invoke(capsule, intensity) }
-        }
-    }
 
     fun prepareNativeForegroundDraw(drawable: Any): (() -> Unit)? {
         beforeNativeForegroundDraw(drawable)
@@ -662,16 +643,21 @@ internal class CapsuleRuntime(
         val painter = nativeBorderProgress ?: return null
         val foreground = drawable as? GradientDrawable ?: return null
         val brightness = settings[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS]
+        val tint = if (settings.borderProgressFollowTint) binding.progressTint(SystemClock.elapsedRealtime()) else null
         return painter.prepare(foreground, watch.playbackClock(), binding.progressHdrRatio(),
-            binding.windowHdrRatio(), brightness / 100f, settings.borderProgressStart)
+            binding.windowHdrRatio(), brightness / 100f, settings.borderProgressStart, tint)
     }
 
-    fun updateNativeBorderShadow(drawable: Any) {
+    fun isNativeForeground(drawable: Any?): Boolean =
+        drawable != null && drawable === labels?.target?.capsule?.foreground
+
+    fun updateNativeBorderShadow(drawable: Any, progressPrepared: Boolean) {
         if (updatingBorderShadow) return
         val binding = labels ?: return
         val capsule = binding.target.capsule
         if (drawable !== capsule.foreground) return
-        if (!settings.enabled || binding.nativeWhilePaused || !capsule.isShown || !isLightBackground(capsule)) {
+        if (!settings.enabled || !settings.borderProgress || !progressPrepared || binding.nativeWhilePaused ||
+            !capsule.isShown || !isLightBackground(capsule)) {
             borderShadow?.detach()
             borderShadow = null
             return
@@ -689,7 +675,9 @@ internal class CapsuleRuntime(
         }
         updatingBorderShadow = true
         try {
-            shadow.update(foreground, paint, binding)
+            shadow.update(foreground, paint, binding,
+                nativeBorderProgress?.shadowTrackAlpha ?: 0f,
+                nativeBorderProgress?.shadowActiveAlpha ?: 1f)
         } finally {
             updatingBorderShadow = false
         }
@@ -1172,8 +1160,13 @@ internal class CapsuleRuntime(
         val tintEnabled = settings.lyricTintEnabled
         val artwork = watch.artworkSource(candidate.artwork, binding.target.artwork)
         val background = if (settings.artwork) watch.background(artwork, settings[CapsuleTuning.BLUR]) else null
-        val ink = watch.tint.resolve(watch.tintArtwork.bitmap, background, settings,
+        val tintSettings = if (settings.borderProgress && settings.borderProgressFollowTint && !settings.lyricTintEnabled) {
+            settings.copy(lyricTintEnabled = true)
+        } else settings
+        val resolvedInk = watch.tint.resolve(watch.tintArtwork.bitmap, background, tintSettings,
             settings[CapsuleTuning.ISLAND_WIDTH] / 30f)
+        val ink = if (settings.lyricTintEnabled) resolvedInk else LyricInk.WHITE
+        val progressInk = if (settings.borderProgressFollowTint) resolvedInk else LyricInk.WHITE
         val correlation = watch.tintCorrelation()
         if (tintEnabled) {
             trace("tint/source", "$correlation, ${watch.artworkObservation}")
@@ -1201,7 +1194,7 @@ internal class CapsuleRuntime(
             setLyricTick(null)
             if (isCos16Mode) aodOverlay.restoreNative()
             val trackInfo = if (settings.noLyricsMode != NoLyricsMode.EMPTY) watch.trackInfo() else null
-            renderFrame(binding, trackInfo, "NO_TIMELINE", background, ink)
+            renderFrame(binding, trackInfo, "NO_TIMELINE", background, ink, progressInk = progressInk)
             trace("render", "NO_TIMELINE, trackInfo=${trackInfo != null}, artwork=${background != null}, shown=${binding.target.capsule.isShown}, size=${binding.target.capsule.width}x${binding.target.capsule.height}")
             setStatus(if (trackInfo != null) "Showing track info without usable lyric timing"
                 else "Waiting for timed lyrics from the active session")
@@ -1231,11 +1224,11 @@ internal class CapsuleRuntime(
                 frame.countdown != null -> "INTERLUDE_DOTS"
                 else -> "SYNCED"
             }
-            renderFrame(binding, frame, phase, background, ink, clock)
+            renderFrame(binding, frame, phase, background, ink, clock, progressInk)
             setStatus(if (frame.countdown != null) "Rendering lyric countdown" else "Rendering lyrics in native media capsule")
         } else {
             val introInfo = if (index < 0 && settings.noLyricsMode != NoLyricsMode.EMPTY) watch.trackInfo() else null
-            renderFrame(binding, introInfo, "INTRO_OR_GAP", background, ink)
+            renderFrame(binding, introInfo, "INTRO_OR_GAP", background, ink, progressInk = progressInk)
             setStatus("Waiting for next lyric boundary")
         }
         if (isCos16Mode) {
@@ -1288,10 +1281,11 @@ internal class CapsuleRuntime(
 
     private fun renderFrame(
         binding: CapsuleLabels, frame: LyricFrame?, phase: String, background: Bitmap?, ink: LyricInk,
-        clock: PlaybackClock? = null,
+        clock: PlaybackClock? = null, progressInk: LyricInk = ink,
     ) {
-        binding.render(frame, settings, background, clock, ink, trackIdentity = session?.trackIdentity,
-            tintArtworkPending = settings.lyricTintEnabled && session?.tintArtwork?.bitmap == null,
+        binding.render(frame, settings, background, clock, ink, progressInk, trackIdentity = session?.trackIdentity,
+            tintArtworkPending = (settings.lyricTintEnabled || settings.borderProgressFollowTint) &&
+                session?.tintArtwork?.bitmap == null,
             pauseTrackInfoScroll = settings.pauseTrackInfoScroll && session?.isPaused == true)
         if (!binding.shouldReserveCompactStatusBarSpace) updateInterludeStatusBarSpace(compact = false)
         updatePauseOwner(binding)

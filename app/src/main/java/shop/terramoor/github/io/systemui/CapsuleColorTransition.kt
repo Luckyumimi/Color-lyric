@@ -1,6 +1,10 @@
 package shop.terramoor.github.io.systemui
 
+import shop.terramoor.github.io.settings.CapsuleSettings
 import kotlin.math.roundToInt
+
+internal fun keepsColorTransition(previous: CapsuleSettings?, current: CapsuleSettings): Boolean =
+    previous != null && previous.copy(lyricTintMode = current.lyricTintMode) == current
 
 /** Retargets from the currently visible mixture, including during a rapid skip. */
 internal class CapsuleColorTransition<T>(initial: T) {
@@ -60,9 +64,12 @@ internal fun blendLyricInks(inks: Map<LyricInk, Float>): LyricInk {
         return opaqueRgb(component(16), component(8), component(0))
     }
     val gradient = if (inks.keys.any { it.gradient != null }) LyricGradient(
-        mixed { it.gradient?.start ?: it.first },
-        mixed { it.gradient?.center ?: it.first },
-        mixed { it.gradient?.end ?: it.first },
+        mixed { it.gradient?.start ?: it.progressAccent ?: it.first },
+        mixed { it.gradient?.center ?: it.progressAccent ?: it.first },
+        mixed { it.gradient?.end ?: it.progressAccent ?: it.first },
     ) else null
-    return LyricInk(mixed { it.first }, mixed { it.second }, gradient = gradient)
+    val progressAccent = if (inks.keys.any { it.progressAccent != null }) {
+        mixed { it.progressAccent ?: it.gradient?.center ?: it.first }
+    } else null
+    return LyricInk(mixed { it.first }, mixed { it.second }, gradient = gradient, progressAccent = progressAccent)
 }

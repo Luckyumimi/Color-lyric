@@ -349,14 +349,6 @@ internal fun TuningPage(
                             enabled = ready,
                         )
                     }
-                    item {
-                        TactileSwitchPreference(
-                            checked = settings.lightBackgroundBorder,
-                            onCheckedChange = { app.set(CapsuleSettings.LIGHT_BACKGROUND_BORDER, it) },
-                            title = stringResource(R.string.light_background_border),
-                            enabled = ready,
-                        )
-                    }
                 }
                 SettingsPreferenceGroup(null) {
                     item {
@@ -434,7 +426,7 @@ internal fun TuningPage(
                         )
                     }
                 }
-                SettingsPreferenceGroup(stringResource(R.string.tuning_playback_progress)) {
+                SettingsPreferenceGroup(null) {
                     item {
                         TactileSwitchPreference(
                             checked = settings.borderProgress,
@@ -444,6 +436,14 @@ internal fun TuningPage(
                         )
                     }
                     animatedPreferenceRows("borderProgressOptions", settings.borderProgress) {
+                        item(R.string.border_progress_follow_tint) {
+                            TactileSwitchPreference(
+                                checked = settings.borderProgressFollowTint,
+                                onCheckedChange = { app.set(CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT, it) },
+                                title = stringResource(R.string.border_progress_follow_tint),
+                                enabled = ready,
+                            )
+                        }
                         val startOptions = listOf(
                             BorderProgressStart.TOP_CENTER to R.string.border_progress_start_top,
                             BorderProgressStart.LEFT_CENTER to R.string.border_progress_start_left,

@@ -14,6 +14,10 @@ import kotlin.math.roundToInt
 
 /** Colors the stroke pixels drawn by ColorOS' own GradientDrawable; the foreground is never replaced. */
 internal class CapsuleBorderProgress(private val capsule: View) {
+    var shadowTrackAlpha = 0f
+        private set
+    var shadowActiveAlpha = 1f
+        private set
     private val strokeField: Field? = runCatching {
         GradientDrawable::class.java.getDeclaredField("mStrokePaint").apply { isAccessible = true }
     }.getOrNull()
@@ -28,7 +32,7 @@ internal class CapsuleBorderProgress(private val capsule: View) {
 
     fun prepare(
         drawable: GradientDrawable, clock: PlaybackClock, hdrRatio: Float, windowHdrRatio: Float,
-        brightness: Float, start: BorderProgressStart,
+        brightness: Float, start: BorderProgressStart, tint: LyricInk?,
     ): (() -> Unit)? {
         val paint = strokePaint(drawable) ?: return null
         val effect = shader ?: return null
@@ -55,14 +59,19 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             return null
         }
         val radius = (drawable.cornerRadius - half).coerceIn(0f, (bottom - top) / 2f)
-        // Use the OEM stroke for the unplayed interval; HDR may correct its output brightness.
-        val track = if (forcedStroke) originalColor and 0x00FFFFFF else originalColor
+        // Keep the native stroke shape, but draw no ink on the unplayed interval.
+        val track = originalColor and 0x00FFFFFF
         // The live ColorOS stroke may already be white (#40FFFFFF). Mixing white into white
         // cannot change its brightness, so anchor the slider at the OEM's default gray (#959595).
         val baseColor = borderBrightnessBase(originalColor)
-        val progress = brightenBorderColor(baseColor, brightness.coerceIn(0f, 1f), 180)
+        val gradient = tint?.gradient
+        val progress = if (tint != null) {
+            (180 shl 24) or ((tint.progressAccent ?: gradient?.center ?: tint.first) and 0x00FFFFFF)
+        } else brightenBorderColor(baseColor, brightness.coerceIn(0f, 1f), 180)
         val useHdr = windowHdrRatio > 1.001f && hdrShader != null
         val activeAlpha = (progress ushr 24) / 255f
+        shadowTrackAlpha = (track ushr 24) / 255f
+        shadowActiveAlpha = activeAlpha
         try {
             effect.setFloatUniform("bounds", left, top, right, bottom)
             effect.setFloatUniform("radius", radius)
@@ -71,6 +80,11 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             effect.setFloatUniform("activeAlpha", activeAlpha)
             effect.setFloatUniform("trackColor", components(track))
             effect.setFloatUniform("progressColor", components(progress))
+            effect.setFloatUniform("tintGradient", if (gradient != null) 1f else 0f)
+            effect.setFloatUniform("tintGain", if (tint != null) 2f.pow((brightness.coerceIn(0f, 1f) - 0.65f) * 2f) else 1f)
+            effect.setFloatUniform("tintStart", components(gradient?.start ?: progress))
+            effect.setFloatUniform("tintCenter", components(gradient?.center ?: progress))
+            effect.setFloatUniform("tintEnd", components(gradient?.end ?: progress))
             paint.color = Color.WHITE // Shader supplies alpha as well as RGB to the native stroke paint.
             paint.shader = if (useHdr) {
                 val control = ((brightness.coerceIn(0.01f, 1f) - 0.01f) / 0.99f).pow(0.25f)
@@ -91,7 +105,8 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             else paint.color = originalColor
             return null
         }
-        if (clock.moving && fraction < 1f && capsule.isShown) capsule.postInvalidateDelayed(100L)
+        if (clock.moving && fraction < 1f && capsule.isShown &&
+            capsule.windowVisibility == View.VISIBLE) capsule.postInvalidateDelayed(100L)
         return {
             paint.shader = originalShader
             if (forcedStroke) drawable.setStroke(originalWidth.roundToInt(), originalColor)
@@ -130,6 +145,11 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             uniform float activeAlpha;
             uniform float4 trackColor;
             uniform float4 progressColor;
+            uniform float tintGradient;
+            uniform float tintGain;
+            uniform float4 tintStart;
+            uniform float4 tintCenter;
+            uniform float4 tintEnd;
 
             half4 main(float2 p) {
                 float l = bounds.x, t = bounds.y, r = bounds.z, b = bounds.w;
@@ -172,6 +192,16 @@ internal class CapsuleBorderProgress(private val capsule: View) {
                 float played = fraction <= 0.0 ? 0.0 : fraction >= 1.0 ? 1.0
                     : 1.0 - smoothstep(fraction - edge, fraction + edge, d / max(total, 1.0));
                 half4 active = half4(progressColor);
+                if (tintGradient > 0.5) {
+                    // Match the lyric gradient's left-to-right direction, independent of progress start.
+                    half phase = half(clamp((p.x - l) / max(r - l, 1.0), 0.0, 1.0));
+                    active.rgb = phase < 0.5
+                        ? mix(half3(tintStart.rgb), half3(tintCenter.rgb), phase * 2.0)
+                        : mix(half3(tintCenter.rgb), half3(tintEnd.rgb), (phase - 0.5) * 2.0);
+                }
+                if (tintGain != 1.0) {
+                    active.rgb = fromLinearSrgb(toLinearSrgb(active.rgb) * half(tintGain));
+                }
                 active.a = half(activeAlpha);
                 half4 color = mix(half4(trackColor), active, half(played));
                 return half4(color.rgb * color.a, color.a);

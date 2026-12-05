@@ -210,11 +210,11 @@
     <string name="show_cover">Show cover art</string>
     <string name="show_waveform">Show audio bars</string>
     <string name="border_progress" tools:ignore="MissingTranslation">Border playback progress</string>
+    <string name="border_progress_follow_tint" tools:ignore="MissingTranslation">Follow lyric colors</string>
     <string name="border_progress_start" tools:ignore="MissingTranslation">Progress start</string>
     <string name="border_progress_start_top" tools:ignore="MissingTranslation">Top center</string>
     <string name="border_progress_start_left" tools:ignore="MissingTranslation">Left center</string>
     <string name="border_progress_brightness" tools:ignore="MissingTranslation">Progress brightness</string>
-    <string name="light_background_border" tools:ignore="MissingTranslation">Show native border on light backgrounds</string>
     <string name="section_lyric_behavior">Lyric behavior</string>
     <string name="lyric_word_search_summary">Automatically searches available sources for word-timed lyrics.</string>
     <string name="lyric_word_highlight">Word-by-word lyrics</string>
@@ -386,13 +386,13 @@
     <string name="tuning_true_full_screen_summary" tools:ignore="MissingTranslation">Draw lyrics across the front camera area on displays with an under-display camera.</string>
     <string name="tuning_camera_fade" tools:ignore="MissingTranslation">Front camera edge fade</string>
     <string name="tuning_playback" tools:ignore="MissingTranslation">Playback display</string>
-    <string name="tuning_playback_progress" tools:ignore="MissingTranslation">Playback progress</string>
     <string name="tuning_restore_style" tools:ignore="MissingTranslation">Restore default styling</string>
     <string name="about_description" tools:ignore="MissingTranslation">Live Alert lyrics for ColorOS</string>
     <string name="about_contributors" tools:ignore="MissingTranslation">Contributors</string>
     <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Icon design and core features</string>
     <string name="about_hungnopro_role" tools:ignore="MissingTranslation">ColorOS 16 compatibility and Vietnamese localization</string>
     <string name="about_oenderg_role" tools:ignore="MissingTranslation">Module functionality improvements</string>
+    <string name="about_sewolonx_role" tools:ignore="MissingTranslation">Module functionality improvements</string>
     <string name="about_project_license" tools:ignore="MissingTranslation">Project license</string>
     <string name="about_acknowledgments" tools:ignore="MissingTranslation">Acknowledgments</string>
     <string name="about_upstream_projects" tools:ignore="MissingTranslation">Upstream projects</string>

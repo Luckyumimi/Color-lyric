@@ -69,7 +69,8 @@ internal class ArtworkLyricTint {
         contrastDetail = "NOT_RUN"
         ink = if (mode == LyricTintMode.TEXTURE) {
             val texture = textureBitmap(source, settings)
-            if (texture == null) LyricInk.WHITE else LyricInk(-1, -1, texture)
+            if (texture == null) LyricInk.WHITE else LyricInk(-1, -1, texture,
+                progressAccent = seed?.let { lyricInk(it, intArrayOf(baseColor), settings).first })
         } else if (mode == LyricTintMode.GRADIENT) {
             contrastDetail = "contrastPolicy=hyper_cover_palette"
             result.coverInk?.withCoverTintStrength(settings[CapsuleTuning.TINT_STRENGTH]) ?: LyricInk.WHITE

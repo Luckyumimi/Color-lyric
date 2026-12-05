@@ -361,8 +361,8 @@
     <string name="tuning_true_full_screen_summary">歌詞連續顯示於前置相機區域，適用於螢幕下相機。</string>
     <string name="tuning_camera_fade">前置相機邊緣模糊</string>
     <string name="tuning_playback">播放顯示</string>
-    <string name="tuning_playback_progress">播放進度</string>
     <string name="border_progress_start">進度起點</string>
+    <string name="border_progress_follow_tint">跟隨著色</string>
     <string name="border_progress_start_top">頂部中間</string>
     <string name="border_progress_start_left">左側中間</string>
     <string name="tuning_restore_style">恢復預設樣式</string>
@@ -370,6 +370,7 @@
     <string name="about_contributors">貢獻者</string>
     <string name="about_luckyumimi_role">圖示設計與核心功能</string>
     <string name="about_hungnopro_role">ColorOS 16 相容性與越南語在地化</string>
+    <string name="about_sewolonx_role">最佳化模組功能</string>
     <string name="about_project_license">專案授權條款</string>
     <string name="about_acknowledgments">致謝</string>
     <string name="about_upstream_projects">上游專案</string>

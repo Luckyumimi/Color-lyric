@@ -2,13 +2,25 @@ package shop.terramoor.github.io
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import shop.terramoor.github.io.settings.CapsuleSettings
+import shop.terramoor.github.io.settings.LyricTintMode
 import shop.terramoor.github.io.systemui.CapsuleColorTransition
 import shop.terramoor.github.io.systemui.LyricGradient
 import shop.terramoor.github.io.systemui.LyricInk
 import shop.terramoor.github.io.systemui.blendLyricInks
+import shop.terramoor.github.io.systemui.keepsColorTransition
 
 class CapsuleColorTransitionTest {
+    @Test
+    fun tintModeSwitchKeepsTheColorTransitionWithoutAnimatingOtherSettings() {
+        val previous = CapsuleSettings(lyricTintMode = LyricTintMode.GRADIENT)
+        assertTrue(keepsColorTransition(previous, previous.copy(lyricTintMode = LyricTintMode.TEXTURE)))
+        assertFalse(keepsColorTransition(previous, previous.copy(borderProgress = true)))
+        assertFalse(keepsColorTransition(null, previous))
+    }
+
     @Test
     fun rapidSkipContinuesFromTheVisibleBackgroundMix() {
         val color = CapsuleColorTransition("first")
@@ -41,5 +53,17 @@ class CapsuleColorTransitionTest {
         val next = LyricInk(blue, red)
         assertEquals(LyricInk(purple, purple, gradient = LyricGradient(purple, blue, purple)),
             blendLyricInks(mapOf(previous to 0.5f, next to 0.5f)))
+    }
+
+    @Test
+    fun textureRepresentativeColorJoinsTheProgressTintTransition() {
+        val red = 0xffff0000.toInt()
+        val blue = 0xff0000ff.toInt()
+        val purple = 0xff800080.toInt()
+        val previous = LyricInk(red, red, gradient = LyricGradient(red, red, red))
+        val next = LyricInk(-1, -1, progressAccent = blue)
+        val mixed = blendLyricInks(mapOf(previous to 0.5f, next to 0.5f))
+        assertEquals(purple, mixed.progressAccent)
+        assertEquals(LyricGradient(purple, purple, purple), mixed.gradient)
     }
 }
