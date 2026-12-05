@@ -47,6 +47,14 @@ class CapsuleBackupTest {
         assertFalse(CapsuleBackup.decode(backup.toString().byteInputStream()).borderProgressFollowTint)
     }
 
+    @Test fun darkBackgroundNativeBorderSurvivesBackupAndOldBackupsDefaultOff() {
+        val enabled = CapsuleSettings(borderProgress = true, borderProgressKeepNativeOnDark = true)
+        val backup = JSONObject(CapsuleBackup.encode(enabled))
+        assertTrue(CapsuleBackup.decode(backup.toString().byteInputStream()).borderProgressKeepNativeOnDark)
+        backup.getJSONObject("settings").remove(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK)
+        assertFalse(CapsuleBackup.decode(backup.toString().byteInputStream()).borderProgressKeepNativeOnDark)
+    }
+
     @Test fun oldBackupRestoresUpstreamAndBranchDefaults() {
         val original = CapsuleSettings(hdrTrackInfo = true, borderProgress = true)
         val backup = JSONObject(CapsuleBackup.encode(original))

@@ -133,7 +133,7 @@ internal object SuperLyricPublicationMapper {
                 ?: lyric.lines.getOrNull(index + 1)?.start?.takeIf { it > line.start }
                 ?: lyric.duration.takeIf { it > line.start }
                 ?: (line.start + 3_000L)
-            textSize += line.text.length + line.translation.orEmpty().length
+            textSize += line.text.length + line.translation.orEmpty().length + line.phonetic.orEmpty().length
             val sourceWords = line.words.orEmpty()
             if (sourceWords.size > MAX_WORDS_PER_LINE) return null
             val words = sourceWords.mapNotNull { word ->
@@ -150,6 +150,7 @@ internal object SuperLyricPublicationMapper {
                 text = line.text,
                 words = words.takeIf { it.isNotEmpty() },
                 secondary = line.translation,
+                pronunciation = line.phonetic,
             )
         }
         if (converted.isEmpty() || textSize > MAX_TEXT) return null

@@ -150,6 +150,7 @@ class TerraMoorApp : Application(), XposedServiceHelper.OnServiceListener {
             CapsuleSettings.SHOW_WAVEFORM -> current.copy(showWaveform = checked)
             CapsuleSettings.BORDER_PROGRESS -> current.copy(borderProgress = checked)
             CapsuleSettings.BORDER_PROGRESS_FOLLOW_TINT -> current.copy(borderProgressFollowTint = checked)
+            CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK -> current.copy(borderProgressKeepNativeOnDark = checked)
             CapsuleSettings.BORDER_PROGRESS_HDR -> current.copy(borderProgressHdr = checked)
             CapsuleSettings.CAMERA_FADE -> current.copy(cameraFade = checked)
             CapsuleSettings.TRUE_FULL_SCREEN -> current.copy(trueFullScreen = checked)

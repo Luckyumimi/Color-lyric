@@ -1,8 +1,13 @@
 package shop.terramoor.github.io.systemui
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.View
@@ -26,13 +31,20 @@ internal class CapsuleBorderProgress(private val capsule: View) {
     )
     private val shader = runCatching { RuntimeShader(SOURCE) }.getOrNull()
     private val hdrShader = runCatching { RuntimeShader(HDR_SOURCE) }.getOrNull()
+    private var textureBitmap: Bitmap? = null
+    private var textureShader: BitmapShader? = null
+    private val textureMatrix = Matrix()
+    private val textureCrop = Rect()
+    private val emptyTexture = BitmapShader(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
+        eraseColor(Color.WHITE)
+    }, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
 
     fun strokePaint(drawable: GradientDrawable): Paint? =
         runCatching { strokeField?.get(drawable) }.getOrNull() as? Paint
 
     fun prepare(
         drawable: GradientDrawable, clock: PlaybackClock, hdrRatio: Float, windowHdrRatio: Float,
-        brightness: Float, start: BorderProgressStart, tint: LyricInk?,
+        brightness: Float, start: BorderProgressStart, tint: LyricInk?, keepNativeTrack: Boolean,
     ): (() -> Unit)? {
         val paint = strokePaint(drawable) ?: return null
         val effect = shader ?: return null
@@ -59,12 +71,14 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             return null
         }
         val radius = (drawable.cornerRadius - half).coerceIn(0f, (bottom - top) / 2f)
-        // Keep the native stroke shape, but draw no ink on the unplayed interval.
-        val track = originalColor and 0x00FFFFFF
+        // Keep the native stroke shape; leave the unplayed interval transparent unless
+        // the dark-background option explicitly retains the OEM color.
+        val track = if (keepNativeTrack) originalColor else originalColor and 0x00FFFFFF
         // The live ColorOS stroke may already be white (#40FFFFFF). Mixing white into white
         // cannot change its brightness, so anchor the slider at the OEM's default gray (#959595).
         val baseColor = borderBrightnessBase(originalColor)
         val gradient = tint?.gradient
+        val texture = tint?.texture?.takeUnless { it.isRecycled || capsule.width <= 0 || capsule.height <= 0 }
         val progress = if (tint != null) {
             (180 shl 24) or ((tint.progressAccent ?: gradient?.center ?: tint.first) and 0x00FFFFFF)
         } else brightenBorderColor(baseColor, brightness.coerceIn(0f, 1f), 180)
@@ -81,6 +95,22 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             effect.setFloatUniform("trackColor", components(track))
             effect.setFloatUniform("progressColor", components(progress))
             effect.setFloatUniform("tintGradient", if (gradient != null) 1f else 0f)
+            effect.setFloatUniform("tintTexture", if (texture != null) 1f else 0f)
+            if (texture != null) {
+                if (textureBitmap !== texture) {
+                    textureBitmap = texture
+                    textureShader = BitmapShader(texture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                }
+                val areaWidth = capsule.width.toFloat()
+                val areaHeight = capsule.height.toFloat()
+                artworkCrop(texture, areaWidth / areaHeight, textureCrop)
+                val sx = areaWidth / textureCrop.width()
+                val sy = areaHeight / textureCrop.height()
+                textureMatrix.setScale(sx, sy)
+                textureMatrix.postTranslate(-textureCrop.left * sx, -textureCrop.top * sy)
+                textureShader!!.setLocalMatrix(textureMatrix)
+            }
+            effect.setInputShader("textureInk", if (texture != null) textureShader!! else emptyTexture)
             effect.setFloatUniform("tintGain", if (tint != null) 2f.pow((brightness.coerceIn(0f, 1f) - 0.65f) * 2f) else 1f)
             effect.setFloatUniform("tintStart", components(gradient?.start ?: progress))
             effect.setFloatUniform("tintCenter", components(gradient?.center ?: progress))
@@ -146,6 +176,8 @@ internal class CapsuleBorderProgress(private val capsule: View) {
             uniform float4 trackColor;
             uniform float4 progressColor;
             uniform float tintGradient;
+            uniform float tintTexture;
+            uniform shader textureInk;
             uniform float tintGain;
             uniform float4 tintStart;
             uniform float4 tintCenter;
@@ -192,7 +224,9 @@ internal class CapsuleBorderProgress(private val capsule: View) {
                 float played = fraction <= 0.0 ? 0.0 : fraction >= 1.0 ? 1.0
                     : 1.0 - smoothstep(fraction - edge, fraction + edge, d / max(total, 1.0));
                 half4 active = half4(progressColor);
-                if (tintGradient > 0.5) {
+                if (tintTexture > 0.5) {
+                    active.rgb = textureInk.eval(p).rgb;
+                } else if (tintGradient > 0.5) {
                     // Match the lyric gradient's left-to-right direction, independent of progress start.
                     half phase = half(clamp((p.x - l) / max(r - l, 1.0), 0.0, 1.0));
                     active.rgb = phase < 0.5

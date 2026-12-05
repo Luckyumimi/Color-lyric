@@ -514,6 +514,14 @@ internal fun TuningCategoryPage(
                                 enabled = ready,
                             )
                         }
+                        item(R.string.border_progress_keep_native_on_dark) {
+                            TactileSwitchPreference(
+                                checked = settings.borderProgressKeepNativeOnDark,
+                                onCheckedChange = { app.set(CapsuleSettings.BORDER_PROGRESS_KEEP_NATIVE_ON_DARK, it) },
+                                title = stringResource(R.string.border_progress_keep_native_on_dark),
+                                enabled = ready,
+                            )
+                        }
                         val startOptions = listOf(
                             BorderProgressStart.TOP_CENTER to R.string.border_progress_start_top,
                             BorderProgressStart.LEFT_CENTER to R.string.border_progress_start_left,

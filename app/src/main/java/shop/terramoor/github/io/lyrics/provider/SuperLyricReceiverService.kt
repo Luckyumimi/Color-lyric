@@ -25,6 +25,7 @@ private const val STOPPED = 3
 private const val CONNECTION_STATUS = 4
 private const val PAYLOAD = "publication"
 private const val MAX_PAYLOAD_CHARS = 350_000
+private const val RECOVERY_TIMEOUT_MS = 15_000L
 private const val TAG = "ColorLyricSuperLyric"
 
 /** SuperLyric exposes its Binder through the authorized application's startup service cache. */
@@ -137,21 +138,26 @@ internal class SuperLyricServiceSource(
         private val callbacks: ExternalLyricsCallbacks,
     ) : ServiceConnection {
         private val handler = Handler(context.mainLooper)
-        private val endpoint = Messenger(Handler(context.mainLooper) { message ->
-            if (subscription === this && message.sendingUid == receiverUid) {
+        @Volatile private var connectionGeneration = 0L
+        private fun endpoint(generation: Long) = Messenger(Handler(context.mainLooper) { message ->
+            if (subscription === this && generation == connectionGeneration && message.sendingUid == receiverUid) {
                 val code = message.what
                 val value = message.data.getString(PAYLOAD)
                 dispatch(Runnable {
-                    if (subscription !== this) return@Runnable
+                    if (subscription !== this || generation != connectionGeneration) return@Runnable
                     when (code) {
                         PUBLICATION -> {
                             val publication = value?.takeIf { it.length <= MAX_PAYLOAD_CHARS }?.let {
                                 runCatching { Json.decodeFromString<ExternalLyricsPublication>(it) }.getOrNull()
                             } ?: return@Runnable
+                            finishRecovery()
                             callbacks.onActivePlayerChanged(publication.playerPackage)
                             callbacks.onPublication(publication)
                         }
-                        STOPPED -> clear(value)
+                        STOPPED -> {
+                            finishRecovery()
+                            clear(value)
+                        }
                         CONNECTION_STATUS -> when (value) {
                             "registered", "registration_failed" -> onStatus(value)
                         }
@@ -161,7 +167,40 @@ internal class SuperLyricServiceSource(
             true
         })
         private val rebind = Runnable { bindOnMain() }
+        private val recoveryLock = Any()
+        private var awaitingRecovery = false
+        private var recoveryGeneration = 0L
+        private var recoveryTimeout: Runnable? = null
         private var bound = false
+
+        private fun beginRecovery() {
+            synchronized(recoveryLock) {
+                if (awaitingRecovery) return
+                awaitingRecovery = true
+                val generation = ++recoveryGeneration
+                recoveryTimeout = Runnable {
+                    dispatch(Runnable {
+                        val expired = synchronized(recoveryLock) {
+                            if (subscription !== this || !awaitingRecovery || recoveryGeneration != generation) false
+                            else {
+                                awaitingRecovery = false
+                                recoveryGeneration++
+                                recoveryTimeout = null
+                                true
+                            }
+                        }
+                        if (expired) clear(null)
+                    })
+                }.also { handler.postDelayed(it, RECOVERY_TIMEOUT_MS) }
+            }
+        }
+
+        private fun finishRecovery() = synchronized(recoveryLock) {
+            awaitingRecovery = false
+            recoveryGeneration++
+            recoveryTimeout?.let(handler::removeCallbacks)
+            recoveryTimeout = null
+        }
 
         fun bind() { handler.post(rebind) }
 
@@ -184,25 +223,29 @@ internal class SuperLyricServiceSource(
 
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             if (subscription !== this) return
+            val generation = ++connectionGeneration
             reportStatus("connected")
             try {
-                Messenger(service).send(Message.obtain(null, SUBSCRIBE).apply { replyTo = endpoint })
+                Messenger(service).send(Message.obtain(null, SUBSCRIBE).apply { replyTo = endpoint(generation) })
             } catch (_: RemoteException) {
                 restartBinding()
             }
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
+            if (subscription !== this) return
+            connectionGeneration++
             reportStatus("disconnected")
-            dispatch(Runnable { clear(null) })
+            beginRecovery()
         }
         override fun onBindingDied(name: ComponentName) = restartBinding()
         override fun onNullBinding(name: ComponentName) = restartBinding()
 
         private fun restartBinding() {
             if (subscription !== this) return
+            connectionGeneration++
             reportStatus("disconnected")
-            dispatch(Runnable { clear(null) })
+            beginRecovery()
             unbind()
             handler.removeCallbacks(rebind)
             handler.postDelayed(rebind, 5_000)
@@ -216,7 +259,10 @@ internal class SuperLyricServiceSource(
 
         fun close() {
             handler.removeCallbacks(rebind)
-            handler.post { unbind() }
+            handler.post {
+                finishRecovery()
+                unbind()
+            }
         }
 
         private fun unbind() {
