@@ -2280,7 +2280,6 @@ class UniversalModuleEntry : XposedModule() {
 
                         val cached = loadCachedLyric(title, artist, album, durationMs, searchPolicy)
                         var retainedLine = false
-                        var retainedLineDurationMs: Long? = null
                         // A legacy automatic miss is retried instead of being replayed forever.
                         if (!cached.isNullOrBlank() && UniversalCacheSourcePolicy.canUse(cached, directMode = false) &&
                             !NoLyricPolicy.isRetryableMiss(cached)) {
@@ -2295,17 +2294,10 @@ class UniversalModuleEntry : XposedModule() {
                             val updated = updateGeneration(cached, generation, ownerPackage)
                             applyResult(cached)
                             UniversalDiagnostics.fetchFinished(ownerPackage, generation, "auto-cache", updated.length)
-                            val cachedPayload = runCatching { JSONObject(cached) }.getOrNull()
-                            val cachedWordTimed = cachedPayload?.let {
-                                io.github.andrealtb.coloroslyrics.provider.universal.api.WordTimedLyricConverter.hasRealWordTiming(
-                                    it.optString("rawLyric").ifBlank { it.optString("lyric") })
-                            } == true
-                            if (!preferWordTimed || cachedWordTimed) {
-                                fetchBackoffUntil.remove(fetchKey)
-                                return@execute
-                            }
-                            retainedLine = true
-                            retainedLineDurationMs = cachedPayload?.optLong("sourceDurationMs")?.takeIf { it > 0L }
+                            // Any valid automatic cache hit is final for this playback session.
+                            // Do not spend another network round trying to upgrade line timing.
+                            fetchBackoffUntil.remove(fetchKey)
+                            return@execute
                         }
                         UniversalDiagnostics.cacheLookup("auto", generation, hit = false, noLyric = false)
 
@@ -2400,7 +2392,7 @@ class UniversalModuleEntry : XposedModule() {
                                     publishCandidate(improved)
                                     retainedLine = true
                                 }
-                            }, referenceLineDurationMs = retainedLineDurationMs)
+                            })
                         if (!lookupIsCurrent()) return@execute
                         failed = report.transientFailure
                         val result = report.result

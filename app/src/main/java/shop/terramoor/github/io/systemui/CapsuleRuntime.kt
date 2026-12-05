@@ -136,7 +136,7 @@ internal class CapsuleRuntime(
         val binding = labels
         if (binding?.hasNativeReturn == true) {
             protect("Native media return") {
-                if (!ownsNativeReturn(binding)) binding.restoreForPause()
+                if (!ownsNativeReturn(binding, continuing = true)) binding.restoreForPause()
                 if (!binding.hasCompactViewport) restoreNativeDrawableWidth(binding.target.capsule)
             }
             if (labels?.hasNativeReturn == true) return@OnPreDrawListener true
@@ -522,7 +522,6 @@ internal class CapsuleRuntime(
     fun nativeWidthAnimationStarted(instance: Any) {
         if (closingMedia?.binding?.target?.capsule === instance) return
         val binding = labels?.takeIf { it.target.capsule === instance } ?: return
-        if (binding.hasNativeReturn) binding.restoreForPause()
         binding.deferNativeTakeover()
         interludeHandoffPendingUntil = if (binding.hasCompactViewport && binding.hasInterludeViewport) {
             SystemClock.elapsedRealtime() + CARD_SCENE_MS
@@ -1366,14 +1365,14 @@ internal class CapsuleRuntime(
     private var lastTintDrawFrame: String? = null
     private var lastTintDrawResult: String? = null
 
-    private fun ownsNativeReturn(binding: CapsuleLabels): Boolean {
+    private fun ownsNativeReturn(binding: CapsuleLabels, continuing: Boolean = false): Boolean {
         if (isCos16Mode || closingMedia != null) return false
         val contract = plugin ?: return false
         val active = media?.takeIf { it.token == session?.token } ?: return false
         val capsule = binding.target.capsule
         val container = capsule.parent as? ViewGroup ?: return false
         return capsule.isLaidOut && capsule.width > 0 && capsule.height > 0 &&
-            contract.supportsInterludeViewport(capsule) && !contract.isAnimatingWidth(capsule) &&
+            contract.supportsInterludeViewport(capsule) && (continuing || !contract.isAnimatingWidth(capsule)) &&
             ownsCloseView(capsule, container, active.key, allowRemovedItem = false)
     }
 
@@ -1381,7 +1380,7 @@ internal class CapsuleRuntime(
         centeredMedia.remove(binding.target.capsule)
         updateInterludeStatusBarSpace(compact = false)
         if (isCos16Mode) aodOverlay.restoreNative()
-        binding.restoreForPause(animate = ownsNativeReturn(binding))
+        binding.restoreForPause(animate = ownsNativeReturn(binding, continuing = binding.hasNativeReturn))
         setLyricTick(null)
         main.removeCallbacks(noLyricsCheck)
         tintDrawFrame = null

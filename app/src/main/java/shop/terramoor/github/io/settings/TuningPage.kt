@@ -34,8 +34,6 @@ import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.SliderDefaults
 import io.github.suqi8.coui.kmp.basic.Text
-import io.github.suqi8.coui.kmp.icon.COUIIcons
-import io.github.suqi8.coui.kmp.icon.extended.Background
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.SliderPreference
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -120,10 +118,13 @@ internal fun TuningOverviewPage(
 
 @Composable
 private fun TuningSectionIcon(section: TuningSection) {
+    // Keep a shared row footprint; compensate for each glyph's optical bounds.
     val modifier = Modifier.size(24.dp)
     val tint = COUITheme.colorScheme.primary
     when (section) {
-        TuningSection.COLOR_BACKGROUND -> Icon(COUIIcons.Background, null, modifier, tint = tint)
+        TuningSection.COLOR_BACKGROUND -> Box(modifier, contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_tuning_color_background), null, Modifier.size(22.dp), tint = tint)
+        }
         TuningSection.LYRICS_LAYOUT -> Icon(painterResource(R.drawable.ic_tuning_lyrics_layout), null, modifier, tint = tint)
         TuningSection.CAPSULE_LAYOUT -> Icon(painterResource(R.drawable.ic_tuning_capsule_layout), null, modifier, tint = tint)
         TuningSection.PLAYBACK -> Icon(painterResource(R.drawable.ic_tuning_playback), null, modifier, tint = tint)

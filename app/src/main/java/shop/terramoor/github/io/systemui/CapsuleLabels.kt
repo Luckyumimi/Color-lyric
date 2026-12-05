@@ -80,6 +80,7 @@ internal class CapsuleLabels(
     private var nativeTakeover: ValueAnimator? = null
     private var nativeReturn: ValueAnimator? = null
     private var nativePresentationWidth: Int? = null
+    private var takeoverFillerFraction = 1f
     val hasNativeReturn: Boolean get() = nativeReturn != null
     private var takeoverWaitUntil: Long? = null
     private var takeoverWidth: Int? = null
@@ -145,6 +146,7 @@ internal class CapsuleLabels(
             (line != null || artwork != null) && ValueAnimator.areAnimatorsEnabled()) {
             takeoverWaitUntil = SystemClock.elapsedRealtime() + NATIVE_TAKEOVER_WAIT_MS
             if (!reversingReturn) takeoverProgress = 0f
+            takeoverFillerFraction = takeoverProgress
             replaceNativeText = true
         } else if (reversingReturn) {
             takeoverProgress = 1f
@@ -256,15 +258,29 @@ internal class CapsuleLabels(
         takeoverWaitUntil = null
         val startWidth = capsule.width
         val startingProgress = takeoverProgress
-        val animator = ValueAnimator.ofFloat(startingProgress, 1f).apply {
-            duration = (NATIVE_TAKEOVER_MS * (1f - startingProgress)).toLong().coerceAtLeast(1L)
-            interpolator = PathInterpolator(0.2f, 0f, 0.2f, 1f)
+        val width = capsuleWidthPixels(displaySettings?.get(CapsuleTuning.ISLAND_WIDTH) ?: return, density)
+        val animator = transitionAnimator(startingProgress, 1f, startWidth, width) {
+            finishNativeTakeover()
+        }
+        nativeTakeover = animator
+        animator.start()
+    }
+
+    private fun transitionAnimator(startProgress: Float, endProgress: Float, startWidth: Int,
+                                   endWidth: Int, finish: () -> Unit): ValueAnimator {
+        return ValueAnimator.ofFloat(startProgress, endProgress).apply {
+            duration = (NATIVE_TAKEOVER_MS * abs(endProgress - startProgress)).toLong().coerceAtLeast(1L)
+            interpolator = if (endProgress < startProgress) {
+                PathInterpolator(0.8f, 0f, 0.8f, 1f)
+            } else {
+                PathInterpolator(0.2f, 0f, 0.2f, 1f)
+            }
             addUpdateListener {
-                val settings = displaySettings ?: return@addUpdateListener
+                if (displaySettings == null) return@addUpdateListener
                 takeoverProgress = it.animatedValue as Float
+                takeoverFillerFraction = takeoverProgress
                 if (it.animatedFraction > 0f) {
-                    val width = capsuleWidthPixels(settings[CapsuleTuning.ISLAND_WIDTH], density)
-                    takeoverWidth = (startWidth + (width - startWidth) * it.animatedFraction).roundToInt()
+                    takeoverWidth = (startWidth + (endWidth - startWidth) * it.animatedFraction).roundToInt()
                     maintainNativeSizing()
                 }
                 enforceNativeVisibility()
@@ -272,16 +288,15 @@ internal class CapsuleLabels(
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    if (nativeTakeover === animation) finishNativeTakeover()
+                    if (nativeTakeover === animation || nativeReturn === animation) finish()
                 }
             })
         }
-        nativeTakeover = animator
-        animator.start()
     }
 
     fun finishNativeTakeover() {
         cancelNativeTakeover()
+        takeoverFillerFraction = 1f
         maintainNativeSizing()
         enforceNativeVisibility()
         capsule.invalidate()
@@ -311,12 +326,13 @@ internal class CapsuleLabels(
 
     fun maintainNativeSizing() {
         val settings = displaySettings ?: return
-        if (hasNativeReturn || hasNativeTakeover && takeoverWidth == null) return
+        if ((hasNativeReturn || hasNativeTakeover) && takeoverWidth == null) return
         // Keep the verified slot measured across gaps and card transitions. A single invisible
         // child lets the native container measure its own width, including reserved icon space.
         val normalWidth = capsuleWidthPixels(settings[CapsuleTuning.ISLAND_WIDTH], density)
         updateCapsuleWidth(takeoverWidth ?: normalWidth)
-        setFillerWidth(capsuleWidthPixels(CapsuleTuning.ISLAND_WIDTH.range.last / 2, density))
+        setFillerWidth((capsuleWidthPixels(CapsuleTuning.ISLAND_WIDTH.range.last / 2, density) *
+            takeoverFillerFraction).roundToInt())
     }
 
     fun prepareViewport(now: Long, canCompact: Boolean, resumeInterlude: Boolean = false,
@@ -629,33 +645,16 @@ internal class CapsuleLabels(
             return
         }
         val startProgress = takeoverProgress
-        val startWidth = viewportWidth
-        val endWidth = nativeWidth.takeIf { it > 0 } ?: nativePresentationWidth
+        val startWidth = capsule.width
+        val endWidth = nativePresentationWidth ?: nativeWidth.takeIf { it > 0 } ?: startWidth
         cancelNativeTakeover()
         takeoverProgress = startProgress
         capsule.removeCallbacks(redrawContent)
         val now = SystemClock.elapsedRealtime()
         clock = clock?.let { it.copy(basePositionMs = it.position(now) + it.lyricDelayMs, moving = false) }
         trackInfoMarquee.setPaused(now, true)
-        val animator = ValueAnimator.ofFloat(startProgress, 0f).apply {
-            duration = (NATIVE_TAKEOVER_MS * startProgress).toLong().coerceAtLeast(1L)
-            interpolator = PathInterpolator(0.2f, 0f, 0.2f, 1f)
-            addUpdateListener {
-                takeoverProgress = it.animatedValue as Float
-                if (startWidth > 0 && endWidth != null && it.animatedFraction > 0f) {
-                    val width = (startWidth + (endWidth - startWidth) * it.animatedFraction).roundToInt()
-                    updateCapsuleWidth(width)
-                    if (viewport.inset > 0) suspendViewport()
-                }
-                enforceNativeVisibility()
-                capsule.invalidate()
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (nativeReturn === animation) close()
-                }
-            })
-        }
+        if (viewport.inset > 0) suspendViewport()
+        val animator = transitionAnimator(startProgress, 0f, startWidth, endWidth) { close() }
         nativeReturn = animator
         animator.start()
     }
@@ -677,6 +676,7 @@ internal class CapsuleLabels(
         val previousSettings = displaySettings ?: return
         displaySettings = null
         nativePresentationWidth = null
+        takeoverFillerFraction = 1f
         capsule.removeCallbacks(redrawContent)
         coverVisibility.restore()
         waveformVisibility.restore()
