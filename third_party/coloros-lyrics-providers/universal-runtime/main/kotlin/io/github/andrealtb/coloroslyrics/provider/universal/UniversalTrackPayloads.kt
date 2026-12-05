@@ -4,6 +4,16 @@ package io.github.andrealtb.coloroslyrics.provider.universal
 internal class UniversalTrackPayloads {
     private val source = mutableMapOf<String, String>()
     private val manual = mutableSetOf<String>()
+    private val searching = mutableSetOf<String>()
+
+    @Synchronized
+    fun beginSearch(key: String) { searching.add(key) }
+
+    @Synchronized
+    fun endSearch(key: String) { searching.remove(key) }
+
+    @Synchronized
+    fun isSearchPending(key: String): Boolean = key in searching && key !in manual
 
     @Synchronized
     fun isManual(key: String): Boolean = key in manual
@@ -35,6 +45,7 @@ internal class UniversalTrackPayloads {
     fun remove(key: String) {
         source.remove(key)
         manual.remove(key)
+        searching.remove(key)
     }
 
     @Synchronized

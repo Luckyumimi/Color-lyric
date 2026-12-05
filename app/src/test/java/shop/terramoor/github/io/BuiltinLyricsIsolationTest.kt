@@ -20,6 +20,28 @@ import java.util.concurrent.TimeUnit
 
 class BuiltinLyricsIsolationTest {
     @Test
+    fun searchDefersOnlyAutomaticTranslationForItsOwnTrack() {
+        val tracks = UniversalTrackPayloads()
+        val key = "player|12"
+        tracks.beginSearch(key)
+        assertTrue(tracks.isSearchPending(key))
+        assertFalse(tracks.isSearchPending("player|13"))
+        tracks.accept(key, "line", isManual = false) {}
+        tracks.accept(key, "better word timing", isManual = false) {}
+        tracks.endSearch(key)
+        assertFalse(tracks.isSearchPending(key))
+        var final = ""
+        tracks.refresh(key) { final = it }
+        assertEquals("better word timing", final)
+        tracks.beginSearch(key)
+        tracks.accept(key, "manual", isManual = true) {}
+        assertFalse(tracks.isSearchPending(key))
+        assertFalse(tracks.accept(key, "late", isManual = false) {})
+        tracks.remove(key)
+        assertFalse(tracks.isSearchPending(key))
+    }
+
+    @Test
     fun lateAutomaticResultCannotReplaceManualLyricsAndRefreshUsesOriginal() {
         val tracks = UniversalTrackPayloads()
         val key = "player|12"

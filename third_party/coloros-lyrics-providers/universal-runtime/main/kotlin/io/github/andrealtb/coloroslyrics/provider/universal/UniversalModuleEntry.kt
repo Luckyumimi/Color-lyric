@@ -2249,6 +2249,7 @@ class UniversalModuleEntry : XposedModule() {
             backgroundExecutor.execute {
                 var attempted = false
                 var failed = false
+                var searchPending = false
                 try {
                     runCatching {
                         if (!lookupIsCurrent()) return@execute
@@ -2318,6 +2319,10 @@ class UniversalModuleEntry : XposedModule() {
                             generation = generation
                         )
                         if (!lookupIsCurrent()) return@execute
+                        if (fallback == null) {
+                            trackPayloads.beginSearch("$ownerPackage|$generation")
+                            searchPending = true
+                        }
                         fun encodeResult(result: io.github.andrealtb.coloroslyrics.provider.universal.api.LyricResult): String {
                             val plainLyric = UniversalLyricPayloadPolicy.stripWordTiming(result.lyric)
                             val alignedTranslation = run {
@@ -2442,6 +2447,15 @@ class UniversalModuleEntry : XposedModule() {
                         fetchBackoffUntil[fetchKey] = SystemClock.elapsedRealtime() + 30_000L
                     }
                 } finally {
+                    if (searchPending) {
+                        val trackKey = "$ownerPackage|$generation"
+                        trackPayloads.withLock {
+                            trackPayloads.endSearch(trackKey)
+                            if (lookupIsCurrent() && !trackPayloads.isManual(trackKey)) {
+                                trackPayloads.refresh(trackKey) { scheduleAiTranslation(ownerPackage, generation, it) }
+                            }
+                        }
+                    }
                     if (fallback != null) {
                         if (attempted) recordExternalFallback(fallback, failed)
                         else fallbackAttempts.remove(fallback.jobKey)
@@ -2709,6 +2723,20 @@ class UniversalModuleEntry : XposedModule() {
         external: ExternalAiTarget? = null,
         historyRetryId: String? = null,
         retryLanguage: String? = null,
+    ): Boolean = trackPayloads.withLock {
+        if (historyRetryId == null && external == null && trackPayloads.isSearchPending("$owner|$generation")) {
+            return@withLock false
+        }
+        scheduleAiTranslationNow(owner, generation, original, external, historyRetryId, retryLanguage)
+    }
+
+    private fun scheduleAiTranslationNow(
+        owner: String,
+        generation: Long,
+        original: String,
+        external: ExternalAiTarget?,
+        historyRetryId: String?,
+        retryLanguage: String?,
     ): Boolean {
         val config = aiConfig
         val manualRetry = historyRetryId != null
