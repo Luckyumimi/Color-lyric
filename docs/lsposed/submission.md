@@ -8,7 +8,16 @@
 
 ## 构建和签名
 
-每次向 GitHub 推送分支后，`Build Android APKs` 会自动编译推送后的分支版本。打开对应 Actions 运行的 Artifacts，可下载 `Color-lyric-local-debug` 和 `Color-lyric-public-release-unsigned`，保留 14 天。正式包沿用下面的本地签名流程。
+每次向 GitHub 推送分支后，`Build Android APKs` 会自动编译推送后的分支版本。普通分支只上传 `Color-lyric-local-debug` 和 `Color-lyric-public-release-unsigned`。推送到 `main` 或在 `main` 手动运行并通过 `release-signing` 环境审批后，还会上传 `Color-lyric-public-release-signed`，保留 14 天。
+
+GitHub Actions 不保存明文密钥文件。仓库的 `release-signing` Environment 中配置以下 Secrets：
+
+- `COLOR_LYRIC_KEYSTORE_BASE64`：`DebPlus-release.jks` 的 Base64 内容。
+- `COLOR_LYRIC_STORE_PASSWORD`：keystore 密码。
+- `COLOR_LYRIC_KEY_PASSWORD`：`debplus` 别名的密钥密码。
+- `COLOR_LYRIC_SIGNER_CERT_SHA256`：DebPlus 公共证书的 SHA-256 指纹，可保留冒号。
+
+签名任务只在 `main` 上运行时读取这些 Secrets。Runner 只在临时目录短暂写入 keystore，签名后立即删除；Action 会校验包名、签名证书和 16 KiB 对齐。不要把 Secrets 放入普通仓库变量、源码、Artifacts、Issue、日志或 Pull Request；同时为 `release-signing` 设置必需审批人，并保护 `main` 分支。
 
 ```powershell
 .\gradlew.bat :app:assemblePublicRelease
