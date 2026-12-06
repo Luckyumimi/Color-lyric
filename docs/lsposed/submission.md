@@ -8,7 +8,7 @@
 
 ## 构建和签名
 
-每次向 GitHub 推送分支后，`Build Android APKs` 会自动编译推送后的分支版本。普通分支只上传 `Color-lyric-local-debug` 和 `Color-lyric-public-release-unsigned`。推送到 `main` 或在 `main` 手动运行并通过 `release-signing` 环境审批后，还会上传 `Color-lyric-public-release-signed`，保留 14 天。
+每次向 GitHub 推送分支后，`Build Android APKs` 会自动编译推送后的分支版本。普通分支只上传 `Color-lyric-debug-v<versionName>`。推送到 `main` 或在 `main` 手动运行并通过 `release-signing` 环境审批后，还会编译并上传 `Color-lyric-release-v<versionName>`，保留 14 天。Artifact 和 APK 文件名都从 `app/build.gradle.kts` 的 `versionName` 生成。
 
 GitHub Actions 不保存明文密钥文件。仓库的 `release-signing` Environment 中配置以下 Secrets：
 

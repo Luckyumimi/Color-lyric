@@ -34,24 +34,28 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
-      - name: Build APKs
+      - name: Read app version
+        id: version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$version"
+          echo "version_name=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build Debug APK
         # setup-gradle persists Gradle's local build cache between default-branch runs.
         # Opt in so unchanged cacheable tasks can be restored on fresh runners.
-        run: ./gradlew --build-cache :app:assembleLocalDebug :app:assemblePublicRelease
+        run: ./gradlew --build-cache :app:assembleLocalDebug
+
+      - name: Name Debug APK
+        shell: bash
+        run: cp app/build/outputs/apk/local/debug/app-local-debug.apk "app/build/outputs/apk/local/debug/Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk"
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Color-lyric-local-debug
-          path: app/build/outputs/apk/local/debug/app-local-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload unsigned Release APK
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: Color-lyric-public-release-unsigned
-          path: app/build/outputs/apk/public/release/app-public-release-unsigned.apk
+          name: Color-lyric-debug-v${{ steps.version.outputs.version_name }}
+          path: app/build/outputs/apk/local/debug/Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -62,11 +66,10 @@ jobs:
     timeout-minutes: 10
     environment: release-signing
     steps:
-      - name: Download unsigned Release APK
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          name: Color-lyric-public-release-unsigned
-          path: app/build/outputs/apk/public/release
+          persist-credentials: false
 
       - name: Set up JDK 25
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -79,7 +82,21 @@ jobs:
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$sdkmanager" --licenses < <(yes) > /dev/null
-          "$sdkmanager" "build-tools;37.0.0"
+          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Read app version
+        id: version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$version"
+          echo "version_name=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build public Release APK
+        run: ./gradlew --build-cache :app:assemblePublicRelease
 
       - name: Sign and verify public Release APK
         shell: bash
@@ -91,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           unsigned="$GITHUB_WORKSPACE/app/build/outputs/apk/public/release/app-public-release-unsigned.apk"
-          signed="$GITHUB_WORKSPACE/app/build/outputs/apk/public/release/Color-lyric-public-release.apk"
+          signed="$GITHUB_WORKSPACE/app/build/outputs/apk/public/release/Color-lyric-release-v${{ steps.version.outputs.version_name }}.apk"
           tools="$ANDROID_HOME/build-tools/37.0.0"
           keystore="$RUNNER_TEMP/color-lyric-release.jks"
 
@@ -126,7 +143,7 @@ jobs:
       - name: Upload signed Release APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Color-lyric-public-release-signed
-          path: app/build/outputs/apk/public/release/Color-lyric-public-release.apk
+          name: Color-lyric-release-v${{ steps.version.outputs.version_name }}
+          path: app/build/outputs/apk/public/release/Color-lyric-release-v${{ steps.version.outputs.version_name }}.apk
           if-no-files-found: error
           retention-days: 14
