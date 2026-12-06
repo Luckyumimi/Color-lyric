@@ -209,6 +209,7 @@
     <string name="show_waveform">显示律动频段</string>
     <string name="border_progress">描边播放进度条</string>
     <string name="border_progress_follow_tint">跟随着色</string>
+    <string name="border_progress_keep_native_on_dark">暗色背景保留原生描边</string>
     <string name="border_progress_start">进度起点</string>
     <string name="border_progress_start_top">顶部中间</string>
     <string name="border_progress_start_left">左侧中间</string>

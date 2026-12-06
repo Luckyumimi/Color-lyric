@@ -706,6 +706,9 @@ internal class CapsuleRuntime(
     private fun isLightBackground(capsule: View): Boolean =
         (strokeIntensityByCapsule[capsule] ?: 0f) > 0.13f
 
+    private fun isDarkBackground(capsule: View): Boolean =
+        strokeIntensityByCapsule[capsule]?.let { it <= 0.13f } == true
+
     fun prepareNativeForegroundDraw(drawable: Any): (() -> Unit)? {
         beforeNativeForegroundDraw(drawable)
         val binding = labels ?: return null
@@ -720,7 +723,8 @@ internal class CapsuleRuntime(
         val brightness = settings[CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS]
         val tint = if (settings.borderProgressFollowTint) binding.progressTint(SystemClock.elapsedRealtime()) else null
         return painter.prepare(foreground, watch.playbackClock(), binding.progressHdrRatio(),
-            binding.windowHdrRatio(), brightness / 100f, settings.borderProgressStart, tint)
+            binding.windowHdrRatio(), brightness / 100f, settings.borderProgressStart, tint,
+            settings.borderProgressKeepNativeOnDark && isDarkBackground(capsule))
     }
 
     fun isNativeForeground(drawable: Any?): Boolean =
