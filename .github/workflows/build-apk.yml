@@ -1,4 +1,4 @@
-name: Build Android APKs
+name: 构建 Color lyric 安装包
 
 on:
   push:
@@ -10,31 +10,32 @@ permissions:
 
 jobs:
   build:
+    name: 编译调试包
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out source
+      - name: 检出源代码
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Set up JDK 25
+      - name: 配置 JDK 25
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android SDK 37
+      - name: 安装 Android SDK 37
         shell: bash
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$sdkmanager" --licenses < <(yes) > /dev/null
           "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
 
-      - name: Set up Gradle
+      - name: 配置 Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
-      - name: Read app version
+      - name: 读取应用版本
         id: version
         shell: bash
         run: |
@@ -42,16 +43,16 @@ jobs:
           test -n "$version"
           echo "version_name=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Build Debug APK
+      - name: 编译调试包
         # setup-gradle persists Gradle's local build cache between default-branch runs.
         # Opt in so unchanged cacheable tasks can be restored on fresh runners.
         run: ./gradlew --build-cache :app:assembleLocalDebug
 
-      - name: Name Debug APK
+      - name: 设置调试包文件名
         shell: bash
         run: cp app/build/outputs/apk/local/debug/app-local-debug.apk "app/build/outputs/apk/local/debug/Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk"
 
-      - name: Upload Debug APK
+      - name: 上传调试包
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Color-lyric-debug-v${{ steps.version.outputs.version_name }}
@@ -59,35 +60,47 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: 写入调试包摘要
+        shell: bash
+        run: |
+          {
+            echo "# 调试包构建摘要"
+            echo
+            echo "- 版本：${{ steps.version.outputs.version_name }}"
+            echo "- 工件：\`Color-lyric-debug-v${{ steps.version.outputs.version_name }}\`"
+            echo "- APK：\`Color-lyric-debug-v${{ steps.version.outputs.version_name }}.apk\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   sign-public-release:
+    name: 编译并签名正式包
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release-signing
     steps:
-      - name: Check out source
+      - name: 检出源代码
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Set up JDK 25
+      - name: 配置 JDK 25
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android Build Tools
+      - name: 安装 Android SDK 和构建工具
         shell: bash
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$sdkmanager" --licenses < <(yes) > /dev/null
           "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
 
-      - name: Set up Gradle
+      - name: 配置 Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
-      - name: Read app version
+      - name: 读取应用版本
         id: version
         shell: bash
         run: |
@@ -95,10 +108,10 @@ jobs:
           test -n "$version"
           echo "version_name=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Build public Release APK
+      - name: 编译正式版 APK
         run: ./gradlew --build-cache :app:assemblePublicRelease
 
-      - name: Sign and verify public Release APK
+      - name: 签名并校验正式版 APK
         shell: bash
         env:
           COLOR_LYRIC_KEYSTORE_BASE64: ${{ secrets.COLOR_LYRIC_KEYSTORE_BASE64 }}
@@ -140,10 +153,22 @@ jobs:
           test "$actual" = "$expected"
           "$tools/zipalign" -c -P 16 4 "$signed"
 
-      - name: Upload signed Release APK
+      - name: 上传已签名正式包
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Color-lyric-release-v${{ steps.version.outputs.version_name }}
           path: app/build/outputs/apk/public/release/Color-lyric-release-v${{ steps.version.outputs.version_name }}.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: 写入正式包摘要
+        shell: bash
+        run: |
+          {
+            echo "# 正式包签名摘要"
+            echo
+            echo "- 版本：${{ steps.version.outputs.version_name }}"
+            echo "- 工件：\`Color-lyric-release-v${{ steps.version.outputs.version_name }}\`"
+            echo "- APK：\`Color-lyric-release-v${{ steps.version.outputs.version_name }}.apk\`"
+            echo "- 签名、证书和 16 KiB 对齐校验：通过"
+          } >> "$GITHUB_STEP_SUMMARY"
