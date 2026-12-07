@@ -20,9 +20,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -183,6 +183,7 @@ internal fun sourceName(id: String): String {
         LyricsSourceAggregator.SourceId.QQ -> stringResource(R.string.lyrics_source_qq)
         LyricsSourceAggregator.SourceId.NETEASE -> stringResource(R.string.lyrics_source_netease)
         LyricsSourceAggregator.SourceId.KUGOU -> stringResource(R.string.lyrics_source_kugou)
+        LyricsSourceAggregator.SourceId.AMLL_BETA -> LyricsSourceAggregator.SourceId.AMLL.label
         null -> id
         else -> source.label
     }
@@ -1201,10 +1202,13 @@ private fun HubSearchField(
     onSearch: (() -> Unit)? = null,
     flushEdges: Boolean = false,
 ) {
+    var localQuery by remember { mutableStateOf(value) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val margin = SearchBarDefaults.InsideMargin
+    LaunchedEffect(value) {
+        if (localQuery != value) localQuery = value
+    }
     fun submit() {
-        expanded = false
         onSearch?.invoke()
     }
     SearchBar(
@@ -1220,8 +1224,11 @@ private fun HubSearchField(
         onExpandedChange = { expanded = it },
         inputField = {
             SearchInputField(
-                query = value,
-                onQueryChange = onChange,
+                query = localQuery,
+                onQueryChange = {
+                    localQuery = it
+                    onChange(it)
+                },
                 onSearch = { submit() },
                 expanded = expanded,
                 onExpandedChange = { expanded = it },
@@ -1359,6 +1366,9 @@ private fun SearchResultTags(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         TagView(sourceName(row.source), colors = lyricTagColors())
+        if (row.source == LyricsSourceAggregator.SourceId.AMLL_BETA.label) {
+            TagView(stringResource(R.string.lyrics_source_tag_amll_beta), colors = lyricTagColors())
+        }
         SongDurationTag(row.durationMs, if (matchesDurationWithinSecond(targetDuration, row.durationMs)) green else lyricTagColors())
         when {
             wordTimed || isWordTimedHint(row.formatHint) -> TagView(
@@ -1472,6 +1482,7 @@ private fun LyricSourceTags(rawSource: String) {
     }
     val parts = rawSource.split("|", limit = 2)
     val label = lyricSourceLabel(parts.first()) ?: return
+    val beta = parts.first().equals("universal/amll_beta", ignoreCase = true)
     val wordTimed = parts.getOrNull(1)?.substringBefore('\u2192')?.let(::isWordTimedHint) == true
     val colors = lyricTagColors()
     Column(
@@ -1480,6 +1491,7 @@ private fun LyricSourceTags(rawSource: String) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         TagView(label, colors = colors)
+        if (beta) TagView(stringResource(R.string.lyrics_source_tag_amll_beta), colors = colors)
         if (wordTimed) {
             val green = installedColor()
             TagView(stringResource(R.string.lyrics_hub_word_timed_tag), colors = TagViewDefaults.tagViewColors(
@@ -1522,7 +1534,7 @@ internal fun lyricSourceLabel(rawSource: String): String? {
         "superlyric" -> "SuperLyric"
         "lrclib" -> "LRCLIB"
         "lyricsplus" -> "LyricsPlus"
-        "unison", "lrc_red", "karalyr", "amll", "lunabeat" -> sourceName(id.uppercase())
+        "unison", "lrc_red", "karalyr", "amll", "amll_beta", "lunabeat" -> sourceName(id.uppercase())
         "better_lyrics" -> "Better Lyrics"
         "paxsenix" -> "Paxsenix"
         else -> when {

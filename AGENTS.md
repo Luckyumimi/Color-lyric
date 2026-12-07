@@ -26,6 +26,20 @@ Use Android SDK 37 and the wrapper’s JDK 25 toolchain. Run `./gradlew.bat` on 
 
 Use JUnit 4 with descriptive `*Test` classes. Test fresh defaults and old backup imports separately. Track actual hardware verification in `docs/acceptance.md`. Reuse successful checks when inputs are unchanged.
 
+## 测试策略
+
+- 测试策略：最低必要验证，不做过度测试。
+- 测试与改动的风险、复杂度匹配。
+- 文案、样式、配置、变量重命名和简单增删改查等改动不新增测试。
+- 只为核心逻辑、关键业务路径和复杂边界条件编写测试。
+- 纯展示逻辑、纯 getter/setter 以及强耦合实现细节的脆弱测试不编写。
+- 改动范围较小时，只运行与改动直接相关的最小测试集。
+- 重复场景使用参数化合并为一个用例，避免拆成多个相似测试。
+- 每个测试都要断言具体返回值或状态变化；只断言常量、只测试 mock 本身或只验证不抛异常的测试应删除。
+- 测试文件总量控制在核心代码的三分之一以内；超过时先精简测试。
+- 实现稳定后再补充核心路径测试，开发早期保留必要的定点检查。
+- 临时调试脚本和一次性测试产物在验证完成后删除。
+
 ## Implementation
 
 Use four-space Kotlin indentation, `PascalCase` types, `camelCase` members, and `lower_snake_case` resources. Reuse COUI components, color surfaces, and haptic feedback. Keep `CapsuleSettings` as the source of defaults for the app and hook. Route writes through `TerraMoorApp` so SystemUI receives changes in order. Keep the SystemUI scope fixed. Check native signatures and view ownership before drawing. Resolve OEM view IDs by name and avoid model or firmware allowlists. Keep the LSPosed entry named in `java_init.list` under R8. Restore native presentation when disabled or detached. Keep lyric parsing, provider detection, and setting writes local. The manual update button is the only in-app network request path. Keep it in `settings/GitHubUpdates.kt`, with bounded timeouts and no automatic retries or model calls.

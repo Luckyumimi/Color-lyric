@@ -33,7 +33,7 @@ class LyricsSourceAggregator(
     private val lyricsPlusSource: LyricsSource = LyricsPlusSource(client)
 
     private val communitySources by lazy {
-        setOf(SourceId.UNISON, SourceId.LRC_RED, SourceId.KARALYR, SourceId.AMLL, SourceId.LUNABEAT)
+        setOf(SourceId.UNISON, SourceId.LRC_RED, SourceId.KARALYR, SourceId.AMLL, SourceId.AMLL_BETA, SourceId.LUNABEAT)
             .associateWith { CommunityLyricsSource(client, it) }
     }
 
@@ -90,6 +90,7 @@ class LyricsSourceAggregator(
         LRC_RED("lrc.red"),
         KARALYR("Karalyr"),
         AMLL("AMLL TTML DB"),
+        AMLL_BETA("AMLL TTML DB Beta"),
         LUNABEAT("LunaBeat / TTML Hub")
     }
 
@@ -100,7 +101,7 @@ class LyricsSourceAggregator(
         SourceId.APPLE_MUSIC -> appleMusicSource
         SourceId.LRCLIB -> lrclibSource
         SourceId.LYRICSPLUS -> lyricsPlusSource
-        SourceId.UNISON, SourceId.LRC_RED, SourceId.KARALYR, SourceId.AMLL, SourceId.LUNABEAT ->
+        SourceId.UNISON, SourceId.LRC_RED, SourceId.KARALYR, SourceId.AMLL, SourceId.AMLL_BETA, SourceId.LUNABEAT ->
             communitySources.getValue(id)
     }
 
@@ -137,7 +138,7 @@ class LyricsSourceAggregator(
         }.getOrDefault(emptyList()).distinctBy { it.source to it.id }
     }
 
-    private val titleFirstSources = setOf(SourceId.AMLL, SourceId.LYRICSPLUS)
+    private val titleFirstSources = setOf(SourceId.AMLL, SourceId.AMLL_BETA, SourceId.LYRICSPLUS)
     private val titleFallbackSources = setOf(SourceId.QQ, SourceId.KARALYR, SourceId.LUNABEAT, SourceId.UNISON)
 
     /** Manual binding for one user-picked row; the row's own label selects the source. */

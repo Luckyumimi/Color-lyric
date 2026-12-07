@@ -9,6 +9,7 @@ import io.github.andrealtb.coloroslyrics.provider.universal.api.LyricFormats
 import io.github.andrealtb.coloroslyrics.provider.universal.api.NetEaseSource
 import io.github.andrealtb.coloroslyrics.provider.universal.api.SongMatchScorer
 import java.io.IOException
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -135,11 +136,23 @@ class BuiltinLyricsSourceOrderTest {
     @Test
     fun automaticSearchMatchesNeteaseUsingTitleAlbumAndDuration() {
         val calls = mutableListOf<String>()
+        val queries = mutableListOf<String>()
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             calls += request.url.encodedPath
             val body = when (request.url.encodedPath) {
-                "/api/cloudsearch/pc" -> """{"result":{"songs":[{"id":32358976,"name":"A.I.U","dt":237986,"al":{"name":"文学少女インセイン"},"ar":[{"name":"烏屋茶房"}]}]}}"""
+                "/api/cloudsearch/pc" -> {
+                    val form = request.body as FormBody
+                    val keyword = (0 until form.size).firstNotNullOfOrNull { index ->
+                        form.name(index).takeIf { it == "s" }?.let { form.value(index) }
+                    }.orEmpty()
+                    queries += keyword
+                    if (keyword == "カラスヤサボウ A.I.U") {
+                        """{"result":{"songs":[{"id":32358976,"name":"A.I.U","dt":237986,"al":{"name":"文学少女インセイン"},"ar":[{"name":"烏屋茶房"}]}]}}"""
+                    } else {
+                        """{"result":{"songs":[{"id":999,"name":"Unrelated","dt":180000,"al":{"name":"Other"},"ar":[{"name":"Other"}]}]}}"""
+                    }
+                }
                 "/api/song/lyric/v1" -> {
                     assertEquals("32358976", request.url.queryParameter("id"))
                     """{"lrc":{"lyric":"[00:02.00]First line\n[00:04.00]Next line"}}"""
@@ -164,6 +177,7 @@ class BuiltinLyricsSourceOrderTest {
         assertEquals("32358976", report.result?.sourceTrackId)
         assertEquals("qq", calls.first())
         assertEquals("/api/song/lyric/v1", calls.last())
+        assertEquals(listOf("A.I.U カラスヤサボウ", "カラスヤサボウ A.I.U"), queries)
         assertEquals(2, report.attemptCount)
     }
 

@@ -39,3 +39,13 @@ signing.properties
 credentials.*
 *-credentials.*
 *_credentials.*
+修改版本号.bat
+test.bat
+temp-command.txt
+{2}（{3}）'
+scripts/Set-ColorLyric-Version.ps1
+scripts/Set-ColorLyricVersion.ps1
+scripts/Set-ColorLyricVersion.ps1
+/scripts
+scripts/Sign-ColorLyricRelease.ps1
+/scripts

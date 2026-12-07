@@ -67,6 +67,22 @@ class LyricLookupPolicyTest {
     }
 
     @Test
+    fun externalTimedCacheIsReusableAcrossSearchSourceChanges() {
+        val policy = UniversalCacheSourcePolicy.SearchPolicy(listOf(SourceId.QQ), true, true)
+        val cached = JSONObject()
+            .put(UniversalCacheSourcePolicy.KIND_KEY, UniversalCacheSourcePolicy.EXTERNAL)
+            .put("source", UniversalCacheSourcePolicy.EXTERNAL_SUPER_LYRIC_SOURCE)
+            .put("noLyric", false)
+
+        assertTrue(policy.accepts(cached.toString()))
+        assertTrue(policy.copy(sources = listOf(SourceId.NETEASE), wordTiming = false, ttmlFirst = false)
+            .accepts(cached.toString()))
+        assertFalse(policy.accepts(cached.put("source", "universal/qq").toString()))
+        assertFalse(policy.accepts(cached.put("source", UniversalCacheSourcePolicy.EXTERNAL_LYRIC_INFO_SOURCE)
+            .put("noLyric", true).toString()))
+    }
+
+    @Test
     fun recordingMatchRequiresKnownDurationAndRejectsDifferentAlbums() {
         assertTrue(CachedTrackVersion.matches(" Studio ", 180_000L, "studio", 181_000L))
         assertFalse(CachedTrackVersion.matches("Studio", 180_000L, "Live", 180_000L))

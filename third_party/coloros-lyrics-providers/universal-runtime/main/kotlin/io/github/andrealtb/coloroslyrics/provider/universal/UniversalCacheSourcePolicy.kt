@@ -9,7 +9,17 @@ internal object UniversalCacheSourcePolicy {
     const val KIND_KEY = "colorLyricCacheKind"
     const val PLAYER = "player"
     const val NETWORK = "network"
+    const val EXTERNAL = "external"
+    const val EXTERNAL_LYRICON_SOURCE = "external/lyricon"
+    const val EXTERNAL_SUPER_LYRIC_SOURCE = "external/superlyric"
+    const val EXTERNAL_LYRIC_INFO_SOURCE = "external/lyricinfo"
     private const val POLICY_KEY = "colorLyricSearchPolicy"
+
+    private val externalSources = setOf(
+        EXTERNAL_LYRICON_SOURCE,
+        EXTERNAL_SUPER_LYRIC_SOURCE,
+        EXTERNAL_LYRIC_INFO_SOURCE,
+    )
 
     data class SearchPolicy(val sources: List<SourceId>, val wordTiming: Boolean, val ttmlFirst: Boolean) {
         private val suffix = "$wordTiming:$ttmlFirst:${sources.joinToString(",") { it.name }}"
@@ -20,6 +30,9 @@ internal object UniversalCacheSourcePolicy {
         fun accepts(raw: String): Boolean {
             if (!canUse(raw, directMode = false)) return false
             val json = JSONObject(raw)
+            if (json.optString(KIND_KEY) == EXTERNAL) {
+                return !json.optBoolean("noLyric") && json.optString("source") in externalSources
+            }
             val cachedStamp = json.optString(POLICY_KEY)
             val safeOldWord = cachedStamp in setOf("2:$suffix", "3:$suffix") &&
                 WordTimedLyricConverter.hasRealWordTiming(json.optString("rawLyric"))
@@ -41,6 +54,7 @@ internal object UniversalCacheSourcePolicy {
         return when (json.optString(KIND_KEY)) {
             PLAYER -> false
             NETWORK -> true
+            EXTERNAL -> !json.optBoolean("noLyric") && json.optString("source") in externalSources
             else -> {
                 val source = json.optString("source")
                 if (source.startsWith("player/")) false

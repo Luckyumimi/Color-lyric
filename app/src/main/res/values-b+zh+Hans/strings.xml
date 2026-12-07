@@ -377,6 +377,7 @@
     <string name="lyrics_source_tag_netease">翻译好</string>
     <string name="lyrics_source_tag_apple">逐字准</string>
     <string name="lyrics_source_tag_kugou">同Q音</string>
+    <string name="lyrics_source_tag_amll_beta">beta</string>
     <string name="lyrics_ai_recommendation">推荐使用 DeepSeek 官方 API。歌词翻译通常用量很少，也可使用作者推荐的中转站。</string>
     <string name="lyrics_ai_register">点击注册</string>
     <string name="tuning_color_background">颜色与背景</string>

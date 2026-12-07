@@ -379,6 +379,7 @@
     <string name="lyrics_source_tag_netease">Good translations</string>
     <string name="lyrics_source_tag_apple">Accurate timing</string>
     <string name="lyrics_source_tag_kugou">Same as QQ</string>
+    <string name="lyrics_source_tag_amll_beta">beta</string>
     <string name="lyrics_ai_recommendation" tools:ignore="MissingTranslation">DeepSeek’s official API is recommended. Short lyric translations typically use few tokens. You can also use the author’s recommended gateway.</string>
     <string name="lyrics_ai_register" tools:ignore="MissingTranslation">Register</string>
     <string name="tuning_color_background" tools:ignore="MissingTranslation">Color and background</string>

@@ -794,6 +794,18 @@ class UniversalModuleEntry : XposedModule() {
             put("sessionGeneration", descriptor.trackGeneration)
             put("songId", "superlyric-${descriptor.trackGeneration}")
         }
+        cacheExternalTimedLyric(
+            payload.toString(),
+            hostTrack.title,
+            hostTrack.artist,
+            hostTrack.album,
+            hostTrack.durationMs,
+            if (providerMode == PROVIDER_MODE_LYRICON) {
+                UniversalCacheSourcePolicy.EXTERNAL_LYRICON_SOURCE
+            } else {
+                UniversalCacheSourcePolicy.EXTERNAL_SUPER_LYRIC_SOURCE
+            },
+        )
         applyWordTimingPolicy(payload, descriptor.ownerPackage)
         val source = payload.toString()
         val aiTarget = ExternalAiTarget(entry, descriptor.sessionInstanceId)
@@ -1100,6 +1112,16 @@ class UniversalModuleEntry : XposedModule() {
         val cacheKey = "$ownerPackage|$currentGen"
         val hostLyric = metadata.getString("lyricInfo")
         val hasTimedHostLyric = isTimedHostLyric(hostLyric, title, artist)
+        if (providerMode == PROVIDER_MODE_LYRIC_INFO && hasTimedHostLyric) {
+            cacheExternalTimedLyric(
+                hostLyric!!,
+                title,
+                artist,
+                album,
+                durationMs,
+                UniversalCacheSourcePolicy.EXTERNAL_LYRIC_INFO_SOURCE,
+            )
+        }
         if (hasTimedHostLyric) {
             // Preserve the exact incoming value for restoring the host on a mode switch.
             nativeLyricsByTrack[cacheKey] = hostLyric!!
@@ -2044,6 +2066,36 @@ class UniversalModuleEntry : XposedModule() {
     private fun isTimedHostLyric(payload: String?, title: String?, artist: String?): Boolean {
         if (payload.isNullOrBlank() || !UniversalMetadataOverlayPolicy.shouldPreserveExisting(payload, false)) return false
         return runCatching { LyricPayload.inspect(payload, title, false, artist).timeline != null }.getOrDefault(false)
+    }
+
+    private fun cacheExternalTimedLyric(
+        raw: String,
+        title: String?,
+        artist: String?,
+        album: String?,
+        durationMs: Long?,
+        source: String,
+    ) {
+        val cacheTitle = title?.trim().orEmpty()
+        val cacheArtist = artist?.trim().orEmpty()
+        val cacheDuration = durationMs?.takeIf { it > 0L } ?: return
+        if (cacheTitle.isBlank() || cacheArtist.isBlank()) return
+        val payload = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        if (payload.optBoolean("noLyric")) return
+        if (payload.optString("album").isBlank() && !album.isNullOrBlank()) payload.put("album", album)
+        payload.put("durationMs", cacheDuration)
+        payload.put(UniversalCacheSourcePolicy.KIND_KEY, UniversalCacheSourcePolicy.EXTERNAL)
+        payload.put("source", source)
+        payload.put("provider", "shop.terramoor.github.io.external")
+        val normalized = payload.toString()
+        if (!isTimedHostLyric(normalized, cacheTitle, cacheArtist)) return
+        UniversalLyricCache.put(
+            cacheTitle,
+            cacheArtist,
+            normalized,
+            versioned = true,
+            generation = UniversalLyricCache.writeGeneration(),
+        )
     }
 
     private fun queueExternalReconciliation(sessionId: String) {

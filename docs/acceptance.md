@@ -16,12 +16,32 @@
 - 手动绑定和缓存命中沿用原有优先级。
 - 代码：`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalModuleEntry.kt:2323-2455`、`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalTrackPayloads.kt:10-13`
 
+## AMLL Beta 歌词源（2026-12-07）
+
+- 新增 AMLL TTML DB Beta 来源，可独立启用和调整顺序。
+- 搜索结果、来源排序和歌词历史会显示 `beta` 标签。
+- Beta 来源使用新的搜索接口和 raw TTML 接口，歌词仍按 TTML 处理。
+- 代码：`third_party/coloros-lyrics-providers/universal-api/src/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/api/LyricsSourceAggregator.kt`、`third_party/coloros-lyrics-providers/universal-api/src/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/api/CommunityLyricsSource.kt`、`app/src/main/java/shop/terramoor/github/io/settings/BuiltinLyricsPage.kt`、`app/src/main/java/shop/terramoor/github/io/settings/LyricsSourceOrderPage.kt`
+
 ## 自动缓存命中停止逐字升级（2026-12-05）
 
 - 命中有效自动缓存后直接使用缓存内容，不再继续寻找逐字歌词。
 - 缓存无效、过期或未命中时，仍按原有来源顺序搜索。
 - 手动绑定优先于自动缓存。
 - 代码：`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalModuleEntry.kt:2282-2300,2963-2995`
+
+## 外部歌词写入通用缓存（2026-12-07）
+
+- 词幕、SuperLyric 和 LyricInfo 获取到有效时间轴后会写入通用歌词缓存。
+- 缓存保留完整时间轴内容，之后切换到其他音乐软件仍可直接使用。
+- 没有有效时间轴、歌曲时长缺失或时间轴全为零时不会写入缓存。
+- 代码：`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalModuleEntry.kt:746-827,1100-1132,2068-2102`、`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalCacheSourcePolicy.kt:8-63`
+
+## 网易云反向查询（2026-12-07）
+
+- 网易云按歌名和歌手查询没有命中时，会补充歌手和歌名的反向查询。
+- 目标歌曲出现在网易云搜索结果前列后，继续按歌曲 ID 获取时间轴歌词。
+- 代码：`third_party/coloros-lyrics-providers/universal-api/src/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/api/NetEaseSource.kt:59-78`
 
 ## 拦截无效零时间轴翻译（2026-12-05）
 

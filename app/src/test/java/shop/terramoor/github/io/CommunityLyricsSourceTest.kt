@@ -31,8 +31,33 @@ class CommunityLyricsSourceTest {
     }
 
     @Test
+    fun amllBetaSearchUnwrapsHitsAndFetchesRawTtml() {
+        val aggregator = aggregator { path ->
+            when (path) {
+                "/api/v1/search" -> 200 to """
+                    {"code":200,"data":{"hits":[{
+                        "rawLyricFile":"1759567287182-111688524-DahZ5La9.ttml",
+                        "musicNames":["Lemon"],
+                        "artists":["米津玄師"],
+                        "albums":["Lemon"],
+                        "lineCount":54
+                    }]}}"""
+                "/api/v1/lyrics/raw-lyrics/1759567287182-111688524-DahZ5La9.ttml" ->
+                    200 to ttml("4:15.000", "4:00.000")
+                else -> error(path)
+            }
+        }
+        val row = aggregator.searchCandidates(SourceId.AMLL_BETA, "Lemon").single()
+        assertEquals("AMLL TTML DB Beta", row.source)
+        assertEquals("Lemon", row.title)
+        assertEquals("米津玄師", row.artist)
+        assertEquals(LyricFormats.TTML, row.formatHint)
+        assertEquals("universal/amll_beta", aggregator.fetchByCandidate(row)?.source)
+    }
+
+    @Test
     fun communitySourcesAreOptInAndSurvivePreferenceReload() {
-        val sources = listOf("UNISON", "LRC_RED", "KARALYR", "AMLL", "LUNABEAT")
+        val sources = listOf("UNISON", "LRC_RED", "KARALYR", "AMLL", "AMLL_BETA", "LUNABEAT")
         assertEquals(sources, LyricsSourceConfigStore.decode(LyricsSourceConfigStore.encode(sources)))
         assertEquals(emptyList<String>(), LyricsSourceConfigStore.defaults.intersect(sources.toSet()).toList())
         assertEquals("180000", UniversalSnapshotUi.parse("durationMs=180000\n")["durationMs"])

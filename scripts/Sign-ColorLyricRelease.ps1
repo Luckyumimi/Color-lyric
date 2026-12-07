@@ -1,4 +1,4 @@
-[CmdletBinding(DefaultParameterSetName = 'Sign')]
+﻿[CmdletBinding(DefaultParameterSetName = 'Sign')]
 param(
     [Parameter(Mandatory)] [string] $BuildTools,
     [Parameter(Mandatory, ParameterSetName = 'Sign')] [string] $OutputApk,

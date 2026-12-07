@@ -190,6 +190,7 @@ internal fun LyricsSourceOrderPage(sources: List<String>, all: List<String>, onC
                                     "NETEASE" -> R.string.lyrics_source_tag_netease
                                     "APPLE_MUSIC" -> R.string.lyrics_source_tag_apple
                                     "KUGOU" -> R.string.lyrics_source_tag_kugou
+                                    "AMLL_BETA" -> R.string.lyrics_source_tag_amll_beta
                                     else -> null
                                 }
                                 if (tag != null) TagView(stringResource(tag))

@@ -24,6 +24,7 @@ internal class CommunityLyricsSource(
         LyricsSourceAggregator.SourceId.LRC_RED -> "https://lrc.red/"
         LyricsSourceAggregator.SourceId.KARALYR -> "https://www.karalyr.com/"
         LyricsSourceAggregator.SourceId.AMLL -> "https://amlldb.bikonoo.com/"
+        LyricsSourceAggregator.SourceId.AMLL_BETA -> "https://api.beta.amllhub.bikonoo.com/"
         LyricsSourceAggregator.SourceId.LUNABEAT -> "https://2755337087.github.io/ttml-hub/"
         else -> error("Unsupported community source")
     }.toHttpUrl()
@@ -37,7 +38,7 @@ internal class CommunityLyricsSource(
     override fun fetchLyricsCandidates(query: TrackQuery, onCandidate: (LyricResult) -> Boolean) {
         if (query.title.isBlank() || query.artist.isBlank()) return
         val term = listOf(query.title, query.artist).joinToString(" ")
-        val rows = search(if (id == LyricsSourceAggregator.SourceId.AMLL) query.title else term)
+        val rows = search(if (id == LyricsSourceAggregator.SourceId.AMLL || id == LyricsSourceAggregator.SourceId.AMLL_BETA) query.title else term)
         val candidates = rows.mapNotNull { row ->
             if (row.artist.isBlank()) return@mapNotNull null
             val gap = if (query.durationMs != null && row.durationMs > 0) row.durationMs - query.durationMs else 0L
@@ -91,6 +92,7 @@ internal class CommunityLyricsSource(
                 val request = Request.Builder().url(url).post(json.toString().toRequestBody(JSON)).build()
                 read(request)?.let(::JSONArray)
             }
+            LyricsSourceAggregator.SourceId.AMLL_BETA -> betaSearch(query)
             LyricsSourceAggregator.SourceId.LUNABEAT -> return lunaSearch(query)
             else -> error("Unsupported community source")
         } ?: return emptyList()
@@ -106,16 +108,26 @@ internal class CommunityLyricsSource(
                 Triple(row.optString("id"), row.optString("trackName"), row.optString("artistName"))
             }
             LyricsSourceAggregator.SourceId.AMLL -> Triple(row.optString("file"), row.optString("title"), row.optString("artist"))
+            LyricsSourceAggregator.SourceId.AMLL_BETA -> Triple(
+                row.optString("rawLyricFile"),
+                row.optJSONArray("musicNames")?.optString(0).orEmpty(),
+                row.optJSONArray("artists")?.let { values ->
+                    (0 until values.length()).map { values.optString(it) }.filter(String::isNotBlank).joinToString(", ")
+                }.orEmpty(),
+            )
             else -> return null
         }
         if (!validKey(key) || title.isBlank()) return null
         val duration = row.optDouble("duration").takeIf { it in 0.0..86_400.0 } ?: 0.0
         val format = when (id) {
             LyricsSourceAggregator.SourceId.UNISON -> row.optString("format").uppercase()
-            LyricsSourceAggregator.SourceId.AMLL -> LyricFormats.TTML
+            LyricsSourceAggregator.SourceId.AMLL, LyricsSourceAggregator.SourceId.AMLL_BETA -> LyricFormats.TTML
             else -> ""
         }
-        val album = row.optJSONArray("album")?.optString(0) ?: row.optString("albumName", row.optString("album"))
+        val album = when (id) {
+            LyricsSourceAggregator.SourceId.AMLL_BETA -> row.optJSONArray("albums")?.optString(0).orEmpty()
+            else -> row.optJSONArray("album")?.optString(0) ?: row.optString("albumName", row.optString("album"))
+        }
         return SearchCandidate(key, title, artist, album, name, coverUrl = row.optString("cover"),
             durationMs = (duration * 1000).toLong(), formatHint = format)
     }
@@ -141,6 +153,7 @@ internal class CommunityLyricsSource(
                 lrc(candidate, data.optString("syncedLyrics"))
             }
             LyricsSourceAggregator.SourceId.AMLL -> ttml(candidate, get("raw-lyrics/$key"))
+            LyricsSourceAggregator.SourceId.AMLL_BETA -> ttml(candidate, get("api/v1/lyrics/raw-lyrics/$key"))
             LyricsSourceAggregator.SourceId.LUNABEAT -> {
                 val song = lunaCatalog().firstOrNull { it.candidate.id == key } ?: return null
                 val document = get(song.path) ?: return null
@@ -167,8 +180,19 @@ internal class CommunityLyricsSource(
     private fun validKey(key: String): Boolean = key.matches(KEY) && when (id) {
         LyricsSourceAggregator.SourceId.UNISON -> key.toLongOrNull()?.let { it > 0 } == true
         LyricsSourceAggregator.SourceId.LRC_RED -> key.matches(ISRC)
-        LyricsSourceAggregator.SourceId.AMLL -> key.endsWith(".ttml")
+        LyricsSourceAggregator.SourceId.AMLL, LyricsSourceAggregator.SourceId.AMLL_BETA -> key.endsWith(".ttml")
         else -> true
+    }
+
+    private fun betaSearch(query: String): JSONArray? {
+        val url = base.newBuilder()
+            .addPathSegments("api/v1/search")
+            .addQueryParameter("q", query)
+            .addQueryParameter("field", "all")
+            .addQueryParameter("limit", "50")
+            .build()
+        return read(Request.Builder().url(url).build())
+            ?.let { JSONObject(it).optJSONObject("data")?.optJSONArray("hits") }
     }
 
     private data class LunaSong(val candidate: SearchCandidate, val path: String, val hash: String, val keywords: String)

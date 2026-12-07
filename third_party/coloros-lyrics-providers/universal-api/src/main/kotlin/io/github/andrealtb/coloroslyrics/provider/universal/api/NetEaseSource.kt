@@ -57,13 +57,18 @@ class NetEaseSource(private val client: OkHttpClient) : LyricsSource {
     /** Scored song ids, best first, bounded by [PROBE_LIMIT]. */
     private fun search(query: TrackQuery): List<Pair<Long, Long?>> {
         val core = SongMatchScorer.coreTitle(query.title)
+        val title = query.title.trim()
+        val artist = query.artist.trim()
         val attempts = buildList {
-            add("title+artist" to "${query.title} ${query.artist}".trim())
-            if (core.isNotBlank() && !core.equals(query.title.trim(), ignoreCase = true)) {
-                add("core+artist" to "$core ${query.artist}".trim())
+            add("title+artist" to "$title $artist".trim())
+            if (title.isNotBlank() && artist.isNotBlank()) {
+                add("artist+title" to "$artist $title")
             }
-            add("title" to query.title.trim())
-        }
+            if (core.isNotBlank() && !core.equals(title, ignoreCase = true)) {
+                add("core+artist" to "$core $artist".trim())
+            }
+            add("title" to title)
+        }.distinctBy { it.second }
         var bestScore = -1.0
         var bestCount = 0
         var bestMode = "title+artist"

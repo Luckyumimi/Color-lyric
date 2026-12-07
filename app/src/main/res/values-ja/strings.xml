@@ -398,6 +398,7 @@
     <string name="lyrics_source_tag_netease">翻訳が豊富</string>
     <string name="lyrics_source_tag_apple">タイミングが正確</string>
     <string name="lyrics_source_tag_kugou">QQ Music と同等</string>
+    <string name="lyrics_source_tag_amll_beta">beta</string>
     <string name="tuning_true_full_screen">完全フルスクリーン</string>
     <string name="tuning_true_full_screen_summary">画面内蔵カメラ向けに、フロントカメラ領域を横切るように歌詞を表示します。</string>
     <string name="about_oenderg_role">モジュール機能の改善</string>
