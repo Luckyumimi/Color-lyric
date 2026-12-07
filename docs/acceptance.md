@@ -67,6 +67,7 @@
 ## 歌词搜索渐进展示（2026-12-04）
 
 - 手动搜索按来源并发返回，候选一到就显示并开始检查。
+- 从最近歌词或歌词缓存的「更换歌词」打开同一首歌时，自动搜索会复用已有候选和识别结果。
 - 已确认没有时间轴的候选会移除；网络失败但无法确认的候选会保留。
 - 自动取词继续按来源顺序搜索，找到更合适的逐字结果后再替换逐行结果。
 - 代码：`third_party/coloros-lyrics-providers/universal-api/src/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/api/LyricsSourceAggregator.kt:168-220`、`app/src/main/java/shop/terramoor/github/io/settings/ManualLyricsSearch.kt`

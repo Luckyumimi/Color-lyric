@@ -50,7 +50,7 @@ class LyricsSearchSessionTest {
             assertTrue(first.inspectionKey() in early.wordTimed)
             assertSame(session, cache.open(song, refresh = false) { error("duplicate search") })
             finishSearch.complete(Unit)
-            val partial = session.progress.first { first.inspectionKey() in it.inspections }
+            val partial = session.progress.first { it.searched && it.recognizing }
             assertTrue(partial.recognizing)
             assertTrue(first.inspectionKey() in partial.wordTimed)
             assertSame(session, cache.open(song, refresh = false) { error("duplicate inspection") })
@@ -64,16 +64,33 @@ class LyricsSearchSessionTest {
     }
 
     @Test
-    fun completedSearchMissingAnEnabledSourceIsNotReused() = runBlocking {
+    fun reopeningReusesInspectionsWhenAnEnabledSourceReturnsNoCandidates() = runBlocking {
         val target = song.copy(sources = listOf(SourceId.QQ, SourceId.NETEASE))
         val row = SearchCandidate("1", "Song", "Artist", "Album", SourceId.NETEASE.label)
         val cache = LyricsSearchSessionCache()
-        fun create() = LyricsSearchSession("Song Artist", this,
-            search = { publish -> publish(listOf(row)) },
-            inspect = { CandidateLyricsResult.Found(LyricResult("Song", "Artist", "[00:01]line", source = "netease")) })
-        val first = cache.open(target, false, ::create)
+        val inspection = CandidateLyricsResult.Found(LyricResult("Song", "Artist", "[00:01]line", source = "netease"))
+        val first = cache.open(target, refresh = false) {
+            LyricsSearchSession("Song Artist", this,
+                search = { publish -> publish(listOf(row)) },
+                inspect = { inspection })
+        }
         withTimeout(5_000) { first.progress.first { it.searched && !it.recognizing } }
-        assertNotSame(first, cache.open(target, false, ::create))
+        val reopened = cache.open(target.copy(), refresh = false) { error("duplicate search") }
+        assertSame(first, reopened)
+        assertEquals(inspection, reopened.progress.value.inspections[row.inspectionKey()])
+    }
+
+    @Test
+    fun emptySearchIsReusedUntilItExpires() = runBlocking {
+        var now = 0L
+        val cache = LyricsSearchSessionCache(clock = { now })
+        fun create() = LyricsSearchSession("Song Artist", this, search = {}, inspect = { error("unexpected candidate") })
+        val first = cache.open(song, false, ::create)
+        withTimeout(5_000) { first.progress.first { it.searched } }
+        now = 59_000_000_000L
+        assertSame(first, cache.open(song, false) { error("duplicate empty search") })
+        now = 60_000_000_000L
+        assertNotSame(first, cache.open(song, false, ::create))
     }
 
     @Test
