@@ -34,6 +34,12 @@ internal class NativeCapsuleContentWidth(private val target: NativeContract.Targ
         }
     }
 
+    val isLayoutPending: Boolean
+        get() = originals.any { (view, original) ->
+            view.isAttachedToWindow && view.isShown && view.isLayoutRequested &&
+                view.layoutParams === original.params && original.params.width == original.applied
+        }
+
     fun restore() {
         originals.forEach { (view, original) ->
             if (view.layoutParams === original.params && original.params.width == original.applied) {

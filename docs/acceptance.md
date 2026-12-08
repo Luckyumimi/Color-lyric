@@ -8,6 +8,31 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 摄像头避让间距滑块（2026-12-08）
+
+- 在「流体云布局」增加每侧 0–8dp 的额外留白滑块，默认 0dp，连续与整字避让共用配置；真全面屏时禁用，沿用原有模糊宽度和摄像头坐标缩放换算。
+- 通过现有设置写入流程即时更新，预览同步留白；设置备份包含此值，旧备份缺少字段时恢复 0dp，不改变旧有默认观感。
+- SDK 37 / JDK 25：CapsuleBackupTest（30）、CapsuleTextViewportTest（9）通过；PublicRelease/R8 与 Release 必要 lint 通过。
+- PJZ110 保留数据安装本地测试签名包并重启 SystemUI，通过真实页面确认默认 0dp、调为 3dp、真全面屏下禁用以及关闭后恢复；截图仅留本地 `captures/2.0.7/slider-*.png`。手机最终保留 3dp、真全面屏关闭。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/CapsuleSettings.kt:14`、`app/src/main/java/shop/terramoor/github/io/settings/TuningPage.kt:442`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:530`。
+
+## 阻止内页重布局的临时窄帧闪烁（2026-12-08）
+
+- 实机录屏确认：原生刷新将内容页暂时测量为 350px，模块请求恢复 595px 后仍绘制旧布局，造成一帧波形回到中间、歌词视口跳变。修改前 15 秒 / 60fps 的 900 帧录屏中，右端波形检测抓到 18 个异常帧，并逐帧目视确认了窄布局画面。
+- 稳定显示期间，仅当模块持有宽度的可见内容页正在等待重新布局时，取消该次预绘制，让上一完整帧保持到新布局就绪。原生交接、返回动画和隐藏内容不受此等待影响。
+- PublicRelease 构建、R8、Release 必要 lint 通过。PJZ110 保留数据安装本地测试签名包并重启 SystemUI，使用 Adreno 830 硬件渲染；实机关闭/重新开启模块、切歌正常。
+- 修复后连续播放的 15 秒 / 30fps 录屏中未再看到周期性窄帧，文字仍滚动；最终包另录 10 秒 / 120fps（1200 帧），右端波形检测无异常帧，并检查采样画面确认歌词持续更新。此结果限定本次样本，不代表所有 OEM 动画均已覆盖。
+- 状态栏录屏及帧图仅保存在本地 `captures/2.0.7/flicker-*`，不提交媒体文件。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/NativeCapsuleContentWidth.kt:36`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:330`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRuntime.kt:170`。
+
+## AOD 歌词跟随对齐设置（2026-12-08）
+
+- 修复 #18：ColorOS 16 AOD 的主歌词、翻译及下一行沿用现有歌词对齐设置，支持居中和左对齐；默认值保持左对齐，运行中更新配置会重新应用对齐。
+- TodayEatUbuntu-7K62 使用 SDK 37 / JDK 25 构建 PublicRelease，R8 与 Release 必要 lint 通过。此为文字展示属性修正，未新增单测。
+- PJZ110 保留数据覆盖安装本地测试签名 public 2.0.7/code31 并重启 SystemUI；SurfaceFlinger 确认 Adreno 830。通过真实设置页将歌词对齐从左对齐改为居中，AOD 截图确认单行正文及“当前行＋下一行”居中，切歌后保持。测试结束保留居中配置。
+- 修改前靠左、修改后居中的截图仅留本地 `captures/2.0.7/`。本轮未单独覆盖带翻译歌曲的视觉样本，翻译视图与其他两行使用相同对齐更新；未验证其他机型。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/AodLyricOverlay.kt:388`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRuntime.kt:386`。
+
 ## 词幕双 Central 接收与 ColorOS 16 内容宽度（2026-12-08）
 
 - 同时监听内置 Central 和独立词幕 SDK subscriber；内置 Central 不接管本模块的独立订阅。空闲 Central 不清空另一端持有的歌词，排除模块自身的转发来源。

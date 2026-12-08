@@ -77,9 +77,10 @@ internal object CapsuleBackup {
             }
             if (version < option.since) return@associateWith option.default
             if (version < 3 && option == CapsuleTuning.ISLAND_WIDTH) return@associateWith 202 // Historical width for backups before v3.
-            // Older v17 backups and settings broadcasts do not contain the HDR slider.
+            // Older backups and settings broadcasts may omit sliders added without a version bump.
             if (!data.has(option.key) && (option == CapsuleTuning.HDR_LYRIC_BRIGHTNESS ||
-                    option == CapsuleTuning.LYRIC_DELAY || option == CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS)) {
+                    option == CapsuleTuning.LYRIC_DELAY || option == CapsuleTuning.BORDER_PROGRESS_BRIGHTNESS ||
+                    option == CapsuleTuning.CAMERA_CLEARANCE)) {
                 return@associateWith option.default
             }
             if (option == CapsuleTuning.LYRIC_DELAY) return@associateWith option.normalize(data.getInt(option.key))
