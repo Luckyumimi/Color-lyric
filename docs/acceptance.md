@@ -8,6 +8,15 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 摄像头避让安全间距（2026-12-08）
+
+- 连续滚动与整字避让统一在系统摄像头边界两侧额外保留 3dp；沿用原有边缘模糊宽度，避免通过扩大模糊带减少可读文字。真全面屏仍不做摄像头避让。
+- 摄像头坐标换算纳入胶囊及祖先视图的水平缩放，复用原有屏幕缩放计算，减少原生缩放过渡中边界不一致。
+- SDK 37 / JDK 25：CapsuleTextViewportTest（9）和 OptionalLyricEffectsTest（17）通过，PublicRelease/R8 与 Release 必要 lint 通过。
+- PJZ110 使用本地测试签名保留数据覆盖安装，并重启 SystemUI；确认 Adreno 830 硬件渲染。实际设置页切换两种避让模式并查看状态栏截图，整字移动及连续模式空隙均正常显示；恢复播放、整字开关恢复为原先关闭状态。
+- 截图仅留本地 `captures/2.0.7/camera-*.png`。留白的主观舒适度仍需用户使用反馈；本轮未覆盖全部过渡帧或其他机型。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:526`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleCloseGeometry.kt:13`。
+
 ## AOD 歌词跟随对齐设置（2026-12-08）
 
 - 修复 #18：ColorOS 16 AOD 的主歌词、翻译及下一行沿用现有歌词对齐设置，支持居中和左对齐；默认值保持左对齐，运行中更新配置会重新应用对齐。
