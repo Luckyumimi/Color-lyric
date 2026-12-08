@@ -8,6 +8,14 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 摄像头避让间距滑块（2026-12-08）
+
+- 在「流体云布局」增加每侧 0–8dp 的额外留白滑块，默认 0dp，连续与整字避让共用配置；真全面屏时禁用，沿用原有模糊宽度和摄像头坐标缩放换算。
+- 通过现有设置写入流程即时更新，预览同步留白；设置备份包含此值，旧备份缺少字段时恢复 0dp，不改变旧有默认观感。
+- SDK 37 / JDK 25：CapsuleBackupTest（30）、CapsuleTextViewportTest（9）通过；PublicRelease/R8 与 Release 必要 lint 通过。
+- PJZ110 保留数据安装本地测试签名包并重启 SystemUI，通过真实页面确认默认 0dp、调为 3dp、真全面屏下禁用以及关闭后恢复；截图仅留本地 `captures/2.0.7/slider-*.png`。手机最终保留 3dp、真全面屏关闭。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/CapsuleSettings.kt:14`、`app/src/main/java/shop/terramoor/github/io/settings/TuningPage.kt:442`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:530`。
+
 ## 阻止内页重布局的临时窄帧闪烁（2026-12-08）
 
 - 实机录屏确认：原生刷新将内容页暂时测量为 350px，模块请求恢复 595px 后仍绘制旧布局，造成一帧波形回到中间、歌词视口跳变。修改前 15 秒 / 60fps 的 900 帧录屏中，右端波形检测抓到 18 个异常帧，并逐帧目视确认了窄布局画面。

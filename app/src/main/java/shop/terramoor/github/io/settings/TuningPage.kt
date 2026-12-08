@@ -437,6 +437,10 @@ internal fun TuningCategoryPage(
                             enabled = ready && !settings.trueFullScreen,
                         )
                     }
+                    item(R.string.tune_camera_clearance) {
+                        slider(CapsuleTuning.CAMERA_CLEARANCE, R.string.tune_camera_clearance,
+                            R.string.value_dp, ready && !settings.trueFullScreen)
+                    }
                     item {
                         TactileSwitchPreference(
                             title = stringResource(R.string.tuning_camera_fade),

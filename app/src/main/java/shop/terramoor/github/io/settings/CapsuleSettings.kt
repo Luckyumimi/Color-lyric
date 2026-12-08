@@ -11,6 +11,7 @@ internal enum class CapsuleTuning(
     FIRST_ROW_OPACITY("title_opacity", 50..100, 100, 5),
     SECOND_ROW_OPACITY("translation_opacity", 40..100, 80, 5),
     ISLAND_WIDTH("island_width", 156..202, 170, 2),
+    CAMERA_CLEARANCE("camera_clearance", 0..8, 0, since = 20),
     BLUR("artwork_blur", 0..10, 5),
     ARTWORK_DIM("artwork_dim", 0..80, 0, 5),
     TINT_STRENGTH("tint_strength", 25..100, 100, 25, since = 8),

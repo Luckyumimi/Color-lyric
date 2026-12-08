@@ -159,7 +159,7 @@ internal class CapsulePreviewView(context: Context) : View(context) {
         canvas.restoreToCount(coverSave)
         val redrawDelay = strip.draw(canvas, capsuleLyricsLeft(coverRect.right, dp, settings), pill.top,
             capsuleLyricsRight(geometry.width, geometry.waveformLeft, dp, settings), pill.bottom,
-            CapsuleCamera(geometry.cameraCenterX, geometry.cameraRadius), if (lyrics == null) elapsed else position,
+            CapsuleCamera(geometry.cameraCenterX, geometry.cameraRadius + settings[CapsuleTuning.CAMERA_CLEARANCE] * dp), if (lyrics == null) elapsed else position,
             artworkArea = pill)
         if (!settings.trueFullScreen) {
             paint.color = Color.BLACK

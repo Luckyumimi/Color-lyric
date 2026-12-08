@@ -451,4 +451,5 @@
     <string name="qq_music_login_save" tools:ignore="MissingTranslation">Save session</string>
     <string name="qq_music_login_description" tools:ignore="MissingTranslation">Use your QQ Music session to search and fetch lyrics. Anonymous requests are used when needed.</string>
     <string name="qq_music_login_save_failed" tools:ignore="MissingTranslation">Could not save the QQ Music sign-in setting.</string>
+    <string name="tune_camera_clearance">Camera avoidance spacing (each side)</string>
 </resources>

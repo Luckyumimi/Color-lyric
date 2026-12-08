@@ -527,7 +527,10 @@ internal class CapsuleLabels(
         val camera = displayCamera ?: windowCamera ?: return null
         if (windowCamera != null) capsule.getLocationInWindow(location) else capsule.getLocationOnScreen(location)
         val scaleX = capsule.scaleX.takeIf { it > 0f } ?: 1f
-        return CapsuleCamera((camera.exactCenterX() - location[0]) / scaleX, camera.width() / (2f * scaleX))
+        val clearance = (displaySettings?.get(CapsuleTuning.CAMERA_CLEARANCE)
+            ?: CapsuleTuning.CAMERA_CLEARANCE.default) * density
+        return CapsuleCamera((camera.exactCenterX() - location[0]) / scaleX,
+            (camera.width() / 2f + clearance) / scaleX)
     }
 
     private fun waveformLeftForLyrics(width: Float, lens: CapsuleCamera?, useDrawnBounds: Boolean): Float {
