@@ -8,6 +8,14 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## AOD 歌词跟随对齐设置（2026-12-08）
+
+- 修复 #18：ColorOS 16 AOD 的主歌词、翻译及下一行沿用现有歌词对齐设置，支持居中和左对齐；默认值保持左对齐，运行中更新配置会重新应用对齐。
+- TodayEatUbuntu-7K62 使用 SDK 37 / JDK 25 构建 PublicRelease，R8 与 Release 必要 lint 通过。此为文字展示属性修正，未新增单测。
+- PJZ110 保留数据覆盖安装本地测试签名 public 2.0.7/code31 并重启 SystemUI；SurfaceFlinger 确认 Adreno 830。通过真实设置页将歌词对齐从左对齐改为居中，AOD 截图确认单行正文及“当前行＋下一行”居中，切歌后保持。测试结束保留居中配置。
+- 修改前靠左、修改后居中的截图仅留本地 `captures/2.0.7/`。本轮未单独覆盖带翻译歌曲的视觉样本，翻译视图与其他两行使用相同对齐更新；未验证其他机型。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/AodLyricOverlay.kt:388`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRuntime.kt:386`。
+
 ## 词幕双 Central 接收与 ColorOS 16 内容宽度（2026-12-08）
 
 - 同时监听内置 Central 和独立词幕 SDK subscriber；内置 Central 不接管本模块的独立订阅。空闲 Central 不清空另一端持有的歌词，排除模块自身的转发来源。

@@ -26,6 +26,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import shop.terramoor.github.io.lyrics.LyricCountdown
+import shop.terramoor.github.io.settings.LyricAlignment
 import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
@@ -387,6 +388,7 @@ internal class AodLyricOverlay(
     fun update(
         enabled: Boolean,
         playing: Boolean,
+        alignment: LyricAlignment,
         songTitle: String?,
         songArtist: String?,
         artwork: Bitmap?,
@@ -401,6 +403,10 @@ internal class AodLyricOverlay(
         if (!host.isAttachedToWindow) return
         val root = ensureOverlay(host) ?: return
         val nativeRoot = nativeRootRef.get()
+        val lyricGravity = if (alignment == LyricAlignment.CENTER) Gravity.CENTER_HORIZONTAL else Gravity.START
+        for (view in listOfNotNull(mainView, translationView, nextView)) {
+            if (view.gravity != lyricGravity) view.gravity = lyricGravity
+        }
 
         val cleanMain = if (countdown != null) null else main?.trim()?.takeIf { it.isNotEmpty() }
         val cleanTranslation = if (countdown != null) null else translation?.trim()?.takeIf { it.isNotEmpty() && it != cleanMain }

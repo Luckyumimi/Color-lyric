@@ -383,6 +383,7 @@ internal class CapsuleRuntime(
         aodOverlay.update(
             enabled = enabled,
             playing = playing,
+            alignment = settings.lyricAlignment,
             songTitle = watch?.aodSongTitle(),
             songArtist = watch?.aodSongArtist(),
             artwork = watch?.aodArtwork(),
