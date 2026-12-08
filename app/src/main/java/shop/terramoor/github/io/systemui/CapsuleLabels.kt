@@ -90,6 +90,7 @@ internal class CapsuleLabels(
     private var replaceNativeText = isCos16
     val hasNativeTakeover: Boolean get() = takeoverWaitUntil != null || nativeTakeover != null
     private val viewport = CapsuleVisualViewport(target)
+    private val contentWidth = NativeCapsuleContentWidth(target)
     private var viewportStartedAt: Long? = null
     private var viewportPosition: Long? = null
     private val artworkBackground = CapsuleArtworkBackground()
@@ -333,6 +334,7 @@ internal class CapsuleLabels(
         // child lets the native container measure its own width, including reserved icon space.
         val normalWidth = capsuleWidthPixels(settings[CapsuleTuning.ISLAND_WIDTH], density)
         updateCapsuleWidth(takeoverWidth ?: normalWidth)
+        if (isCos16) contentWidth.apply(takeoverWidth ?: normalWidth)
         setFillerWidth((capsuleWidthPixels(CapsuleTuning.ISLAND_WIDTH.range.last / 2, density) *
             takeoverFillerFraction).roundToInt())
     }
@@ -706,6 +708,7 @@ internal class CapsuleLabels(
         rightSectionVisibility?.restore()
         titleStockVisibility?.restore()
         translationStockVisibility?.restore()
+        contentWidth.restore()
         updateCapsuleWidth(null)
         clearFiller()
         displayLine = null
