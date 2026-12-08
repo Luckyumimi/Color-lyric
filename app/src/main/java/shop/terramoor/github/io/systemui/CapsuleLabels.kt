@@ -327,6 +327,9 @@ internal class CapsuleLabels(
         animator?.cancel()
     }
 
+    val hasPendingContentLayout: Boolean
+        get() = isCos16 && !hasNativeReturn && !hasNativeTakeover && contentWidth.isLayoutPending
+
     fun maintainNativeSizing() {
         val settings = displaySettings ?: return
         if ((hasNativeReturn || hasNativeTakeover) && takeoverWidth == null) return

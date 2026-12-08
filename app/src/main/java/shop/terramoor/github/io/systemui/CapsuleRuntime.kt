@@ -163,7 +163,9 @@ internal class CapsuleRuntime(
             restoreNativeDrawableWidth(labels?.target?.capsule)
             updateInterludeStatusBarSpace(compact = false)
         }
-        true
+        // OEM refreshes can measure the old content width before we request its
+        // replacement. Keep the last complete frame until that layout has run.
+        labels?.hasPendingContentLayout != true
     }
     private val applyPreferences = Runnable {
         if (!receivedCommittedSettings) protect("Preferences", ::readPreferences)
