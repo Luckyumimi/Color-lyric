@@ -3,6 +3,7 @@ package shop.terramoor.github.io.lyrics.provider
 import android.app.BroadcastOptions
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Process
@@ -78,16 +79,43 @@ internal object ExternalLyricsRelay {
         private val executor = Executors.newSingleThreadScheduledExecutor()
         private val selection = ExternalLyricsSelection()
         @Volatile private var centralListener: CentralLyricsListener? = null
+        private var standaloneListener: CentralLyricsListener? = null
+        private var standaloneSubscriber: io.github.proify.lyricon.subscriber.LyriconSubscriber? = null
+        private var publicationOwner: CentralLyricsListener? = null
 
         fun startCentral() {
             check(centralListener == null)
             val listener = CentralLyricsListener { listener, provider, publication ->
                 executor.execute {
-                    if (centralListener === listener) publish(publication, ExternalLyricsProvider.LYRICON, provider)
+                    acceptPublication(listener, provider, publication)
                 }
             }
             centralListener = listener
             listener.start()
+            // A standalone Lyricon Central can win the provider's registration callback.
+            // Subscribe to it as well as our embedded Central, rather than depending on
+            // broadcast receiver order to decide whether lyrics reach this relay.
+            val remote = CentralLyricsListener { listener, provider, publication ->
+                executor.execute { acceptPublication(listener, provider, publication) }
+            }
+            standaloneListener = remote
+            val subscriberContext = object : ContextWrapper(context) {
+                override fun getPackageName(): String = shop.terramoor.github.io.BuildConfig.APPLICATION_ID
+                override fun getApplicationContext(): Context = this
+            }
+            standaloneSubscriber = io.github.proify.lyricon.subscriber.LyriconFactory.createSubscriber(subscriberContext).also {
+                it.subscribeActivePlayer(remote)
+                it.register()
+            }
+        }
+
+        private fun acceptPublication(listener: CentralLyricsListener, provider: String?, publication: ExternalLyricsPublication?) {
+            if (listener !== centralListener && listener !== standaloneListener) return
+            if (provider == shop.terramoor.github.io.BuildConfig.APPLICATION_ID) return
+            // An idle Central must not clear the lyrics delivered by the other one.
+            if (publication == null && publicationOwner !== listener) return
+            publicationOwner = listener.takeIf { publication != null }
+            publish(publication, ExternalLyricsProvider.LYRICON, provider)
         }
 
         init {
@@ -101,7 +129,13 @@ internal object ExternalLyricsRelay {
                         if (provider != ExternalLyricsProvider.LYRICON || !selection.update(provider, epoch, requested)) {
                             return@execute
                         }
-                        if (selection.source == ExternalLyricsProvider.LYRICON) centralListener?.replay()
+                        if (selection.source == ExternalLyricsProvider.LYRICON) {
+                            val owner = publicationOwner
+                            if (owner != null) owner.replay() else {
+                                centralListener?.replay()
+                                standaloneListener?.replay()
+                            }
+                        }
                     }
                 }
             }, IntentFilter(requestAction), "android.permission.MANAGE_USERS", null, Context.RECEIVER_EXPORTED)

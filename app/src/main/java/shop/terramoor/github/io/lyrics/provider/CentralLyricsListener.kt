@@ -7,7 +7,7 @@ import io.github.proify.lyricon.provider.ProviderInfo
 
 internal class CentralLyricsListener(
     private val publish: (CentralLyricsListener, String?, ExternalLyricsPublication?) -> Unit,
-) : ActivePlayerListener {
+) : ActivePlayerListener, io.github.proify.lyricon.subscriber.ActivePlayerListener {
     private var active: ProviderInfo? = null
     private var latest: ExternalLyricsPublication? = null
 
@@ -25,6 +25,16 @@ internal class CentralLyricsListener(
         replay()
     }
 
+    override fun onActiveProviderChanged(providerInfo: io.github.proify.lyricon.subscriber.ProviderInfo?) {
+        onActiveProviderChanged(providerInfo?.let {
+            ProviderInfo(
+                providerPackageName = it.providerPackageName,
+                playerPackageName = it.playerPackageName,
+                processName = it.processName,
+            )
+        })
+    }
+
     @Synchronized
     override fun onSongChanged(song: Song?) {
         val next = active?.playerPackageName?.let { song?.toPublication(it) }
@@ -37,6 +47,7 @@ internal class CentralLyricsListener(
     override fun onPositionChanged(position: Long) = Unit
     override fun onSeekTo(position: Long) = Unit
     override fun onSendText(text: String?) = Unit
+    override fun onReceiveText(text: String?) = Unit
     override fun onDisplayTranslationChanged(isDisplayTranslation: Boolean) = Unit
     override fun onDisplayRomaChanged(isDisplayRoma: Boolean) = Unit
 }

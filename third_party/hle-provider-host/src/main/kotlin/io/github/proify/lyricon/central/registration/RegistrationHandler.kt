@@ -87,6 +87,12 @@ internal class RegistrationHandler(
                 return
             }
 
+            // This subscription observes the standalone Central. The embedded host
+            // already has a direct listener; claiming this Binder would hide the
+            // standalone host again when its registration callback runs first.
+            if (info.packageName == shop.terramoor.github.io.BuildConfig.APPLICATION_ID &&
+                info.processName == "com.android.systemui") return
+
             connection = subscribers.getOrCreate(binder, info)
             Log.d(TAG, "Subscriber registered: $info")
             LyricRuntimeDiagnostics.record("central_subscriber_callback_begin") {

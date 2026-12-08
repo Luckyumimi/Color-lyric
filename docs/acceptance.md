@@ -8,6 +8,17 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 词幕双 Central 接收与 ColorOS 16 内容宽度（2026-12-08）
+
+- 同时监听内置 Central 和独立词幕 SDK subscriber；内置 Central 不接管本模块的独立订阅。空闲 Central 不清空另一端持有的歌词，排除模块自身的转发来源。
+- ColorOS 16 仅扩宽已验证同时包含封面与波形的内容祖先；退出时仅恢复仍由模块持有的宽度修改。
+- TodayEatUbuntu-7K62 使用 SDK 37、JDK 25：`CentralLyricsListenerTest`（2）、`ExternalLyricsSelectionTest`（2）、`CapsuleTextViewportTest`（9）通过；`:app:assemblePublicRelease`（含 R8、Release 必要 lint）通过。
+- PJZ110 / Android 16 实机使用本地测试签名保留数据覆盖安装 public 2.0.7/code31，并重启 SystemUI。SurfaceFlinger 确认 Adreno 830 硬件渲染；此签名不用于正式发布。
+- 实机切歌及 QQ 音乐退出后重新连接，快照均出现 `lyricSource=lyricon`、`lyricStatus=success`。状态栏截图确认歌词跨摄像头左右显示、波形位于右端。内页右段由 `230..350` 扩为 `353..595`，外框 `595×105`；临时诊断测得文字视口 `87..514.5`，诊断代码已移除。
+- 播放器退出后胶囊消失、原生时钟恢复。截图、快照、原包与测试包仅保存在本地 `captures/2.0.7/`，不入 Git。
+- 边界：未逐一强制两端全部注册顺序；未单独验证设置开关恢复；截图不能证明全部过渡帧无闪烁。无词、纯音乐及来源本身未提供时间轴的情况仍可显示歌曲信息。
+- 代码：`app/src/main/java/shop/terramoor/github/io/lyrics/provider/CentralLyricsListener.kt`、`ExternalLyricsRelay.kt`、`app/src/main/java/shop/terramoor/github/io/systemui/NativeCapsuleContentWidth.kt`、`CapsuleLabels.kt`、`third_party/hle-provider-host/src/main/kotlin/io/github/proify/lyricon/central/registration/RegistrationHandler.kt`。
+
 ## ColorOS 16 胶囊歌词右侧显示（2026-12-08）
 
 - 胶囊平稳显示时，如果歌词被波形的原始布局位置截在摄像头附近，而波形实际显示在右侧，就按波形的实际位置确定歌词右边界。
