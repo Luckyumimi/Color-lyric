@@ -50,4 +50,5 @@ Read `HANDOFF.md` if present. Fix reproducible bugs with targeted changes. Prese
 
 ## Changes and Releases
 
-Use short imperative commit subjects. Include what changed and how it was verified. Include before/after screenshots for visible changes when available from an allowed source. Keep APKs out of source commits, and keep signing keys, credentials, local settings, logs, and reference APKs out of Git. Update `README.md` for user-facing setup changes and reuse the same release signing key for upgrades.
+Use short imperative commit subjects. Include what changed and how it was verified. Include before/after screenshots for visible changes when available from an allowed source. Keep APKs out of source commits, and keep signing keys, credentials, local settings, logs, and reference APKs out of Git. **禁止修改Readme**
+
