@@ -925,6 +925,17 @@ internal class CapsuleRuntime(
         return centerLocation[0] + center * screenScale
     }
 
+    private fun View.horizontalScreenScale(): Float? {
+        var view: View? = this
+        var scale = 1f
+        while (view != null) {
+            if (view.rotation != 0f || view.rotationX != 0f || view.rotationY != 0f) return null
+            scale *= view.scaleX
+            view = view.parent as? View
+        }
+        return scale.takeIf { it.isFinite() && it > 0f }
+    }
+
     fun stabilizeMediaContentFrame(callback: Any): (() -> Unit)? {
         val contract = plugin ?: return null
         val binding = labels ?: return null

@@ -526,12 +526,8 @@ internal class CapsuleLabels(
         } else null
         val camera = displayCamera ?: windowCamera ?: return null
         if (windowCamera != null) capsule.getLocationInWindow(location) else capsule.getLocationOnScreen(location)
-        val scaleX = capsule.horizontalScreenScale() ?: return null
-        // The cutout bounds describe the hardware, not a comfortable text boundary.
-        // Keep both avoidance modes clear of it, including during ancestor scaling.
-        val clearance = 3f * density
-        return CapsuleCamera((camera.exactCenterX() - location[0]) / scaleX,
-            (camera.width() / 2f + clearance) / scaleX)
+        val scaleX = capsule.scaleX.takeIf { it > 0f } ?: 1f
+        return CapsuleCamera((camera.exactCenterX() - location[0]) / scaleX, camera.width() / (2f * scaleX))
     }
 
     private fun waveformLeftForLyrics(width: Float, lens: CapsuleCamera?, useDrawnBounds: Boolean): Float {
