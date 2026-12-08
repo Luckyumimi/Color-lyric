@@ -20,6 +20,7 @@ import shop.terramoor.github.io.settings.CapsuleSettings
 import shop.terramoor.github.io.settings.CapsuleTuning
 import shop.terramoor.github.io.settings.LineMotion
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Draws lyrics over the OEM capsule surface and leaves the OEM controls in their own views. */
@@ -30,6 +31,7 @@ internal class CapsuleLabels(
     onFontFailure: (Throwable) -> Unit = {},
 ) {
     private val capsule = target.capsule
+    private val waveformBounds = RectF()
     private val hdrWindow = CapsuleHdrWindow(capsule)
     private val density = capsule.resources.displayMetrics.density
     private val japaneseFont: JapaneseLyricFont = JapaneseLyricFont(capsule.context, modulePackage, onFontFailure) {
@@ -464,7 +466,9 @@ internal class CapsuleLabels(
                 resolveCamera(line.countdown != null || line.priorCountdown != null || settings.cameraWordAvoidance)
             }
             val iconStart = layoutLeft(target.artwork, 0f)
-            val waveformLeft = layoutLeft(target.waveform, width.toFloat()).coerceIn(0f, width.toFloat())
+            val waveformLeft = waveformLeftForLyrics(width.toFloat(), lens,
+                useDrawnBounds = isCos16 && settings.showWaveform && inset == 0 && animatedWidth == null &&
+                    !hasNativeTakeover && !hasNativeReturn)
             val left = capsuleLyricsLeft(iconStart + target.artwork.width, density, settings) + inset
             val right = capsuleLyricsRight(width.toFloat(), waveformLeft, density, settings) - inset
             val timing = clock
@@ -519,6 +523,24 @@ internal class CapsuleLabels(
         if (windowCamera != null) capsule.getLocationInWindow(location) else capsule.getLocationOnScreen(location)
         val scaleX = capsule.scaleX.takeIf { it > 0f } ?: 1f
         return CapsuleCamera((camera.exactCenterX() - location[0]) / scaleX, camera.width() / (2f * scaleX))
+    }
+
+    private fun waveformLeftForLyrics(width: Float, lens: CapsuleCamera?, useDrawnBounds: Boolean): Float {
+        val wave = target.waveform
+        val layoutLeft = layoutLeft(wave, width).coerceIn(0f, width)
+        val cameraRight = lens?.let { ceil(it.x + it.radiusX) } ?: return layoutLeft
+        if (!useDrawnBounds || layoutLeft >= cameraRight || cameraRight >= width || !wave.isShown) return layoutLeft
+
+        // Some ColorOS 16 containers place the waveform on the right using view transforms.
+        waveformBounds.set(0f, 0f, wave.width.toFloat(), wave.height.toFloat())
+        var child = wave
+        while (child !== capsule) {
+            val parent = child.parent as? View ?: return layoutLeft
+            if (!child.matrix.isIdentity) child.matrix.mapRect(waveformBounds)
+            waveformBounds.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
+            child = parent
+        }
+        return waveformLeftPastCamera(layoutLeft, waveformBounds.left, cameraRight, width)
     }
 
     private fun layoutLeft(view: View, fallback: Float): Float {

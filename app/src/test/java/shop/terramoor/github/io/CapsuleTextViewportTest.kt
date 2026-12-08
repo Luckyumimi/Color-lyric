@@ -11,8 +11,16 @@ import shop.terramoor.github.io.systemui.capsuleLyricsLeft
 import shop.terramoor.github.io.systemui.capsuleLyricsRight
 import shop.terramoor.github.io.systemui.compactCapsuleCenter
 import shop.terramoor.github.io.systemui.nativeCapsuleClipLeft
+import shop.terramoor.github.io.systemui.waveformLeftPastCamera
 
 class CapsuleTextViewportTest {
+    @Test
+    fun waveformTransformCanRecoverLyricsPastCamera() {
+        assertEquals(496f, waveformLeftPastCamera(280f, 496f, 350f, 595f), 0f)
+        assertEquals(280f, waveformLeftPastCamera(280f, 330f, 350f, 595f), 0f)
+        assertEquals(280f, waveformLeftPastCamera(280f, 610f, 350f, 595f), 0f)
+    }
+
     @Test
     fun animatedClipUsesNativeIntegerBoundsDuringOpeningAndOvershoot() {
         assertEquals(247, nativeCapsuleClipLeft(measuredWidth = 595, animatedWidth = 100))

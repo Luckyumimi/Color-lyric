@@ -8,6 +8,11 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## ColorOS 16 胶囊歌词右侧显示（2026-12-08）
+
+- 胶囊平稳显示时，如果歌词被波形的原始布局位置截在摄像头附近，而波形实际显示在右侧，就按波形的实际位置确定歌词右边界。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:469`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleLabels.kt:528`
+
 ## 内置歌词搜索定稿后翻译（2026-12-06）
 
 - 搜索期间继续显示先找到的逐行或逐字歌词。

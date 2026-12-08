@@ -50,3 +50,7 @@ internal data class OuterLyricFeather(val left: Float, val right: Float, val rig
 /** Maps a physical capsule center into the strip with the camera gap removed. */
 internal fun compactCapsuleCenter(center: Float, gapLeft: Float, gapWidth: Float): Float =
     center - (center - gapLeft).coerceIn(0f, gapWidth)
+
+/** Uses the painted waveform position only if it restores the space past the camera. */
+internal fun waveformLeftPastCamera(layoutLeft: Float, drawnLeft: Float, cameraRight: Float, width: Float): Float =
+    if (layoutLeft < cameraRight && drawnLeft >= cameraRight && drawnLeft < width) drawnLeft else layoutLeft
