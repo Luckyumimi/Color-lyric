@@ -368,6 +368,7 @@
     <string name="border_progress_start_left">左側中間</string>
     <string name="tuning_restore_style">恢復預設樣式</string>
     <string name="about_description">在 ColorOS 流體雲顯示歌詞</string>
+    <string name="about_all_contributors">全部貢獻者</string>
     <string name="about_contributors">貢獻者</string>
     <string name="about_luckyumimi_role">圖示設計與核心功能</string>
     <string name="about_hungnopro_role">ColorOS 16 相容性與越南語在地化</string>

@@ -49,3 +49,6 @@ scripts/Set-ColorLyricVersion.ps1
 /scripts
 scripts/Sign-ColorLyricRelease.ps1
 /scripts
+
+# Contributors bundled by the APK build workflow
+/app/src/main/assets/contributors/generated/

@@ -390,6 +390,7 @@
     <string name="tuning_playback" tools:ignore="MissingTranslation">Playback display</string>
     <string name="tuning_restore_style" tools:ignore="MissingTranslation">Restore default styling</string>
     <string name="about_description" tools:ignore="MissingTranslation">Live Alert lyrics for ColorOS</string>
+    <string name="about_all_contributors" tools:ignore="MissingTranslation">All contributors</string>
     <string name="about_contributors" tools:ignore="MissingTranslation">Contributors</string>
     <string name="about_luckyumimi_role" tools:ignore="MissingTranslation">Icon design and core features</string>
     <string name="about_hungnopro_role" tools:ignore="MissingTranslation">ColorOS 16 compatibility and Vietnamese localization</string>

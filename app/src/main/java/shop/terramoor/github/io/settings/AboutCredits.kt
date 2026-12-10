@@ -1,6 +1,7 @@
 package shop.terramoor.github.io.settings
 
-import androidx.annotation.DrawableRes
+import android.content.res.AssetManager
+import android.graphics.BitmapFactory
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
@@ -10,16 +11,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.github.suqi8.coui.kmp.basic.Card
@@ -27,6 +32,9 @@ import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.preference.AppInfoPreference
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import shop.terramoor.github.io.R
 
 @Composable
@@ -54,41 +62,89 @@ internal fun AboutIdentityCard(version: String) {
     }
 }
 
+private val primaryContributors = mapOf(
+    "Luckyumimi" to R.string.about_luckyumimi_role,
+    "HungNoPro" to R.string.about_hungnopro_role,
+)
+
+private val contributorAvatars = mapOf(
+    "luckyumimi" to R.drawable.about_luckyumimi,
+    "hungnopro" to R.drawable.about_hungnopro,
+    "oenderg" to R.drawable.about_oenderg,
+    "sewolonx" to R.drawable.about_sewolonx,
+)
+private const val CONTRIBUTOR_ASSETS = "contributors"
+private val contributorLogin = Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}")
+
+private fun AssetManager.contributorRoster(path: String): List<String>? = runCatching {
+    val array = JSONArray(open(path).bufferedReader().use { it.readText() })
+    (0 until array.length()).mapNotNull { i -> array.optString(i).takeIf(contributorLogin::matches) }
+        .distinctBy { it.lowercase() }.takeIf { it.isNotEmpty() }
+}.getOrNull()
+
 @Composable
-internal fun AboutContributors(openWeb: (String) -> Unit) {
+internal fun AboutContributors(openWeb: (String) -> Unit, openAllContributors: () -> Unit) {
     SettingsPreferenceGroup(stringResource(R.string.about_contributors)) {
-        item("Luckyumimi") {
-            ContributorRow("Luckyumimi", R.string.about_luckyumimi_role, R.drawable.about_luckyumimi, openWeb)
+        for ((name, role) in primaryContributors) {
+            item(name) { ContributorRow(name, openWeb, role) }
         }
-        item("HungNoPro") {
-            ContributorRow("HungNoPro", R.string.about_hungnopro_role, R.drawable.about_hungnopro, openWeb)
-        }
-        item("oenderg") {
-            ContributorRow("oenderg", R.string.about_oenderg_role, R.drawable.about_oenderg, openWeb)
-        }
-        item("sewolonX") {
-            ContributorRow("sewolonX", R.string.about_sewolonx_role, R.drawable.about_sewolonx, openWeb)
+        item("allContributors") {
+            ArrowPreference(
+                title = stringResource(R.string.about_all_contributors),
+                onClick = openAllContributors,
+            )
         }
     }
 }
 
 @Composable
-private fun ContributorRow(
-    name: String,
-    @StringRes role: Int,
-    @DrawableRes avatar: Int,
-    openWeb: (String) -> Unit,
-) {
+internal fun AllContributorsPage(modifier: Modifier, bottomClearance: Dp, openWeb: (String) -> Unit) {
+    val assets = LocalContext.current.assets
+    val contributors by produceState(emptyList<String>(), assets) {
+        value = withContext(Dispatchers.IO) {
+            assets.contributorRoster("$CONTRIBUTOR_ASSETS/generated/roster.json")
+                ?: assets.contributorRoster("$CONTRIBUTOR_ASSETS/roster.json").orEmpty()
+        }
+    }
+    if (contributors.isEmpty()) return
+    SettingsList(modifier, bottomClearance) {
+        SettingsPreferenceGroup(null) {
+            for (name in contributors) {
+                item(name.lowercase()) { ContributorRow(name, openWeb) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContributorRow(name: String, openWeb: (String) -> Unit, @StringRes role: Int? = null) {
+    val assets = LocalContext.current.assets
+    val localAvatar = contributorAvatars[name.lowercase()]
+    val avatar by produceState<ImageBitmap?>(null, assets, name) {
+        if (localAvatar == null) value = withContext(Dispatchers.IO) {
+            runCatching {
+                assets.open("$CONTRIBUTOR_ASSETS/generated/${name.lowercase()}.img").use {
+                    BitmapFactory.decodeStream(it)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    val bitmap = avatar
     ArrowPreference(
         title = name,
-        summary = stringResource(role),
+        summary = role?.let { stringResource(it) },
         startAction = {
-            Image(
-                painter = painterResource(avatar),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp).clip(CircleShape),
-                contentScale = ContentScale.Crop,
-            )
+            val modifier = Modifier.size(40.dp).clip(CircleShape)
+            if (bitmap != null) {
+                Image(bitmap, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+            } else {
+                Image(
+                    painter = painterResource(localAvatar ?: android.R.drawable.ic_menu_myplaces),
+                    contentDescription = null,
+                    modifier = modifier,
+                    contentScale = ContentScale.Crop,
+                )
+            }
         },
         onClick = { openWeb("https://github.com/$name") },
     )

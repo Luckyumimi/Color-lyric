@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   build:
@@ -42,6 +43,11 @@ jobs:
           version="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts | head -n 1)"
           test -n "$version"
           echo "version_name=$version" >> "$GITHUB_OUTPUT"
+
+      - name: 更新贡献者名单
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -X utf8 .github/scripts/update-contributors.py
 
       - name: 编译调试包
         # setup-gradle persists Gradle's local build cache between default-branch runs.
@@ -107,6 +113,11 @@ jobs:
           version="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts | head -n 1)"
           test -n "$version"
           echo "version_name=$version" >> "$GITHUB_OUTPUT"
+
+      - name: 更新贡献者名单
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -X utf8 .github/scripts/update-contributors.py
 
       - name: 编译正式版 APK
         run: ./gradlew --build-cache :app:assemblePublicRelease

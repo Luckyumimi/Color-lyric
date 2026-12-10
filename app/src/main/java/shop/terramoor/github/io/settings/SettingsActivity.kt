@@ -416,11 +416,14 @@ private fun SettingsPage(
     val scope = rememberCoroutineScope()
     val pageState = rememberSaveableStateHolder()
     val tuningPageState = rememberSaveableStateHolder()
+    val aboutPageState = rememberSaveableStateHolder()
     val currentTab = tabs.getOrElse(pager.currentPage) { SettingsTab.HOME }
     val restartReminderVisible by app.restartReminder.visible.collectAsState()
     var showRestartConfirmation by remember { mutableStateOf(false) }
     var lyricStack by rememberSaveable { mutableStateOf(listOf(LyricsSection.HOME.name)) }
     var tuningSection by rememberSaveable { mutableStateOf(TuningSection.HOME) }
+    var showAllContributors by rememberSaveable { mutableStateOf(false) }
+    val inAboutDetail = currentTab == SettingsTab.ABOUT && showAllContributors
     val inTuningDetail = currentTab == SettingsTab.TUNING && tuningSection != TuningSection.HOME
     val lyricSection = LyricsSection.entries.firstOrNull { it.name == lyricStack.lastOrNull() }
         ?: if (lyricStack.lastOrNull() == "PROCESSING") LyricsSection.AI_TRANSLATION else LyricsSection.HOME
@@ -469,7 +472,9 @@ private fun SettingsPage(
     BackHandler(currentTab != SettingsTab.HOME) {
         if (inCache && cacheSearching) closeCacheSearch()
         else if (inTuningDetail) tuningSection = tuningSection.parent()
-        else if (inLyricsDetail) closeLyricSection() else selectTab(SettingsTab.HOME)
+        else if (inLyricsDetail) closeLyricSection()
+        else if (inAboutDetail) showAllContributors = false
+        else selectTab(SettingsTab.HOME)
     }
     val colors = COUITheme.colorScheme
     val background = colors.backgroundWithCard
@@ -484,17 +489,22 @@ private fun SettingsPage(
     val tuningBehaviors = TuningSection.entries.map { section ->
         androidx.compose.runtime.key(section) { COUIScrollBehavior() }
     }
+    val contributorsBehavior = COUIScrollBehavior()
     // Each animated page owns its bar and content insets for the entire transition.
-    val routeFrame: @Composable (SettingsTab, LyricsSection?, TuningSection?, @Composable () -> Unit) -> Unit = { tab, section, tuning, content ->
+    val routeFrame: @Composable (SettingsTab, LyricsSection?, TuningSection?, Boolean, @Composable () -> Unit) -> Unit = {
+        tab, section, tuning, allContributors, content ->
         val inLyricsDetail = section != null && section != LyricsSection.HOME
         val inCache = section?.isCacheList == true
         val barBehavior = when {
+            allContributors -> contributorsBehavior
             tuning != null -> tuningBehaviors[tuning.ordinal]
             section != null -> lyricsBehaviors[section.ordinal]
             else -> barBehaviors[tab.ordinal]
         }
-        val barTitle = section?.titleRes ?: tuning?.titleRes
-            ?: if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
+        val barTitle = if (allContributors) R.string.about_all_contributors else {
+            section?.titleRes ?: tuning?.titleRes
+                ?: if (tab == SettingsTab.HOME) R.string.color_lyric_app_name else tab.title
+        }
         val inTuningDetail = tuning != null && tuning != TuningSection.HOME
         val pageBackdrop = rememberPageBackdrop()
         val pageMaterial = rememberMaterialBackdropProvider(pageBackdrop)
@@ -507,8 +517,9 @@ private fun SettingsPage(
                     TopAppBar(
                         title = stringResource(barTitle),
                         navigationIcon = {
-                            if (inLyricsDetail || inTuningDetail) LyricsBackButton {
+                            if (inLyricsDetail || inTuningDetail || allContributors) LyricsBackButton {
                                 when {
+                                    allContributors -> showAllContributors = false
                                     tuning != null -> tuningSection = tuning.parent()
                                     inCache && cacheSearching -> closeCacheSearch()
                                     else -> closeLyricSection()
@@ -540,7 +551,7 @@ private fun SettingsPage(
                                 ) {
                                     Text(stringResource(R.string.lyrics_hub_clear_cache), style = COUITheme.textStyles.buttonL)
                                 }
-                            } else if (!inLyricsDetail) {
+                            } else if (!inLyricsDetail && !allContributors) {
                                 RestartSystemUiButton(enabled = !restartBusy) { showRestartConfirmation = true }
                             }
                         },
@@ -597,13 +608,13 @@ private fun SettingsPage(
                         state = pager,
                         modifier = Modifier.fillMaxSize().consumeWindowInsets(PaddingValues(bottom = bottomClearance)),
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !inLyricsDetail && !inTuningDetail,
+                        userScrollEnabled = !inLyricsDetail && !inTuningDetail && !inAboutDetail,
                         key = { tabs[it].name },
                     ) { page ->
                         val tab = tabs[page]
                         pageState.SaveableStateProvider(tab.name) {
                             when (tab) {
-                                SettingsTab.HOME -> routeFrame(tab, null, null) { HomePage(
+                                SettingsTab.HOME -> routeFrame(tab, null, null, false) { HomePage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app,
                                     installedSinceBoot, firstInstall, restartReminderVisible,
                                     hookEvidenceSince, currentTab == tab,
@@ -621,7 +632,7 @@ private fun SettingsPage(
                                     label = "tuningSectionNavigation",
                                 ) { section ->
                                     tuningPageState.SaveableStateProvider(section.name) {
-                                        routeFrame(tab, null, section) {
+                                        routeFrame(tab, null, section, false) {
                                             val modifier = Modifier.fillMaxSize()
                                             val pageVisible = currentTab == tab && tuningSection == section
                                             when (section) {
@@ -644,20 +655,41 @@ private fun SettingsPage(
                                     Modifier.fillMaxSize(), bottomClearance, state, app, currentTab == tab, lyricSection, lyricStack.size, ::openLyricSection,
                                     ::closeLyricSection, clearLyricCachePrompt, { clearLyricCachePrompt = false },
                                     cacheQuery.takeIf { cacheSearching }.orEmpty(), cacheSearchState,
-                                    pageFrame = { section, content -> routeFrame(tab, section, null, content) },
+                                    pageFrame = { section, content -> routeFrame(tab, section, null, false, content) },
                                 )
-                                SettingsTab.ABOUT -> routeFrame(tab, null, null) { AboutPage(
-                                    Modifier.fillMaxSize(), bottomClearance, version, canUseBackup, onExport, onImport,
-                                    openWeb, {
-                                        copySupportGroup()
-                                        if (colorOs16Gesture.tap(android.os.SystemClock.elapsedRealtime())) {
-                                            simulateColorOs16 = !simulateColorOs16
-                                            Toast.makeText(context, if (simulateColorOs16) R.string.cos16_debug_enabled
-                                                else R.string.cos16_debug_disabled, Toast.LENGTH_SHORT).show()
-                                        }
+                                SettingsTab.ABOUT -> AnimatedContent(
+                                    targetState = showAllContributors,
+                                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                                    transitionSpec = {
+                                        val direction = if (targetState) 1 else -1
+                                        (slideInHorizontally(tween(280)) { direction * it } togetherWith
+                                            slideOutHorizontally(tween(280)) { -direction * it }).using(null)
                                     },
-                                    canExportDiagnostics, onExportDiagnostics, updateResult, checkForUpdates, openReleases,
-                                ) }
+                                    label = "aboutNavigation",
+                                ) { allContributors ->
+                                    aboutPageState.SaveableStateProvider(allContributors) {
+                                        routeFrame(tab, null, null, allContributors) {
+                                            if (allContributors) {
+                                                AllContributorsPage(Modifier.fillMaxSize(), bottomClearance, openWeb)
+                                            } else {
+                                                AboutPage(
+                                                    Modifier.fillMaxSize(), bottomClearance, version, canUseBackup,
+                                                    onExport, onImport, openWeb, {
+                                                        copySupportGroup()
+                                                        if (colorOs16Gesture.tap(android.os.SystemClock.elapsedRealtime())) {
+                                                            simulateColorOs16 = !simulateColorOs16
+                                                            Toast.makeText(context, if (simulateColorOs16) R.string.cos16_debug_enabled
+                                                                else R.string.cos16_debug_disabled, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    },
+                                                    canExportDiagnostics, onExportDiagnostics, updateResult,
+                                                    checkForUpdates, openReleases,
+                                                    openAllContributors = { showAllContributors = true },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -839,6 +871,7 @@ private fun AboutPage(
     updateResult: GitHubUpdates.Result,
     checkForUpdates: () -> Unit,
     openReleases: () -> Unit,
+    openAllContributors: () -> Unit,
 ) {
     SettingsList(modifier, bottomClearance) {
         AboutIdentityCard(version)
@@ -857,7 +890,7 @@ private fun AboutPage(
                     onClick = { openWeb("${GitHubUpdates.REPOSITORY_URL}/blob/main/LICENSE") })
             }
         }
-        AboutContributors(openWeb)
+        AboutContributors(openWeb, openAllContributors)
         SettingsPreferenceGroup(stringResource(R.string.section_support)) {
             item {
                 SupportGroupPreference(copySupportGroup)
