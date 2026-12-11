@@ -20,7 +20,8 @@ private const val DOT_STAGGER_MS = 80f
 private const val EXIT_GROW_MS = 750f
 private const val EXIT_SHRINK_MS = 250f
 private const val EXIT_MS = EXIT_GROW_MS + EXIT_SHRINK_MS
-private const val DOT_MAX_SCALE = 1.25f
+private const val DOT_MAX_SCALE = 1.4f
+private const val DOT_EXIT_SCALE = 0.4f
 internal const val INTERLUDE_REOPEN_MS = 420L
 private const val INTERLUDE_FULL_WIDTH_LEAD_MS = 32L
 internal const val VIEWPORT_HANDOFF_MS = 240L
@@ -58,8 +59,8 @@ internal class AmllCountdownAnimation {
         val exit = time - body
         val opacity = entry.at(unit(time / 180f)) * (1f - fadeOut.at(unit((exit - EXIT_GROW_MS) / EXIT_SHRINK_MS)))
         scale = when {
-            exit >= EXIT_GROW_MS -> DOT_MAX_SCALE - 0.85f * shrink.at(unit((exit - EXIT_GROW_MS) / EXIT_SHRINK_MS))
-            exit >= 0f -> 1f + 0.25f * grow.at(unit(exit / EXIT_GROW_MS))
+            exit >= EXIT_GROW_MS -> DOT_MAX_SCALE - (DOT_MAX_SCALE - DOT_EXIT_SCALE) * shrink.at(unit((exit - EXIT_GROW_MS) / EXIT_SHRINK_MS))
+            exit >= 0f -> 1f + (DOT_MAX_SCALE - 1f) * grow.at(unit(exit / EXIT_GROW_MS))
             breathing -> breathe(time, body)
             else -> 1f
         }
@@ -84,7 +85,7 @@ internal class AmllCountdownAnimation {
         val sine = sin(angle)
         val cosine = cos(angle)
         val eased = phase - 0.084 * sine + 0.008 * (1.0 - cosine) + 0.0046 * sine * (cosine - sine)
-        return (1f + 0.5 * minOf(eased, 1.0 - eased)).toFloat()
+        return (1f + (DOT_MAX_SCALE - 1f) * 2 * minOf(eased, 1.0 - eased)).toFloat()
     }
 
     private companion object {

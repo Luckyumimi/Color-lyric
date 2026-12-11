@@ -50,5 +50,10 @@ Read `HANDOFF.md` if present. Fix reproducible bugs with targeted changes. Prese
 
 ## Changes and Releases
 
-Use short imperative commit subjects. Include what changed and how it was verified. Include before/after screenshots for visible changes when available from an allowed source. Keep APKs out of source commits, and keep signing keys, credentials, local settings, logs, and reference APKs out of Git. **禁止修改Readme**
+Include before/after screenshots for visible changes when available from an allowed source. Keep APKs out of source commits, and keep signing keys, credentials, local settings, logs, and reference APKs out of Git. **禁止修改Readme**
 
+## 提交信息
+
+- 始终使用简体中文撰写提交信息。首行严格使用 `<emoji> <type>: <描述>`，描述简洁、准确、自然，避免“更新代码”“调整内容”等空话。
+- 根据暂存改动的主要目的只选一种类型。允许的组合为 `✨ feat`、`🐛 fix`、`📝 docs`、`♻ refactor`、`⚡ perf`、`🧑‍💻 dx`、`🔨 workflow`、`🏷 types`、`🚧 wip`、`✅ test`、`🔨 build`、`👷 ci`、`❓ chore`、`⬆ deps`、`🔖 release`。
+- 需要说明多项改动时，标题后空一行，正文按序号逐条换行。类型标记使用上述原文，其余提交文案使用简体中文。用户要求输出提交信息时，只输出最终提交信息，不附加解释或另列清单。

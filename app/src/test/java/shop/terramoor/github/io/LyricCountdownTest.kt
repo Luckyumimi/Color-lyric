@@ -25,14 +25,14 @@ class LyricCountdownTest {
         val dots = AmllCountdownAnimation()
         fun sample(time: Long) = dots.sample(time, 11000L, isIntro = true)
         sample(2500L)
-        assertEquals(1.25f, dots.scale, 0.0001f)
+        assertEquals(1.4f, dots.scale, 0.0001f)
         sample(5000L)
         assertEquals(1f, dots.scale, 0.0001f)
         sample(10000L)
         assertEquals(1f, dots.scale, 0f)
         val third = dots.dotAlpha[2]
         sample(10750L)
-        assertEquals(1.25f, dots.scale, 0f)
+        assertEquals(1.4f, dots.scale, 0f)
         assertTrue(dots.dotAlpha[2] > third)
         sample(10999L)
         assertTrue(dots.scale < 0.5f)
@@ -67,14 +67,14 @@ class LyricCountdownTest {
     @Test fun interludeWidthContractsAfterTheLyricTransitionBreathesAndReopensBeforeTheNextLine() {
         val gap = LyricCountdown(2000L, 9500L)
         fun width(time: Long, countdown: LyricCountdown = gap) = interludeCapsuleWidth(countdown, time,
-            normalWidth = 170, height = 30f, density = 1f, leading = 25f, trailing = 28f,
+            normalWidth = 200, height = 30f, density = 1f, leading = 25f, trailing = 28f,
             cameraOffset = 0f, cameraRadius = 11f, animateOutgoingLyric = true)
 
-        assertEquals(170, width(2260L))
+        assertEquals(200, width(2260L))
         val shrink = (2260L..2500L step 5L).map { width(it) }
         assertTrue(shrink.zipWithNext().all { (a, b) -> a - b in 0..2 })
         val compact = shrink.last()
-        assertTrue(width(2380L) in (compact + 1) until 170)
+        assertTrue(width(2380L) in (compact + 1) until 200)
         assertEquals(compact, width(4000L))
         assertEquals(width(4000L), width(5500L))
         assertEquals(compact, width(8500L))
@@ -82,10 +82,10 @@ class LyricCountdownTest {
         val reopen = (9080L..9500L step 5L).map { width(it) }
         assertEquals(compact, reopen.first())
         assertTrue(reopen.zipWithNext().all { (a, b) -> b - a in 0..2 })
-        assertTrue(width(9270L) in (compact + 1) until 170)
-        assertEquals(170, width(9468L))
-        assertEquals(170, width(9500L))
-        assertEquals(170, width(3500L, LyricCountdown(0L, 9500L)))
+        assertTrue(width(9270L) in (compact + 1) until 200)
+        assertEquals(200, width(9468L))
+        assertEquals(200, width(9500L))
+        assertEquals(200, width(3500L, LyricCountdown(0L, 9500L)))
     }
 
     @Test fun compactWidthReservesControlsCameraAndDotsWithoutExceedingTheConfiguredWidth() {
