@@ -110,11 +110,6 @@ internal class CapsuleLabels(
     val viewportWidth: Int get() = (capsule.width - viewport.inset * 2).coerceAtLeast(0)
     val hasCompactViewport: Boolean get() = viewport.inset > 0
     val coverAnchorX: Float? get() = viewport.coverAnchorX
-    val shouldReserveCompactStatusBarSpace: Boolean get() {
-        val countdown = displayLine?.countdown?.takeUnless { it.isIntro } ?: return false
-        val position = viewportPosition ?: return false
-        return viewport.inset > 0 && countdown.endMs - position > INTERLUDE_REOPEN_MS
-    }
     var nativeWhilePaused = false
         private set
 

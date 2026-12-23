@@ -8,6 +8,13 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 间奏倒计时、实时律动与 ColorOS 15 提示（2026-12-23）
+
+- 间奏时，状态栏占位跟随流体云收缩和展开，为 Wi-Fi 等图标腾出空间。退出间奏后恢复原生占位。
+- 流体云显示时在后台读取实时频段，隐藏时暂停读取和绘制。同一音频会话复用采样效果，读取持续失败时恢复系统律动。
+- 识别到 ColorOS 15 时，应用显示红色不兼容提示，禁止关闭提示进入设置。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRuntime.kt:684`、`app/src/main/java/shop/terramoor/github/io/systemui/CapsuleRealtimeMediaWave.kt:113`、`app/src/main/java/shop/terramoor/github/io/settings/SettingsDialog.kt:18`。
+
 ## 高级设置（2026-12-22）
 
 - 「关于」底部的「高级设置」默认关闭。「调整」隐藏真全面屏、摄像头避让间距、整字避让前摄、前摄边缘模糊、逐字上浮、部分播放行为、日标汉字、交换原文与译文，以及封面模糊和暗化的选项。

@@ -9,10 +9,11 @@ class InterludeStatusBarSpaceTest {
     private var nativeWidth = 695
     private val published = mutableListOf<Int>()
 
-    private fun update(compact: Boolean, targetWidth: Int = 380): Int? = space.update(compact, targetWidth, { nativeWidth }) { width, _ ->
-        published += width
-        nativeWidth = width
-    }
+    private fun update(compact: Boolean, targetWidth: Int = 380, fullWidth: Int? = null): Int? =
+        space.update(compact, targetWidth, fullWidth, { nativeWidth }) { width, _ ->
+            published += width
+            nativeWidth = width
+        }
 
     @Test fun publishesOnceAndRestoresOriginalWidth() {
         assertNull(update(compact = false))
@@ -54,5 +55,12 @@ class InterludeStatusBarSpaceTest {
         assertEquals(392, update(compact = true, targetWidth = 392))
         assertEquals(695, update(compact = false))
         assertEquals(listOf(380, 392, 695), published)
+    }
+
+    @Test fun shrinksAndReopensByTheDrawnWidthWhileKeepingNativePadding() {
+        assertEquals(405, update(compact = true, targetWidth = 380, fullWidth = 670))
+        assertEquals(625, update(compact = true, targetWidth = 600, fullWidth = 670))
+        assertEquals(695, update(compact = false))
+        assertEquals(listOf(405, 625, 695), published)
     }
 }

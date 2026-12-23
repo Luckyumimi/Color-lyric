@@ -353,8 +353,10 @@ internal object NativeContract {
             private val notifyWidth = type.method("notifyPlaceHolderWidth", Void.TYPE, integer, integer, String::class.java)
             private val manager by lazy { getInstance.invoke(companion.get(null)) }
 
-            // Slot 0 is the regular status bar. The native API still combines other owners' widths.
+            // The regular status bar receives the greater of its capsule width and the linkage width.
             fun width(): Int = currentWidth.invoke(manager, 0) as Int
+
+            fun linkageWidth(): Int = currentWidth.invoke(manager, 3) as Int
 
             fun publish(pixels: Int, reason: String) {
                 notifyWidth.invoke(manager, 0, pixels, reason)

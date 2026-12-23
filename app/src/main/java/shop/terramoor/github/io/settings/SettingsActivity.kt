@@ -147,6 +147,11 @@ class SettingsActivity : ComponentActivity() {
             onboarding.edit().putInt(LAST_STARTED_MAJOR_VERSION, currentMajor).apply()
         }
         setContent {
+            val themeController = remember { ThemeController(ColorSchemeMode.System) }
+            if (ColorOsCompat.isColorOs15) {
+                COUITheme(controller = themeController) { UnsupportedColorOsPage() }
+                return@setContent
+            }
             val state by app.state.collectAsState()
             val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
                 if (uri != null) exportSettings(uri)
@@ -160,7 +165,6 @@ class SettingsActivity : ComponentActivity() {
             val customFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) importCustomFont(uri)
             }
-            val themeController = remember { ThemeController(ColorSchemeMode.System) }
             COUITheme(controller = themeController) {
                 SettingsPage(
                     state = state,

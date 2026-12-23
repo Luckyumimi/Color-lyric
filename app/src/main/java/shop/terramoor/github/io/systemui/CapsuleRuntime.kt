@@ -288,8 +288,7 @@ internal class CapsuleRuntime(
     private fun updateRealtimeMediaWave() {
         val binding = labels
         val controller = session?.controller
-        val active = settings.enabled && settings.showWaveform && settings.realtimeMediaWave &&
-            !mediaOwnerBlocked && closingMedia == null
+        val active = settings.enabled && settings.showWaveform && settings.realtimeMediaWave && !mediaOwnerBlocked
         binding?.setRealtimeWavePaused(active && session?.isPaused == true)
         if (!active) {
             realtimeMediaWave?.update(null, false, false, false)
@@ -300,7 +299,7 @@ internal class CapsuleRuntime(
             realtimeMediaWave?.update(null, false, false, false)
             return
         }
-        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
+        val visible = closingMedia == null && binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
             !binding.hasNativeTakeover && !binding.nativeWhilePaused
         try {
             val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
@@ -519,7 +518,6 @@ internal class CapsuleRuntime(
 
     fun hostDetached(instance: Any) = onMain("Capsule detach") {
         if (hostView === host.view(instance)) {
-            realtimeMediaWave?.update(null, false, false, false)
             stopObservation(releaseMedia = false)
             hostView = null
             trace("host", "DETACHED")
@@ -694,10 +692,11 @@ internal class CapsuleRuntime(
             contract.supportsInterludeViewport(capsule)
         val hasDrawingBounds = capsule.isShown && capsule.isHardwareAccelerated && capsule.isLaidOut &&
             capsule.width > 0 && capsule.height > 0 && isAlignedWithCutout(capsule)
-        val settled = hasDrawingBounds && !capsule.isLayoutRequested &&
+        val nativeBoundsStable = hasDrawingBounds &&
             capsule.width == capsule.measuredWidth && capsule.height == capsule.measuredHeight &&
             capsule.scaleX == 1f && capsule.scaleY == 1f && capsule.translationX == 0f &&
             contract?.isAnimatingWidth(capsule) == false
+        val settled = nativeBoundsStable && !capsule.isLayoutRequested
         // Hidden or zero-sized frames are part of the native animation. Keep the current
         // outline until the next drawable frame rather than restarting from full width.
         if (scene != null && ownsViewport && !hasDrawingBounds) {
@@ -713,11 +712,14 @@ internal class CapsuleRuntime(
         } else if (!applied) {
             restoreNativeDrawableWidth(capsule)
         }
-        val reserveStatusBarSpace = scene == null && settled && applied &&
-            capsule.windowVisibility == View.VISIBLE && binding.shouldReserveCompactStatusBarSpace
+        // An icon-area relayout may be requested by our preceding width notification.
+        // Keep the reservation in sync while the capsule itself still has stable bounds.
+        val reserveStatusBarSpace = scene == null && !pendingHandoff && ownsViewport && nativeBoundsStable &&
+            applied && capsule.windowVisibility == View.VISIBLE && binding.hasCompactViewport
         updateInterludeStatusBarSpace(
             compact = reserveStatusBarSpace,
             width = binding.viewportWidth.takeIf { reserveStatusBarSpace },
+            fullWidth = capsule.width,
         )
         if (scene != null && applied) sampleCoverAnchor(scene, binding)
         if (scene?.ended == true && applied && settled) {
@@ -859,12 +861,12 @@ internal class CapsuleRuntime(
         lastNativeDrawableWidth = null
     }
 
-    private fun updateInterludeStatusBarSpace(compact: Boolean, width: Int? = null) {
+    private fun updateInterludeStatusBarSpace(compact: Boolean, width: Int? = null, fullWidth: Int? = null) {
         if (Looper.myLooper() != main.looper) return
         val space = plugin?.statusBarSpace ?: return
         try {
-            val requested = interludeStatusBarSpace.update(compact, width, space::width, space::publish) ?: return
-            trace("interlude/statusbar", "reserved=${space.width()}px, requested=${requested}px")
+            val requested = interludeStatusBarSpace.update(compact, width, fullWidth, space::width, space::publish) ?: return
+            trace("interlude/statusbar", "reserved=${space.width()}px, requested=${requested}px, other=${space.linkageWidth()}px")
         } catch (failure: Throwable) {
             if (!isExpectedFailure(failure)) throw failure
             report("Interlude status bar placeholder", failure)
@@ -1508,7 +1510,7 @@ internal class CapsuleRuntime(
                 binding.target.capsule.width > 0 && !keepNativeDuringAppReturn(binding) &&
                 plugin?.supportsInterludeViewport(binding.target.capsule) == true)
         updateRealtimeMediaWave()
-        if (!binding.shouldReserveCompactStatusBarSpace) updateInterludeStatusBarSpace(compact = false)
+        if (!binding.hasInterludeViewport) updateInterludeStatusBarSpace(compact = false)
         updatePauseOwner(binding)
         val kind = when {
             frame == null -> "NO_TEXT"
@@ -1577,7 +1579,7 @@ internal class CapsuleRuntime(
         val binding = labels
         labels = null
         boundsAnimationBinding = null
-        realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
+        if (realtimeMediaWave != null) updateRealtimeMediaWave()
         if (binding != null) {
             binding.close()
             diagnostics.note("Native capsule content restored and labels released")

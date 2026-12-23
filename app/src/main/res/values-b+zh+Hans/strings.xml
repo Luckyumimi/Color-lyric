@@ -108,6 +108,8 @@
     <string name="section_connection">模块状态</string>
     <string name="enable_lyrics">启用流体云歌词</string>
     <string name="section_cos16_compat">ColorOS 16 兼容选项</string>
+    <string name="cos15_unsupported_title">ColorOS 15 系统不兼容</string>
+    <string name="cos15_unsupported_summary">Color lyric 支持 ColorOS 16 和 17。请升级系统后使用。</string>
     <string name="cos16_live_alerts_collapse_title">防止流体云 5 分钟后自动收起</string>
     <string name="cos16_live_alerts_collapse_summary">跳转至系统流体云设置页，手动关闭自动收起开关</string>
     <string name="cos16_open_live_alerts_fallback">请前往 设置 → 通知与状态栏 → 流体云 进行调整</string>

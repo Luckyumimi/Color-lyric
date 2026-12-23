@@ -118,6 +118,8 @@
     <string name="home_hook_unconfirmed">Waiting for System UI to report initialization</string>
     <string name="enable_lyrics">Enable Live Alert lyrics</string>
     <string name="section_cos16_compat">ColorOS 16 compatibility</string>
+    <string name="cos15_unsupported_title" tools:ignore="MissingTranslation">ColorOS 15 is incompatible</string>
+    <string name="cos15_unsupported_summary" tools:ignore="MissingTranslation">Color lyric supports ColorOS 16 and 17. Upgrade your system to use this module.</string>
     <string name="cos16_live_alerts_collapse_title">Prevent capsule auto-collapse (5 min)</string>
     <string name="cos16_live_alerts_collapse_summary">Open ColorOS Live Alerts settings to disable automatic shrinking after 5 minutes</string>
     <string name="cos16_open_live_alerts_fallback">Open Settings → Notifications &amp; Quick Settings → Live Alerts</string>

@@ -7,23 +7,19 @@ import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Helpers scoped specifically to ColorOS 16 compatibility so ColorOS 17 behavior and UI remain untouched.
- */
 internal object ColorOsCompat {
     private const val LIVE_ALERTS_SETTINGS_ACTION = "oplus.fluid.seeding.settings.main"
 
-    val isColorOs16: Boolean by lazy { detectColorOs16() }
-
-    private fun detectColorOs16(): Boolean {
-        val oplusRom = readSystemProperty("ro.build.version.oplusrom").orEmpty()
-        if (oplusRom.isNotBlank()) {
-            val normalized = oplusRom.uppercase()
-            if (normalized.startsWith("V17") || normalized.startsWith("17")) return false
-            if (normalized.startsWith("V16") || normalized.startsWith("16")) return true
-        }
-        return Build.VERSION.SDK_INT == 36
+    private val romVersion by lazy {
+        sequenceOf("ro.build.version.oplusrom.display", "ro.build.version.oplusrom", "ro.build.version.opporom")
+            .mapNotNull { readSystemProperty(it)?.let(::colorOsMajorVersion) }
+            .firstOrNull() ?: Build.DISPLAY.orEmpty().takeIf {
+                it.trimStart().startsWith("ColorOS", ignoreCase = true)
+            }?.let(::colorOsMajorVersion)
     }
+
+    val isColorOs15: Boolean get() = romVersion == 15
+    val isColorOs16: Boolean get() = romVersion?.let { it == 16 } ?: (Build.VERSION.SDK_INT == 36)
 
     private fun readSystemProperty(key: String): String? = runCatching {
         val cls = Class.forName("android.os.SystemProperties")
@@ -62,6 +58,11 @@ internal object ColorOsCompat {
         return false
     }
 }
+
+private val colorOsVersionPattern = Regex("^(?:ColorOS\\s*)?V?(\\d{1,2})(?=$|[.\\s_+-])", RegexOption.IGNORE_CASE)
+
+internal fun colorOsMajorVersion(version: String): Int? =
+    colorOsVersionPattern.find(version.trim())?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it >= 5 }
 
 internal class ColorOs16DebugGesture {
     private var taps = 0
