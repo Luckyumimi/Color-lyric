@@ -299,12 +299,13 @@ internal class CapsuleRuntime(
 
     private fun updateRealtimeMediaWave() {
         val binding = labels
-        val controller = session?.controller
-        val showWave = settings.enabled && settings.showWaveform && !mediaOwnerBlocked && closingMedia == null
+        val watch = session
+        val managed = watch != null && settings.enabled && !mediaOwnerBlocked && closingMedia == null
+        val showWave = managed && settings.showWaveform
         val active = showWave && settings.realtimeMediaWave
         val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
             !binding.hasNativeTakeover && !binding.nativeWhilePaused
-        binding?.setWaveformState(showWave, session?.isPlaying == true, session?.isPaused == true, visible)
+        binding?.setWaveformState(showWave, watch?.isPlaying == true, managed && watch?.isPaused == true, visible)
         if (!active) {
             realtimeMediaWave?.update(null, false, false, false)
             return
@@ -318,7 +319,7 @@ internal class CapsuleRuntime(
             val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
                 labels?.updateRealtimeWave(levels)
             }, diagnostics).also { realtimeMediaWave = it }
-            wave.update(controller?.packageName, active, session?.isPlaying == true, visible)
+            wave.update(watch?.controller?.packageName, active, watch?.isPlaying == true, visible)
         } catch (failure: Throwable) {
             if (!isExpectedFailure(failure)) throw failure
             report("Realtime media waveform", failure)
@@ -922,7 +923,7 @@ internal class CapsuleRuntime(
         if (capsule !== instance || session?.token != candidate.token || !contract.hasOwner(capsule, candidate.key)) return
         val appReturning = keepNativeDuringAppReturn(binding)
         if (binding.nativeWhilePaused && !binding.hasNativeReturn) {
-            binding.drawPausedRealtimeWave(canvas)
+            binding.drawPausedWaveform(canvas)
             return
         }
         val animatedWidth = contract.animatedDrawingWidth(capsule)
@@ -935,7 +936,7 @@ internal class CapsuleRuntime(
         }
         val result = binding.draw(canvas, animatedWidth, appReturning)
         if (appReturning) trace("native/app-return/draw", result)
-        binding.drawPausedRealtimeWave(canvas)
+        binding.drawPausedWaveform(canvas)
         currentMediaCardScene(binding)?.takeIf { result == "LYRICS_DRAWN" }?.let {
             val visibleWidth = minOf(binding.viewportWidth, animatedWidth ?: capsule.width)
             if (it.peakDrawnWidth == 0) {

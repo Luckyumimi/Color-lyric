@@ -79,7 +79,9 @@ internal class CapsuleLabels(
     private val redrawContent = Runnable { if (capsule.isShown) capsule.invalidate() }
     private var displaySettings: CapsuleSettings? = null
     private var realtimeWaveLevels: FloatArray? = null
-    private var realtimeWavePaused = false
+    private enum class PausedWaveform { NONE, HIDDEN, FLAT }
+
+    private var pausedWaveform = PausedWaveform.NONE
     private var waveformOwned = false
     private var waveformPlaying = false
     private var waveformLoopPosted = false
@@ -89,7 +91,7 @@ internal class CapsuleLabels(
     private val waveformLoop = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             waveformLoopPosted = false
-            if (!waveformOwned || !waveformPlaying || realtimeWavePaused || realtimeWaveLevels != null) return
+            if (!waveformOwned || !waveformPlaying || realtimeWaveLevels != null) return
             capsule.postInvalidateOnAnimation()
             waveformLoopPosted = true
             Choreographer.getInstance().postFrameCallback(this)
@@ -505,7 +507,7 @@ internal class CapsuleLabels(
                     }
                 }
             }
-            if (waveformOwned) drawRealtimeWave(canvas, if (realtimeWavePaused) null else realtimeWaveLevels)
+            if (waveformOwned && pausedWaveform == PausedWaveform.NONE) drawRealtimeWave(canvas, realtimeWaveLevels)
             val line = displayLine ?: return "ARTWORK_ONLY"
             val settings = displaySettings ?: return "ARTWORK_ONLY"
             val lens = if (settings.trueFullScreen) null else {
@@ -604,11 +606,16 @@ internal class CapsuleLabels(
 
     /** Module-owned waveform: the OEM waveform stays hidden while labels own the capsule. */
     fun setWaveformState(owned: Boolean, playing: Boolean, paused: Boolean, visible: Boolean) {
+        val nextPausedWaveform = when {
+            !paused -> PausedWaveform.NONE
+            owned -> PausedWaveform.FLAT
+            else -> PausedWaveform.HIDDEN
+        }
         val animate = owned && playing && !paused && visible
-        val changed = waveformOwned != owned || realtimeWavePaused != paused || waveformPlaying != animate
+        val changed = waveformOwned != owned || pausedWaveform != nextPausedWaveform || waveformPlaying != animate
         if (!changed) return
         waveformOwned = owned
-        realtimeWavePaused = paused
+        pausedWaveform = nextPausedWaveform
         waveformPlaying = animate
         if (!owned) waveformPhaseStart = 0L
         else if (animate && waveformPhaseStart == 0L) waveformPhaseStart = SystemClock.elapsedRealtime()
@@ -618,7 +625,7 @@ internal class CapsuleLabels(
     }
 
     private fun updateWaveLoop() {
-        val animate = waveformOwned && waveformPlaying && !realtimeWavePaused && realtimeWaveLevels == null
+        val animate = waveformOwned && waveformPlaying && realtimeWaveLevels == null
         if (animate) {
             if (!waveformLoopPosted) {
                 waveformLoopPosted = true
@@ -630,8 +637,8 @@ internal class CapsuleLabels(
         }
     }
 
-    fun drawPausedRealtimeWave(canvas: Canvas) {
-        if (realtimeWavePaused) drawRealtimeWave(canvas, null)
+    fun drawPausedWaveform(canvas: Canvas) {
+        if (pausedWaveform == PausedWaveform.FLAT) drawRealtimeWave(canvas, null)
     }
 
     private fun idleWaveHeight(index: Int): Float {
@@ -673,7 +680,7 @@ internal class CapsuleLabels(
             val centerX = waveformBounds.centerX() + (WAVE_BAR_X[index] - WAVE_HALF_UNITS) * scale
             val units = when {
                 levels != null -> WAVE_MIN_UNITS + (WAVE_MAX_UNITS - WAVE_MIN_UNITS) * levels[index].coerceIn(0f, 1f)
-                waveformOwned && waveformPlaying && !realtimeWavePaused -> idleWaveHeight(index)
+                waveformOwned && waveformPlaying -> idleWaveHeight(index)
                 else -> WAVE_MIN_UNITS
             }
             val height = maxOf(barWidth, units * scale)
@@ -781,7 +788,7 @@ internal class CapsuleLabels(
     fun enforceNativeVisibility() {
         val settings = displaySettings
         if (settings == null) {
-            waveformVisibility.apply(realtimeWavePaused)
+            waveformVisibility.apply(pausedWaveform != PausedWaveform.NONE)
             return
         }
         fun updateSlot(slot: NativeSlotVisibility?, hide: Boolean) {
@@ -793,7 +800,9 @@ internal class CapsuleLabels(
             }
         }
         updateSlot(coverVisibility, !settings.showCover)
-        updateSlot(waveformVisibility, true)
+        // Paused bars (or an intentionally empty slot) persist through the native return animation.
+        if (pausedWaveform != PausedWaveform.NONE) waveformVisibility.apply(true)
+        else updateSlot(waveformVisibility, true)
         val hideStock = replaceNativeText && displayLine != null
         updateSlot(titleStockVisibility, hideStock)
         updateSlot(translationStockVisibility, hideStock)
@@ -840,12 +849,12 @@ internal class CapsuleLabels(
         replaceNativeText = isCos16
         hdrWindow.setRequestedRatio(1f)
         suspendViewport()
-        if (!preservePausedWave) realtimeWavePaused = false
+        if (!preservePausedWave) pausedWaveform = PausedWaveform.NONE
         waveformOwned = false
         waveformPlaying = false
         waveformPhaseStart = 0L
         updateWaveLoop()
-        waveformVisibility.apply(realtimeWavePaused)
+        waveformVisibility.apply(pausedWaveform != PausedWaveform.NONE)
         realtimeWaveLevels = null
         val previousSettings = displaySettings ?: return
         displaySettings = null
