@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +24,7 @@ import shop.terramoor.github.io.settings.CapsuleTuning
 import shop.terramoor.github.io.settings.LineMotion
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** Draws lyrics over the OEM capsule surface and leaves the OEM controls in their own views. */
@@ -78,7 +80,21 @@ internal class CapsuleLabels(
     private var displaySettings: CapsuleSettings? = null
     private var realtimeWaveLevels: FloatArray? = null
     private var realtimeWavePaused = false
+    private var waveformOwned = false
+    private var waveformPlaying = false
+    private var waveformLoopPosted = false
+    private var waveformPhaseStart = 0L
     private var requestedLyricHdrRatio = 1f
+
+    private val waveformLoop = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            waveformLoopPosted = false
+            if (!waveformOwned || !waveformPlaying || realtimeWavePaused || realtimeWaveLevels != null) return
+            capsule.postInvalidateOnAnimation()
+            waveformLoopPosted = true
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
     private var requestedProgressHdrRatio = 1f
     private var sizedParams: ViewGroup.LayoutParams? = null
     private var nativeWidth = 0
@@ -489,7 +505,7 @@ internal class CapsuleLabels(
                     }
                 }
             }
-            if (!realtimeWavePaused) realtimeWaveLevels?.let { drawRealtimeWave(canvas, it) }
+            if (waveformOwned) drawRealtimeWave(canvas, if (realtimeWavePaused) null else realtimeWaveLevels)
             val line = displayLine ?: return "ARTWORK_ONLY"
             val settings = displaySettings ?: return "ARTWORK_ONLY"
             val lens = if (settings.trueFullScreen) null else {
@@ -582,18 +598,53 @@ internal class CapsuleLabels(
         val settings = displaySettings
         realtimeWaveLevels = levels?.takeIf { settings?.realtimeMediaWave == true && settings.showWaveform && it.size == 6 }
         enforceNativeVisibility()
+        updateWaveLoop()
         capsule.postInvalidateOnAnimation()
     }
 
-    fun setRealtimeWavePaused(paused: Boolean) {
-        if (realtimeWavePaused == paused) return
+    /** Module-owned waveform: the OEM waveform stays hidden while labels own the capsule. */
+    fun setWaveformState(owned: Boolean, playing: Boolean, paused: Boolean, visible: Boolean) {
+        val animate = owned && playing && !paused && visible
+        val changed = waveformOwned != owned || realtimeWavePaused != paused || waveformPlaying != animate
+        if (!changed) return
+        waveformOwned = owned
         realtimeWavePaused = paused
+        waveformPlaying = animate
+        if (!owned) waveformPhaseStart = 0L
+        else if (animate && waveformPhaseStart == 0L) waveformPhaseStart = SystemClock.elapsedRealtime()
         enforceNativeVisibility()
+        updateWaveLoop()
         capsule.postInvalidateOnAnimation()
+    }
+
+    private fun updateWaveLoop() {
+        val animate = waveformOwned && waveformPlaying && !realtimeWavePaused && realtimeWaveLevels == null
+        if (animate) {
+            if (!waveformLoopPosted) {
+                waveformLoopPosted = true
+                Choreographer.getInstance().postFrameCallback(waveformLoop)
+            }
+        } else if (waveformLoopPosted) {
+            Choreographer.getInstance().removeFrameCallback(waveformLoop)
+            waveformLoopPosted = false
+        }
     }
 
     fun drawPausedRealtimeWave(canvas: Canvas) {
         if (realtimeWavePaused) drawRealtimeWave(canvas, null)
+    }
+
+    private fun idleWaveHeight(index: Int): Float {
+        val start = waveformPhaseStart
+        if (start == 0L) return WAVE_MIN_UNITS
+        val elapsed = SystemClock.elapsedRealtime() - start
+        val framePosition = (elapsed / 1000f * WAVE_FPS) % WAVE_FRAME_COUNT
+        val frame = floor(framePosition).toInt()
+        val next = (frame + 1) % WAVE_FRAME_COUNT
+        val fraction = framePosition - frame
+        val a = WAVE_IDLE_HEIGHTS[frame * BAR_COUNT + index] / 10f
+        val b = WAVE_IDLE_HEIGHTS[next * BAR_COUNT + index] / 10f
+        return a + (b - a) * fraction
     }
 
     private fun drawRealtimeWave(canvas: Canvas, levels: FloatArray?) {
@@ -609,24 +660,27 @@ internal class CapsuleLabels(
             child = parent
         }
         if (waveformBounds.isEmpty || waveformBounds.right <= waveformBounds.left) return
-        val density = capsule.resources.displayMetrics.density
-        val barWidth = BAR_WIDTH_DP * density
-        val gap = BAR_GAP_DP * density
-        val total = BAR_COUNT * barWidth + (BAR_COUNT - 1) * gap
-        val first = waveformBounds.centerX() - total / 2f + barWidth / 2f
-        val minimumHeight = barWidth
-        val maximumHeight = minOf(waveformBounds.height() * 0.72f, MAX_BAR_HEIGHT_DP * density)
+        val size = minOf(waveformBounds.width(), waveformBounds.height())
+        if (size <= 0f) return
+        val scale = size / WAVE_UNITS
+        val barWidth = WAVE_BAR_WIDTH * scale
         val image = wave as? android.widget.ImageView
         waveformPaint.color = image?.imageTintList?.getColorForState(image.drawableState, Color.WHITE) ?: Color.WHITE
-        waveformPaint.alpha = image?.drawable?.alpha ?: 255
+        val drawableAlpha = (image?.drawable?.alpha ?: 255).coerceIn(0, 255)
+        waveformPaint.alpha = (drawableAlpha * WAVE_FILL_ALPHA / 255f).roundToInt().coerceIn(0, 255)
+        val centerY = waveformBounds.centerY() + (WAVE_CENTER_Y - WAVE_HALF_UNITS) * scale
         for (index in 0 until BAR_COUNT) {
-            val level = levels?.get(index)?.coerceIn(0f, 1f) ?: 0f
-            val height = minimumHeight + (maximumHeight - minimumHeight).coerceAtLeast(0f) * level
-            val centerX = first + index * (barWidth + gap)
-            val top = waveformBounds.centerY() - height / 2f
+            val centerX = waveformBounds.centerX() + (WAVE_BAR_X[index] - WAVE_HALF_UNITS) * scale
+            val units = when {
+                levels != null -> WAVE_MIN_UNITS + (WAVE_MAX_UNITS - WAVE_MIN_UNITS) * levels[index].coerceIn(0f, 1f)
+                waveformOwned && waveformPlaying && !realtimeWavePaused -> idleWaveHeight(index)
+                else -> WAVE_MIN_UNITS
+            }
+            val height = maxOf(barWidth, units * scale)
+            val left = centerX - barWidth / 2f
+            val top = centerY - height / 2f
             val radius = minOf(barWidth, height) / 2f
-            canvas.drawRoundRect(centerX - barWidth / 2f, top, centerX + barWidth / 2f,
-                top + height, radius, radius, waveformPaint)
+            canvas.drawRoundRect(left, top, left + barWidth, top + height, radius, radius, waveformPaint)
         }
     }
 
@@ -739,11 +793,7 @@ internal class CapsuleLabels(
             }
         }
         updateSlot(coverVisibility, !settings.showCover)
-        if (realtimeWavePaused) {
-            waveformVisibility.apply(true)
-        } else {
-            updateSlot(waveformVisibility, !settings.showWaveform || realtimeWaveLevels != null)
-        }
+        updateSlot(waveformVisibility, true)
         val hideStock = replaceNativeText && displayLine != null
         updateSlot(titleStockVisibility, hideStock)
         updateSlot(translationStockVisibility, hideStock)
@@ -791,6 +841,10 @@ internal class CapsuleLabels(
         hdrWindow.setRequestedRatio(1f)
         suspendViewport()
         if (!preservePausedWave) realtimeWavePaused = false
+        waveformOwned = false
+        waveformPlaying = false
+        waveformPhaseStart = 0L
+        updateWaveLoop()
         waveformVisibility.apply(realtimeWavePaused)
         realtimeWaveLevels = null
         val previousSettings = displaySettings ?: return
@@ -831,8 +885,40 @@ internal class CapsuleLabels(
         const val NATIVE_TAKEOVER_MS = 280L
         const val NATIVE_TAKEOVER_WAIT_MS = 450L
         const val BAR_COUNT = 6
-        const val BAR_WIDTH_DP = 1.8f
-        const val BAR_GAP_DP = 1.2f
-        const val MAX_BAR_HEIGHT_DP = 12f
+        // Geometry of the OEM 72x72 audio-animation drawable.
+        const val WAVE_UNITS = 72f
+        const val WAVE_HALF_UNITS = 36f
+        const val WAVE_CENTER_Y = 35.806f
+        const val WAVE_BAR_WIDTH = 6f
+        const val WAVE_MIN_UNITS = 6f
+        const val WAVE_MAX_UNITS = 43f
+        const val WAVE_FILL_ALPHA = 204
+        const val WAVE_FPS = 30f
+        const val WAVE_FRAME_COUNT = 61
+        val WAVE_BAR_X = floatArrayOf(9.831f, 20.008f, 30.435f, 40.737f, 51.633f, 62.018f)
+        val WAVE_IDLE_HEIGHTS = intArrayOf(
+            240, 406, 140, 180, 220, 130, 232, 401, 151, 175, 218, 135, 211, 386, 181, 162, 214, 150,
+            184, 363, 223, 146, 208, 169, 158, 335, 272, 131, 199, 191, 138, 302, 323, 121, 190, 212,
+            130, 268, 369, 125, 180, 229, 137, 233, 406, 155, 169, 239, 154, 200, 427, 204, 159, 239,
+            179, 170, 428, 264, 150, 235, 207, 145, 410, 325, 142, 227, 237, 126, 379, 379, 135, 216,
+            266, 117, 338, 417, 131, 204, 289, 119, 293, 430, 130, 190, 305, 134, 247, 424, 154, 177,
+            310, 159, 205, 408, 205, 163, 305, 190, 170, 386, 272, 151, 295, 224, 147, 358, 340, 141,
+            279, 256, 140, 327, 396, 134, 260, 283, 149, 293, 427, 130, 239, 301, 169, 260, 428, 134,
+            216, 306, 197, 228, 416, 156, 194, 302, 229, 199, 395, 191, 173, 293, 263, 175, 369, 234,
+            155, 280, 294, 159, 338, 280, 141, 264, 319, 150, 304, 325, 132, 246, 336, 154, 269, 363,
+            130, 226, 339, 172, 235, 390, 139, 206, 324, 199, 204, 400, 155, 187, 292, 231, 177, 393,
+            175, 169, 251, 265, 156, 374, 195, 152, 208, 295, 143, 346, 211, 139, 171, 318, 141, 312,
+            220, 130, 146, 330, 154, 274, 216, 126, 140, 328, 180, 236, 203, 128, 147, 320, 213, 201,
+            184, 138, 160, 307, 249, 171, 164, 151, 175, 289, 283, 150, 145, 166, 188, 269, 308, 140,
+            133, 180, 198, 246, 320, 145, 130, 191, 200, 223, 318, 164, 138, 196, 195, 200, 312, 192,
+            152, 190, 187, 178, 301, 225, 172, 172, 177, 158, 287, 258, 197, 148, 166, 141, 270, 288,
+            225, 125, 157, 129, 252, 310, 256, 109, 151, 121, 232, 320, 287, 107, 151, 121, 212, 318,
+            318, 113, 164, 131, 193, 312, 346, 126, 186, 148, 174, 304, 372, 143, 213, 168, 157, 292,
+            394, 163, 240, 188, 142, 279, 410, 186, 263, 203, 131, 265, 419, 211, 278, 210, 123, 249,
+            418, 237, 279, 209, 120, 233, 404, 265, 268, 206, 125, 216, 381, 293, 250, 202, 136, 199,
+            353, 321, 228, 198, 152, 181, 321, 348, 203, 193, 171, 165, 289, 374, 178, 187, 190, 149,
+            258, 395, 154, 183, 209, 136,
+        )
     }
 }
+

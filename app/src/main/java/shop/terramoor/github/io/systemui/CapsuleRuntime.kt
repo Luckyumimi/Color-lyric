@@ -111,6 +111,18 @@ internal class CapsuleRuntime(
     private val connect = Runnable { protect("Preferences reconnect", ::loadPreferences) }
     private val retryMedia = Runnable { protect("Media handoff") { readMedia(); postRefresh() } }
     private val noLyricsCheck = Runnable { protect("No lyrics restore") { render() } }
+    private var pauseRestorePending = false
+    private val restorePausedNative = Runnable {
+        pauseRestorePending = false
+        protect("Paused capsule restore") {
+            val binding = labels ?: return@protect
+            val watch = session ?: return@protect
+            if (settings.enabled && settings.pauseBehavior == PauseBehavior.RESTORE_NATIVE &&
+                watch.isPaused && !binding.nativeWhilePaused) {
+                restoreNativeCapsule(binding, "Using native media capsule while paused")
+            }
+        }
+    }
     private val finishDisabledObservation = Runnable {
         if (!settings.enabled) protect("Disable lyrics") { stopObservation() }
     }
@@ -288,8 +300,11 @@ internal class CapsuleRuntime(
     private fun updateRealtimeMediaWave() {
         val binding = labels
         val controller = session?.controller
-        val active = settings.enabled && settings.showWaveform && settings.realtimeMediaWave && !mediaOwnerBlocked
-        binding?.setRealtimeWavePaused(active && session?.isPaused == true)
+        val showWave = settings.enabled && settings.showWaveform && !mediaOwnerBlocked && closingMedia == null
+        val active = showWave && settings.realtimeMediaWave
+        val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
+            !binding.hasNativeTakeover && !binding.nativeWhilePaused
+        binding?.setWaveformState(showWave, session?.isPlaying == true, session?.isPaused == true, visible)
         if (!active) {
             realtimeMediaWave?.update(null, false, false, false)
             return
@@ -299,8 +314,6 @@ internal class CapsuleRuntime(
             realtimeMediaWave?.update(null, false, false, false)
             return
         }
-        val visible = closingMedia == null && binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
-            !binding.hasNativeTakeover && !binding.nativeWhilePaused
         try {
             val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
                 labels?.updateRealtimeWave(levels)
@@ -518,6 +531,7 @@ internal class CapsuleRuntime(
 
     fun hostDetached(instance: Any) = onMain("Capsule detach") {
         if (hostView === host.view(instance)) {
+            realtimeMediaWave?.update(null, false, false, false)
             stopObservation(releaseMedia = false)
             hostView = null
             trace("host", "DETACHED")
@@ -1361,8 +1375,17 @@ internal class CapsuleRuntime(
         renderedShown = shown
         updateRealtimeMediaWave()
         if (watch.isPaused && settings.pauseBehavior == PauseBehavior.RESTORE_NATIVE) {
-            restoreNativeCapsule(binding, "Using native media capsule while paused")
+            // A track gap briefly reports PAUSED before the next track starts. Wait a moment
+            // before handing the capsule back to the system so the gap does not resize it.
+            if (!binding.nativeWhilePaused && !pauseRestorePending) {
+                pauseRestorePending = true
+                main.postDelayed(restorePausedNative, PAUSE_RESTORE_DELAY_MS)
+            }
             return
+        }
+        if (pauseRestorePending) {
+            pauseRestorePending = false
+            main.removeCallbacks(restorePausedNative)
         }
         val tintEnabled = settings.lyricTintEnabled
         val artwork = watch.artworkSource(candidate.artwork, binding.target.artwork)
@@ -1562,6 +1585,10 @@ internal class CapsuleRuntime(
     private fun clearLabels() {
         closingMedia = null
         main.removeCallbacks(closeMediaTimeout)
+        if (pauseRestorePending) {
+            pauseRestorePending = false
+            main.removeCallbacks(restorePausedNative)
+        }
         borderShadow?.detach()
         borderShadow = null
         interludeHandoffPendingUntil = null
@@ -1579,7 +1606,14 @@ internal class CapsuleRuntime(
         val binding = labels
         labels = null
         boundsAnimationBinding = null
-        if (realtimeMediaWave != null) updateRealtimeMediaWave()
+        // Hiding the capsule only pauses frame delivery; the capture stays attached to the
+        // playing session until the session ends or the player, settings or playback change.
+        realtimeMediaWave?.update(
+            packageName = session?.controller?.packageName,
+            enabled = settings.enabled && settings.showWaveform && settings.realtimeMediaWave,
+            playing = session?.isPlaying == true,
+            visible = false,
+        )
         if (binding != null) {
             binding.close()
             diagnostics.note("Native capsule content restored and labels released")
@@ -1591,9 +1625,13 @@ internal class CapsuleRuntime(
         interludeHandoffPendingUntil = null
         setLyricTick(null)
         main.removeCallbacks(noLyricsCheck)
+        if (pauseRestorePending) {
+            pauseRestorePending = false
+            main.removeCallbacks(restorePausedNative)
+        }
         val current = session
         session = null
-        labels?.setRealtimeWavePaused(false)
+        labels?.setWaveformState(false, false, false, false)
         realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
         current?.cancelMetadataExpiry()
         updatePauseOwner()
@@ -2023,6 +2061,7 @@ internal class CapsuleRuntime(
 
     private companion object {
         const val MEDIA_HANDOFF_MS = 300L
+        const val PAUSE_RESTORE_DELAY_MS = 500L
         const val MEDIA_CLOSE_LAYOUT_TIMEOUT_MS = 750L
         const val METADATA_GRACE_MS = 750L
         /** How long a new track may wait for timed lyrics before the capsule goes back to the system. */
