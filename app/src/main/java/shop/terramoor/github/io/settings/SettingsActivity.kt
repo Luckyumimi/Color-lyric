@@ -280,7 +280,7 @@ class SettingsActivity : ComponentActivity() {
         val installed = isAstraFlowInstalled()
         astraFlowInstalled = installed
         when (installed) {
-            true -> Unit
+            true -> notify(R.string.troubleshoot_astraflow_installed)
             false -> notify(R.string.troubleshoot_no_issue)
             null -> notify(R.string.troubleshoot_app_list_unavailable)
         }

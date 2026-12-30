@@ -298,7 +298,7 @@
     <string name="tune_texture_saturation" tools:ignore="MissingTranslation">Texture saturation</string>
     <string name="tune_texture_blur" tools:ignore="MissingTranslation">Texture blur</string>
     <string name="troubleshoot">Troubleshoot</string>
-    <string name="troubleshoot_astraflow_installed">AstraFlow is installed. Disable the AstraFlow module in LSPosed, then try again.</string>
+    <string name="troubleshoot_astraflow_installed">AstraFlow detected. Long-press “I understand” on the conflict screen to continue.</string>
     <string name="troubleshoot_send_log">AstraFlow was not found. Export a diagnostic log and send it to QQ group %1$s for help.</string>
     <string name="troubleshoot_no_issue" tools:ignore="MissingTranslation">No issues found. Join the QQ group for help if needed.</string>
     <string name="troubleshoot_app_list_unavailable" tools:ignore="MissingTranslation">Could not check installed apps. Allow app list access in system settings and try again.</string>
