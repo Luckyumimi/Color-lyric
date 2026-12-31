@@ -9,6 +9,7 @@ import android.os.Binder
 import android.os.Handler
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 
 /** The media-session owner announces its live mode to the capsule, including after either process starts. */
 internal object CapsuleLyricModeSync {
@@ -16,28 +17,37 @@ internal object CapsuleLyricModeSync {
     private const val UPDATE = "shop.terramoor.github.io.action.CAPSULE_LYRIC_MODE"
     private const val SYSTEM_UI = "com.android.systemui"
     private const val ONLY_SUPER_LYRIC = "super_lyric_only"
+    private const val SEARCHED_PACKAGES = "searched_packages"
     private const val SENT_AT = "sent_at"
 
-    fun registerSystem(context: Context, currentMode: () -> Boolean) = withSystemIdentity {
-        registerSystemReceiver(context, currentMode)
+    /**
+     * [searchedPackages] are the players the built-in online search looks up. Null when unknown (an older
+     * sender) or when lyrics can also come from another source, which makes the list meaningless.
+     */
+    data class State(val superLyricOnly: Boolean, val searchedPackages: Set<String>?)
+
+    fun registerSystem(context: Context, current: () -> State) = withSystemIdentity {
+        registerSystemReceiver(context, current)
     }
 
-    private fun registerSystemReceiver(context: Context, currentMode: () -> Boolean): BroadcastReceiver {
+    private fun registerSystemReceiver(context: Context, current: () -> State): BroadcastReceiver {
         val systemUiUid = context.packageManager.getPackageUid(SYSTEM_UI, 0)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == REQUEST && sentFromUid == systemUiUid && sentFromPackage == SYSTEM_UI) {
-                    publish(context, currentMode())
+                    // Runs in system_server: an escaping exception would soft-reboot the phone.
+                    runCatching { publish(context, current) }
+                        .onFailure { Log.w("ColorLyricRelay", "Could not publish capsule lyric mode", it) }
                 }
             }
         }
         context.registerReceiver(receiver, IntentFilter(REQUEST), "android.permission.STATUS_BAR_SERVICE", null,
             Context.RECEIVER_EXPORTED)
-        publish(context, currentMode())
+        publish(context, current)
         return receiver
     }
 
-    fun registerSystemUi(context: Context, handler: Handler, apply: (Boolean) -> Unit) {
+    fun registerSystemUi(context: Context, handler: Handler, apply: (State) -> Unit) {
         val receiver = object : BroadcastReceiver() {
             private var lastUpdate = 0L
 
@@ -46,7 +56,8 @@ internal object CapsuleLyricModeSync {
                 val sentAt = intent.getLongExtra(SENT_AT, 0L)
                 if (sentAt <= lastUpdate || !intent.hasExtra(ONLY_SUPER_LYRIC)) return
                 lastUpdate = sentAt
-                apply(intent.getBooleanExtra(ONLY_SUPER_LYRIC, false))
+                apply(State(intent.getBooleanExtra(ONLY_SUPER_LYRIC, false),
+                    intent.getStringArrayExtra(SEARCHED_PACKAGES)?.toSet()))
             }
         }
         context.registerReceiver(receiver, IntentFilter(UPDATE), "android.permission.MANAGE_USERS", handler,
@@ -59,10 +70,15 @@ internal object CapsuleLyricModeSync {
         }
     }
 
-    fun publish(context: Context, superLyricOnly: Boolean) = withSystemIdentity {
-        send(context, Intent(UPDATE).setPackage(SYSTEM_UI)
-            .putExtra(ONLY_SUPER_LYRIC, superLyricOnly)
-            .putExtra(SENT_AT, SystemClock.elapsedRealtimeNanos()))
+    fun publish(context: Context, current: () -> State) = withSystemIdentity {
+        // Stamp before reading, so a publish that read older state never outranks a newer one.
+        val sentAt = SystemClock.elapsedRealtimeNanos()
+        val state = current()
+        val intent = Intent(UPDATE).setPackage(SYSTEM_UI)
+            .putExtra(ONLY_SUPER_LYRIC, state.superLyricOnly)
+            .putExtra(SENT_AT, sentAt)
+        state.searchedPackages?.let { intent.putExtra(SEARCHED_PACKAGES, it.toTypedArray()) }
+        send(context, intent)
     }
 
     private inline fun <T> withSystemIdentity(action: () -> T): T {
