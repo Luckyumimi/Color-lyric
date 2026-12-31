@@ -8,6 +8,14 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 未检索的播放器直接使用原生胶囊（2026-12-31）
+
+- 「无同步歌词时」为「恢复默认」且歌词来源为内置在线检索时，不在「播放器」列表中的应用没有可用歌词就直接保持系统原生胶囊，不再先显示 4 秒歌名胶囊；元数据自带歌词或歌词稍后到达时照常显示歌词胶囊。
+- 列表内的播放器仍最多等待 4 秒。播放中把应用加入或移出列表立即生效；刚加入的播放器重新获得等待时间。
+- SuperLyric、LyricInfo、Lyricon 来源，以及尚未收到列表（含旧版本系统侧）时，仍按原规则等待。
+- 已在 ColorOS 17 真机验证：列表外的 YouTube 直接保持原生胶囊（含胶囊显示时切换视频）；列表内的 Spotify 有歌词时照常显示歌词胶囊，无歌词时显示歌名 4 秒后恢复原生；从 YouTube 切回 Spotify 时歌词胶囊恢复。播放中修改播放器列表和其他歌词来源未做真机验证。
+- 代码：`app/src/main/java/shop/terramoor/github/io/systemui/NoLyricsWait.kt:10`、`CapsuleRuntime.kt:1121`、`:1425`，`app/src/main/java/shop/terramoor/github/io/lyrics/CapsuleLyricModeSync.kt:27`，`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalModuleEntry.kt:742`。
+
 ## 暂停恢复原生延迟防抖（2026-12-27）
 
 - 「暂停音乐后行为」为「恢复默认」时，暂停后等待 500ms 才把流体云交回系统原生样式；等待期间恢复播放或换歌会取消交回，避免一曲结束到下一曲开始的短暂暂停间隙触发宽度变化和原生排版闪现。
