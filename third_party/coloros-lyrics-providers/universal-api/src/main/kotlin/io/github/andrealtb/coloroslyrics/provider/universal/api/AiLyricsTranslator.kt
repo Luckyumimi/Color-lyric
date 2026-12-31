@@ -122,11 +122,14 @@ internal object AiLyricsTranslator {
             tag.isBlank() && (external || language.startsWith("zh", ignoreCase = true))
     }
 
-    fun lines(lrc: String): List<Line> = lrc.lineSequence().mapNotNull { line ->
+    private fun timedLines(lrc: String): Sequence<Line> = lrc.lineSequence().mapNotNull { line ->
         val match = timedLine.matchEntire(line.trim()) ?: return@mapNotNull null
         val text = match.groupValues[2].trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
         Line(match.groupValues[1], text)
-    }.take(301).toList().takeIf { it.size <= 300 && it.sumOf { line -> line.text.length } <= 16_000 }.orEmpty()
+    }
+
+    fun lines(lrc: String): List<Line> = timedLines(lrc).take(301).toList()
+        .takeIf { it.size <= 300 && it.sumOf { line -> line.text.length } <= 16_000 }.orEmpty()
 
     fun hasUsableTimeline(lines: List<Line>): Boolean {
         if (lines.size < 2) return false
@@ -140,13 +143,24 @@ internal object AiLyricsTranslator {
         return distinctTimes.size > 1
     }
 
-    fun cacheKey(config: AiLyricsConfig, language: String, lines: List<Line>): String {
-        val fields = JSONArray(listOf("line-timed-v2", config.endpoint().toString(), config.model, language,
-            config.systemPrompt,
-            JSONArray(lines.map { JSONArray(listOf(it.timestamps, it.text)) })))
+    fun cacheKey(config: AiLyricsConfig, language: String, lines: List<Line>): String =
+        cacheDigest(config, language, "line-text-v3", JSONArray(lines.map(Line::text)))
+
+    fun legacyCacheKey(config: AiLyricsConfig, language: String, lines: List<Line>): String =
+        cacheDigest(config, language, "line-timed-v2",
+            JSONArray(lines.map { JSONArray(listOf(it.timestamps, it.text)) }))
+
+    private fun cacheDigest(config: AiLyricsConfig, language: String, version: String, content: JSONArray): String {
+        val fields = JSONArray(listOf(version, config.endpoint().toString(), config.model, language, config.systemPrompt, content))
         if (config.thinking != AiThinking.OFF) fields.put(config.thinking.id)
         val material = fields.toString()
         return MessageDigest.getInstance("SHA-256").digest(material.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    fun retimeCachedTranslation(lines: List<Line>, cachedLrc: String): String? {
+        val cached = timedLines(cachedLrc).take(lines.size + 1).toList()
+        if (cached.size != lines.size || cached.any { it.text.startsWith('[') }) return null
+        return lines.zip(cached) { line, translation -> line.timestamps + translation.text }.joinToString("\n")
     }
 
     fun requestBody(config: AiLyricsConfig, language: String, lines: List<Line>): JSONObject {

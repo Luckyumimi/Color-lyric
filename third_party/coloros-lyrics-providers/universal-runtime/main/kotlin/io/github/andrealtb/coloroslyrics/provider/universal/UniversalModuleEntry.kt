@@ -33,6 +33,8 @@ import io.github.andrealtb.coloroslyrics.provider.universal.session.TrackDescrip
 import io.github.andrealtb.coloroslyrics.provider.universal.session.TrackIdentityResolver
 import io.github.andrealtb.coloroslyrics.provider.universal.session.UniversalMonitorSnapshot
 import io.github.andrealtb.coloroslyrics.provider.universal.cache.AiLyricCache
+import io.github.andrealtb.coloroslyrics.provider.universal.cache.CachedAiTranslation
+import io.github.andrealtb.coloroslyrics.provider.universal.cache.LyricCacheDatabase
 import io.github.andrealtb.coloroslyrics.provider.universal.cache.UniversalLyricCache
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
@@ -227,8 +229,8 @@ class UniversalModuleEntry : XposedModule() {
     private val aiFailureLock = Any()
     private val aiUsageLock = Any()
     private val aiTaskLocks = Array(64) { Any() }
-    // Session-only completion state prevents repeated calls for the same active song.
-    private val aiSkippedTracks = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // Avoid enqueuing a disk lookup every time an active song repeats a cached skip.
+    private val aiSkippedTracks = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
     private var aiFailureConfig: AiLyricsConfig? = null
     @Volatile
     private var autoTranslateEnabled: Boolean = loadAutoTranslateEnabled()
@@ -1646,6 +1648,7 @@ class UniversalModuleEntry : XposedModule() {
                 }
                 "clear" -> if (ai) {
                     AiLyricCache.clear()
+                    aiSkippedTracks.clear()
                     true
                 } else trackPayloads.withLock {
                     clearCache()
@@ -2813,12 +2816,13 @@ class UniversalModuleEntry : XposedModule() {
         val lines = AiLyricsTranslator.lines(UniversalLyricPayloadPolicy.stripWordTiming(lyric))
         if (!AiLyricsTranslator.hasUsableTimeline(lines)) return false
         val key = AiLyricsTranslator.cacheKey(config, language, lines)
+        val skippedEntry = cacheGeneration to key
         if (!manualRetry) {
             val liveTracks = repository.snapshot().sessions.map {
                 "${it.descriptor.ownerPackage}|${it.descriptor.trackGeneration}"
             }.toSet()
             aiSkippedTracks.keys.removeIf { it !in liveTracks }
-            if (aiSkippedTracks[trackKey] == key) return false
+            if (aiSkippedTracks[trackKey] == skippedEntry) return false
         }
         val title = json.optString("songName").ifBlank { originalDescriptor?.title.orEmpty() }
         val artist = json.optString("artist").ifBlank { originalDescriptor?.artist.orEmpty() }
@@ -2850,7 +2854,7 @@ class UniversalModuleEntry : XposedModule() {
                     .onFailure { log(Log.WARN, "Color lyric", "Could not persist translation history", it) }
             }
             try {
-                if (!manualRetry && aiSkippedTracks[trackKey] == key) return@submit
+                if (!manualRetry && aiSkippedTracks[trackKey] == skippedEntry) return@submit
                 val duration = json.optLong("durationMs").takeIf { it > 0L } ?: originalDescriptor?.durationMs
                 val payload = JSONObject().put("songName", title).put("artist", artist)
                     .put("durationMs", duration).put("lyric", lyric).put("translationLanguageTag", language)
@@ -2859,11 +2863,25 @@ class UniversalModuleEntry : XposedModule() {
                 // A queued job keeps its song input when playback moves on. A settings change
                 // can revoke credentials before the worker makes its next request.
                 if (aiConfig !== config || (!manualRetry && !autoTranslateEnabled)) return@submit
-                val cached = if (manualRetry) null else {
-                    runCatching { AiLyricCache.getByKey(key)?.let(::JSONObject) }.getOrNull()
+                fun saveCache(replacingKey: String? = null) {
+                    runCatching { AiLyricCache.putTranslation(key, payload, cacheGeneration, replacingKey) }
+                        .onFailure { log(Log.WARN, "Color lyric", "Could not persist AI translation", it) }
+                }
+                fun rememberSkipped() {
+                    if (!manualRetry && isCurrent()) aiSkippedTracks[trackKey] = skippedEntry
+                }
+                val cached = if (manualRetry) null else runCatching {
+                    CachedAiTranslation.find(AiLyricCache, key, config, language, lines, title, artist)
+                }.getOrElse {
+                    log(Log.WARN, "Color lyric", "Could not read AI translation cache; skipping automatic request", it)
+                    return@submit
+                }
+                if (cached != null && cached.text == null) {
+                    rememberSkipped()
+                    return@submit
                 }
                 val startedAt = SystemClock.elapsedRealtime()
-                val translated = cached?.optString("translationLyric")?.takeIf(String::isNotBlank) ?: run {
+                val translated = cached?.text ?: run {
                     synchronized(aiFailureLock) {
                         if (aiFailureConfig !== config) {
                             aiFailures.evictAll()
@@ -2883,7 +2901,11 @@ class UniversalModuleEntry : XposedModule() {
                     }
                     when (fetched) {
                         AiLyricsTranslator.TranslationResult.AlreadyTargetLanguage -> {
-                            if (!manualRetry && isCurrent()) aiSkippedTracks[trackKey] = key
+                            if (!manualRetry) {
+                                payload.put(LyricCacheDatabase.ALREADY_TARGET_LANGUAGE, true)
+                                saveCache()
+                            }
+                            rememberSkipped()
                             aiFailures.remove(key)
                             saveHistory("skipped", insertOnly = !manualRetry)
                             return@submit
@@ -2906,16 +2928,15 @@ class UniversalModuleEntry : XposedModule() {
                         .put("aiDurationMs", SystemClock.elapsedRealtime() - startedAt)
                 } else {
                     listOf("aiModel", "aiBaseUrl", "aiDurationMs").forEach { field ->
-                        if (cached.has(field)) payload.put(field, cached.opt(field))
+                        if (cached.payload.has(field)) payload.put(field, cached.payload.opt(field))
                     }
                 }
-                if (attempted || cached?.optString("translationLanguageTag").isNullOrBlank() ||
-                    (cached.optString("lyric").isBlank() && title.isNotBlank())) {
-                    runCatching { AiLyricCache.putTranslation(key, payload, cacheGeneration) }
-                        .onFailure { log(Log.WARN, "Color lyric", "Could not persist AI translation", it) }
+                if (cached == null || cached.key != key) {
+                    saveCache(cached?.key)
                 }
-                // History retains the translation independently of the disposable cache.
-                saveHistory("success", insertOnly = !attempted)
+                // Cache hits may use a different timestamp layout; they aren't new model runs.
+                if (attempted) saveHistory("success")
+                if (manualRetry) aiSkippedTracks.entries.removeIf { it.value.second == key }
                 if (external != null) {
                     if (!isCurrent()) return@submit
                     metadataReplayExecutor.execute {

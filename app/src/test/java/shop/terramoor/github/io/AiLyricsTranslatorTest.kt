@@ -195,12 +195,27 @@ class AiLyricsTranslatorTest {
     @Test
     fun scopesCacheToSongVersionLanguageAndEndpointWithoutKeyMaterial() {
         val config = AiLyricsConfig("https://example.com/v1/", "key-a", "model-a")
-        val lines = AiLyricsTranslator.lines("[00:01]First")
+        val lines = AiLyricsTranslator.lines("[00:01]First\n[00:02]Second")
         val digest = AiLyricsTranslator.cacheKey(config, "zh-CN", lines)
         assertEquals("https://example.com/v1/chat/completions", config.endpoint().toString())
         assertEquals(digest, AiLyricsTranslator.cacheKey(AiLyricsConfig("https://example.com/v1/chat/completions", "key-b", "model-a"), "zh-CN", lines))
         assertNotEquals(digest, AiLyricsTranslator.cacheKey(config, "ja", lines))
-        assertNotEquals(digest, AiLyricsTranslator.cacheKey(config, "zh-CN", AiLyricsTranslator.lines("[00:02]First")))
+        assertNotEquals(digest, AiLyricsTranslator.cacheKey(config, "zh-CN", AiLyricsTranslator.lines("[00:01]First\n[00:02]Changed")))
+        assertNotEquals(digest, AiLyricsTranslator.cacheKey(config, "zh-CN", lines.reversed()))
         assertFalse(AiLyricsConfig("http://example.com", "key-a", "model-a").isReady())
+    }
+
+    @Test
+    fun reusesOriginalLinesAcrossTimingSourcesAndRendersWithCurrentTimestamps() {
+        val config = AiLyricsConfig.decode(null)
+        val original = AiLyricsTranslator.lines("[00:01.00]First\n[00:03.00]Second")
+        val current = AiLyricsTranslator.lines("[00:01.547][01:12.500]First\n[00:04.250]Second")
+        assertEquals(AiLyricsTranslator.cacheKey(config, "zh-CN", original),
+            AiLyricsTranslator.cacheKey(config, "zh-CN", current))
+        assertNotEquals(AiLyricsTranslator.legacyCacheKey(config, "zh-CN", original),
+            AiLyricsTranslator.legacyCacheKey(config, "zh-CN", current))
+        assertEquals("[00:01.547][01:12.500]译文一\n[00:04.250]译文二",
+            AiLyricsTranslator.retimeCachedTranslation(current, "[00:01.00]译文一\n[00:03.00]译文二"))
+        assertNull(AiLyricsTranslator.retimeCachedTranslation(current, "[00:01.00]译文一"))
     }
 }

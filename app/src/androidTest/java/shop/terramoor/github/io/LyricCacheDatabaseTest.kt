@@ -3,6 +3,9 @@ package shop.terramoor.github.io
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.andrealtb.coloroslyrics.provider.universal.NoLyricPolicy
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsConfig
+import io.github.andrealtb.coloroslyrics.provider.universal.api.AiLyricsTranslator
+import io.github.andrealtb.coloroslyrics.provider.universal.cache.CachedAiTranslation
 import io.github.andrealtb.coloroslyrics.provider.universal.cache.LyricCacheDatabase
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -139,6 +142,51 @@ class LyricCacheDatabaseTest {
             cache.putTranslation(newKey, payload, generation)
         }
         LyricCacheDatabase(db, legacyTranslations = legacy).use { cache -> assertEquals(0, cache.page(0).total) }
+    }
+
+    @Test
+    fun translationCacheReusesLegacyRowsWithChangedTimestampsWithoutDuplicatingThem() = withDatabase { db, legacy ->
+        val config = AiLyricsConfig.decode(null)
+        val original = "[00:01.000]First\n[00:03.000]Second"
+        val oldKey = AiLyricsTranslator.legacyCacheKey(config, "zh-CN", AiLyricsTranslator.lines(original))
+        val current = AiLyricsTranslator.lines("[00:02.500]First\n[00:05.000]Second")
+        val key = AiLyricsTranslator.cacheKey(config, "zh-CN", current)
+        LyricCacheDatabase(db, legacyTranslations = legacy).use { cache ->
+            val generation = cache.writeGeneration()
+            val payload = lyric("Song").put("lyric", original)
+                .put("translationLyric", "[00:01.000]译文一\n[00:03.000]译文二")
+            cache.putTranslation(oldKey, payload, generation)
+            val hit = checkNotNull(CachedAiTranslation.find(cache, key, config, "zh-CN", current, "Song", "Artist"))
+            assertEquals("[00:02.500]译文一\n[00:05.000]译文二", hit.text)
+            val japaneseKey = AiLyricsTranslator.cacheKey(config, "ja", current)
+            assertNull(CachedAiTranslation.find(cache, japaneseKey, config, "ja", current, "Song", "Artist"))
+            cache.putTranslation(key, hit.payload, generation, replacingKey = hit.key)
+            assertNull(cache.getByKey(oldKey))
+            assertEquals(1, cache.page(0).total)
+        }
+        LyricCacheDatabase(db, legacyTranslations = legacy).use { cache ->
+            assertEquals("[00:02.500]译文一\n[00:05.000]译文二",
+                CachedAiTranslation.find(cache, key, config, "zh-CN", current, "", "")?.text)
+        }
+    }
+
+    @Test
+    fun remembersAlreadyTranslatedLanguageAcrossReopenWithoutListingAnEmptyTranslation() = withDatabase { db, legacy ->
+        val config = AiLyricsConfig.decode(null)
+        val lines = AiLyricsTranslator.lines("[00:01]第一行\n[00:03]第二行")
+        val key = AiLyricsTranslator.cacheKey(config, "zh-CN", lines)
+        LyricCacheDatabase(db, legacyTranslations = legacy).use { cache ->
+            cache.putTranslation(key, lyric("Skipped").put(LyricCacheDatabase.ALREADY_TARGET_LANGUAGE, true),
+                cache.writeGeneration())
+        }
+        LyricCacheDatabase(db, legacyTranslations = legacy).use { cache ->
+            assertEquals(0, cache.page(0).total)
+            assertNull(cache.getByKey(key))
+            val hit = checkNotNull(CachedAiTranslation.find(cache, key, config, "zh-CN", lines, "Skipped", "Artist"))
+            assertNull(hit.text)
+            cache.clear()
+            assertNull(CachedAiTranslation.find(cache, key, config, "zh-CN", lines, "Skipped", "Artist"))
+        }
     }
 
     @Test

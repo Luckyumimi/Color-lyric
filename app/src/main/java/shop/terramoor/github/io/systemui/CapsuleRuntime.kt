@@ -301,12 +301,16 @@ internal class CapsuleRuntime(
         val binding = labels
         val watch = session
         val managed = watch != null && settings.enabled && !mediaOwnerBlocked && closingMedia == null
-        val showWave = managed && settings.showWaveform
-        val active = showWave && settings.realtimeMediaWave
+        val showWave = settings.showWaveform.takeIf { managed }
+        val active = showWave == true && settings.realtimeMediaWave
+        val playing = watch?.isPlaying == true
+        val paused = watch?.isPaused == true
         val visible = binding?.target?.capsule?.isShown == true && !binding.hasNativeReturn &&
             !binding.hasNativeTakeover && !binding.nativeWhilePaused
-        binding?.setWaveformState(showWave, watch?.isPlaying == true, managed && watch?.isPaused == true, visible)
-        if (!active) {
+        if (binding?.setWaveformState(showWave, playing, paused, visible) == true) {
+            diagnostics.note("Capsule waveform state: show=$showWave, paused=$paused, realtime=$active")
+        }
+        if (!active || watch == null) {
             realtimeMediaWave?.update(null, false, false, false)
             return
         }
@@ -319,7 +323,7 @@ internal class CapsuleRuntime(
             val wave = realtimeMediaWave ?: CapsuleRealtimeMediaWave(context, main, { levels ->
                 labels?.updateRealtimeWave(levels)
             }, diagnostics).also { realtimeMediaWave = it }
-            wave.update(watch?.controller?.packageName, active, watch?.isPlaying == true, visible)
+            wave.update(watch.controller.packageName, active, playing, visible)
         } catch (failure: Throwable) {
             if (!isExpectedFailure(failure)) throw failure
             report("Realtime media waveform", failure)
@@ -921,6 +925,7 @@ internal class CapsuleRuntime(
         val candidate = media ?: return
         val capsule = binding.target.capsule
         if (capsule !== instance || session?.token != candidate.token || !contract.hasOwner(capsule, candidate.key)) return
+        binding.enforceHiddenWaveform()
         val appReturning = keepNativeDuringAppReturn(binding)
         if (binding.nativeWhilePaused && !binding.hasNativeReturn) {
             binding.drawPausedWaveform(canvas)
@@ -1632,7 +1637,7 @@ internal class CapsuleRuntime(
         }
         val current = session
         session = null
-        labels?.setWaveformState(false, false, false, false)
+        labels?.setWaveformState(null, false, false, false)
         realtimeMediaWave?.update(packageName = null, enabled = false, playing = false, visible = false)
         current?.cancelMetadataExpiry()
         updatePauseOwner()

@@ -1,16 +1,55 @@
 package shop.terramoor.github.io
 
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import shop.terramoor.github.io.systemui.CapsuleLabels
+import shop.terramoor.github.io.systemui.NativeContract
 import shop.terramoor.github.io.systemui.NativeSlotVisibility
 
 @RunWith(AndroidJUnit4::class)
 class NativeSlotVisibilityTest {
+    @Test
+    fun disabledWaveformSurvivesPauseReturnAndNativeUpdates() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val capsule = FrameLayout(context)
+            val wave = View(context).apply { alpha = 0.6f }
+            val artwork = View(context)
+            val titleFrame = FrameLayout(context)
+            val translationFrame = FrameLayout(context)
+            val title = View(context).also(titleFrame::addView)
+            val translation = View(context).also(translationFrame::addView)
+            listOf(artwork, wave, titleFrame, translationFrame).forEach { capsule.addView(it) }
+            val binding = CapsuleLabels(NativeContract.Target(capsule, NativeContract.Slot(titleFrame, title),
+                NativeContract.Slot(translationFrame, translation), artwork, wave))
+
+            binding.setWaveformState(true, playing = false, paused = true, visible = true)
+            binding.restoreForPause()
+            binding.setWaveformState(false, playing = false, paused = true, visible = true)
+            binding.restoreForPause()
+            // Simulate the system restoring the slot during its pause animation.
+            wave.visibility = View.VISIBLE
+            wave.alpha = 0.8f
+            binding.enforceHiddenWaveform()
+            assertEquals(View.INVISIBLE, wave.visibility)
+            assertEquals(0f, wave.alpha, 0f)
+
+            binding.setWaveformState(false, playing = true, paused = false, visible = true)
+            assertEquals(View.INVISIBLE, wave.visibility)
+            assertEquals(0f, wave.alpha, 0f)
+
+            binding.close()
+            assertEquals(View.VISIBLE, wave.visibility)
+            assertEquals(0.8f, wave.alpha, 0f)
+        }
+    }
+
     @Test
     fun hidingPreservesMeasuredWidthAndRestoresOnlyOwnedVisibility() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {

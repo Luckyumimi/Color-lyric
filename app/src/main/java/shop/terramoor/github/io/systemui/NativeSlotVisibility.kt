@@ -25,11 +25,25 @@ internal class NativeSlotVisibility(private val view: View) {
         appliedAlpha = alpha
     }
 
+    fun hideThroughoutAnimation() {
+        // A transitioning child can still be drawn after it becomes INVISIBLE.
+        if (view.alpha != appliedAlpha) originalAlpha = view.alpha
+        if (view.alpha != 0f) view.alpha = 0f
+        appliedAlpha = 0f
+        hide()
+    }
+
     fun apply(hidden: Boolean) {
         restoreAlpha()
         if (!hidden) {
             restore()
-        } else if (view.visibility == View.VISIBLE) {
+        } else {
+            hide()
+        }
+    }
+
+    private fun hide() {
+        if (view.visibility == View.VISIBLE) {
             view.visibility = View.INVISIBLE
             hiddenByModule = true
         } else if (view.visibility != View.INVISIBLE) {

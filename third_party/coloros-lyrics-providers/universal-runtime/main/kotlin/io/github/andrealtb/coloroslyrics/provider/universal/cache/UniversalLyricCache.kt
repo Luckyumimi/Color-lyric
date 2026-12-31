@@ -89,10 +89,38 @@ internal open class LyricCacheDatabase(
     }
 
     @Synchronized
-    fun putTranslation(key: String, payload: JSONObject, generation: Long) {
+    fun putTranslation(key: String, payload: JSONObject, generation: Long, replacingKey: String? = null) {
         if (generation != clearGeneration) return
         val values = translationValues(key, payload)
-        database().replaceOrThrow(TABLE, null, values)
+        if (replacingKey == null || replacingKey == key) {
+            database().replaceOrThrow(TABLE, null, values)
+        } else transaction(database()) { db ->
+            db.replaceOrThrow(TABLE, null, values)
+            db.delete(TABLE, "cache_key = ?", arrayOf(replacingKey))
+        }
+    }
+
+    @Synchronized
+    fun getTranslationResult(key: String): JSONObject? =
+        database().rawQuery("SELECT payload FROM $TABLE WHERE cache_key = ?", arrayOf(key)).use { cursor ->
+            if (cursor.moveToFirst()) decode(cursor.getString(0)) else null
+        }
+
+    @Synchronized
+    fun <T : Any> findLegacyTranslation(title: String, artist: String, decodeMatch: (String, JSONObject) -> T?): T? {
+        if (title.isBlank()) return null
+        return database().rawQuery(
+            "SELECT cache_key, payload FROM $TABLE WHERE artist_key = ? AND title = ? COLLATE NOCASE " +
+                "AND expires_at IS NULL ORDER BY saved_at DESC",
+            arrayOf(normalize(artist), title),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val key = cursor.getString(0)
+                val payload = decode(cursor.getString(1)) ?: continue
+                decodeMatch(key, payload)?.let { return@use it }
+            }
+            null
+        }
     }
 
     private fun translationValues(key: String, payload: JSONObject): ContentValues {
@@ -320,7 +348,8 @@ internal open class LyricCacheDatabase(
         if (title.isBlank()) return null
         val miss = payload.optBoolean("noLyric")
         val lyricFields = if (translation) listOf("translationLyric") else listOf("lyric", "rawLyric", "ttml")
-        if (!miss && lyricFields.none { !payload.isNull(it) && payload.optString(it).isNotBlank() }) {
+        val alreadyTarget = translation && payload.optBoolean(ALREADY_TARGET_LANGUAGE)
+        if (!miss && !alreadyTarget && lyricFields.none { !payload.isNull(it) && payload.optString(it).isNotBlank() }) {
             return null
         }
         if (payload.optString("songName").isBlank()) payload.put("songName", title)
@@ -334,8 +363,11 @@ internal open class LyricCacheDatabase(
             put("source", payload.optString("source"))
             put("payload", payload.toString())
             put("saved_at", saved)
-            if (miss && !NoLyricPolicy.isUserConfirmed(payload.toString())) put("expires_at", saved + MISS_TTL)
-            else putNull("expires_at")
+            when {
+                alreadyTarget -> put("expires_at", 0L) // Translation lookup still reads this marker; the song list does not.
+                miss && !NoLyricPolicy.isUserConfirmed(payload.toString()) -> put("expires_at", saved + MISS_TTL)
+                else -> putNull("expires_at")
+            }
         }
     }
 
@@ -365,11 +397,12 @@ internal open class LyricCacheDatabase(
 
     private fun versionPrefix(title: String, artist: String): String = CachedTrackVersion.keyPart(trackKey(title, artist)) + "|"
 
-    private companion object {
-        val TRANSLATION_KEY = Regex("[0-9a-f]{64}")
-        const val TABLE = "lyrics"
-        const val TAG = "ColorLyricCache"
-        const val MISS_TTL = 10 * 60_000L
-        val LEGACY_VERSION = Regex("^v\\d+\\|")
+    companion object {
+        const val ALREADY_TARGET_LANGUAGE = "alreadyTargetLanguage"
+        private val TRANSLATION_KEY = Regex("[0-9a-f]{64}")
+        private const val TABLE = "lyrics"
+        private const val TAG = "ColorLyricCache"
+        private const val MISS_TTL = 10 * 60_000L
+        private val LEGACY_VERSION = Regex("^v\\d+\\|")
     }
 }

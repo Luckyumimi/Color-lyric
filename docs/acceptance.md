@@ -146,7 +146,9 @@
 - 翻译前会判断歌词主要语言，目标语言一致时跳过翻译。
 - 翻译任务支持队列、去重、缓存、失败重试和历史记录。
 - 切歌后的任务可以继续完成并保存。
-- 代码：`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalModuleEntry.kt:2719-2822`、`third_party/coloros-lyrics-providers/universal-api/src/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/api/AiLyricsTranslator.kt:176-220`
+- 原文和翻译设置相同时，时间戳变动也能复用已有译文，并按当前时间轴对齐。能匹配的旧缓存会继续使用，命中缓存时不发模型请求。
+- 已是目标语言的结果会保存，切歌或重启后仍可跳过。手动「重新翻译」仍可发起请求。
+- 代码：`third_party/coloros-lyrics-providers/universal-runtime/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/UniversalModuleEntry.kt:2789`、`third_party/coloros-lyrics-providers/universal-api/src/main/kotlin/io/github/andrealtb/coloroslyrics/provider/universal/api/AiLyricsTranslator.kt:146`
 
 ## 歌词搜索渐进展示（2026-12-04）
 
