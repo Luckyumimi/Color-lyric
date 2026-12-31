@@ -56,6 +56,10 @@ internal class CapsuleRuntime(
     private var settingsUpdateRegistered = false
     private var lyricModeRegistered = false
     private var superLyricOnly = false
+    /** See [CapsuleLyricModeSync.State.searchedPackages]. */
+    private var searchedPackages: Set<String>? = null
+    /** The player whose capsule went native only because it is not searched. */
+    private var unsearchedNativePlayer: String? = null
     private var receivedCommittedSettings = false
     private var settings = CapsuleSettings(enabled = false)
     private var tintDrawFrame: String? = null
@@ -1114,11 +1118,13 @@ internal class CapsuleRuntime(
         if (appContext == null) return
         if (!lyricModeRegistered) {
             try {
-                CapsuleLyricModeSync.registerSystemUi(appContext, main) { onlySuperLyric ->
-                    if (superLyricOnly != onlySuperLyric) {
-                        superLyricOnly = onlySuperLyric
+                CapsuleLyricModeSync.registerSystemUi(appContext, main) { next ->
+                    val modeChanged = superLyricOnly != next.superLyricOnly
+                    if (modeChanged || searchedPackages != next.searchedPackages) {
+                        superLyricOnly = next.superLyricOnly
+                        searchedPackages = next.searchedPackages
                         protect("Capsule lyric mode") {
-                            session?.reselectLyrics()
+                            if (modeChanged) session?.reselectLyrics()
                             if (labels == null) postRefresh() else render()
                         }
                     }
@@ -1416,11 +1422,16 @@ internal class CapsuleRuntime(
         val presentation = watch.timeline?.let { LyricPresentation(it, settings) }
         if (presentation == null || presentation.lines.isEmpty()) {
             if (settings.noLyricsMode == NoLyricsMode.NATIVE) {
-                val waitMs = NO_LYRICS_NATIVE_DELAY_MS - (SystemClock.elapsedRealtime() - watch.trackStartedAt)
+                val player = watch.controller.packageName
+                val unsearched = searchedPackages?.contains(player) == false
+                val waitMs = noLyricsWaitMs(player, searchedPackages, SystemClock.elapsedRealtime() - watch.trackStartedAt)
                 // Stay native if it already is (one video after another); otherwise give lyrics time to load.
-                if (waitMs <= 0L || binding.nativeWhilePaused) {
+                // A player that has just been added to the searched ones gets that time again.
+                if (waitMs <= 0L || binding.nativeWhilePaused && unsearchedNativePlayer != player) {
+                    if (unsearched) unsearchedNativePlayer = player
                     watch.nativeWithoutLyrics = true
-                    restoreNativeCapsule(binding, "Using native media capsule without timed lyrics")
+                    // No return animation for an unsearched player: it would draw the previous lyric pill.
+                    restoreNativeCapsule(binding, "Using native media capsule without timed lyrics", animate = !unsearched)
                     return
                 }
                 main.removeCallbacks(noLyricsCheck)
@@ -1515,11 +1526,11 @@ internal class CapsuleRuntime(
             ownsCloseView(capsule, container, active.key, allowRemovedItem = false)
     }
 
-    private fun restoreNativeCapsule(binding: CapsuleLabels, status: String) {
+    private fun restoreNativeCapsule(binding: CapsuleLabels, status: String, animate: Boolean = true) {
         centeredMedia.remove(binding.target.capsule)
         updateInterludeStatusBarSpace(compact = false)
         if (isCos16Mode) aodOverlay.restoreNative()
-        binding.restoreForPause(animate = ownsNativeReturn(binding, continuing = binding.hasNativeReturn))
+        binding.restoreForPause(animate = animate && ownsNativeReturn(binding, continuing = binding.hasNativeReturn))
         setLyricTick(null)
         main.removeCallbacks(noLyricsCheck)
         tintDrawFrame = null
@@ -1531,6 +1542,7 @@ internal class CapsuleRuntime(
         binding: CapsuleLabels, frame: LyricFrame?, phase: String, background: Bitmap?, ink: LyricInk,
         clock: PlaybackClock? = null, progressInk: LyricInk = ink,
     ) {
+        unsearchedNativePlayer = null
         binding.render(frame, settings, background, clock, ink, progressInk, trackIdentity = session?.trackIdentity,
             tintArtworkPending = (settings.lyricTintEnabled || settings.borderProgressFollowTint) &&
                 session?.tintArtwork?.bitmap == null,
@@ -2070,8 +2082,6 @@ internal class CapsuleRuntime(
         const val PAUSE_RESTORE_DELAY_MS = 500L
         const val MEDIA_CLOSE_LAYOUT_TIMEOUT_MS = 750L
         const val METADATA_GRACE_MS = 750L
-        /** How long a new track may wait for timed lyrics before the capsule goes back to the system. */
-        const val NO_LYRICS_NATIVE_DELAY_MS = 4_000L
         const val CARD_SCENE_MS = 2_000L
         val APP_RETURN_SCENES = setOf("APP_TO_CAPSULE_WITH_NONE", "APP_TO_CAPSULE")
         val INTERLUDE_HANDOFF_SCENES = setOf(

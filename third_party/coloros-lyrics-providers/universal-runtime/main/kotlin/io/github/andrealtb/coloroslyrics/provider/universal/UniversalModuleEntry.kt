@@ -735,9 +735,14 @@ class UniversalModuleEntry : XposedModule() {
     }
 
     private fun publishCapsuleLyricMode(context: Context) {
-        runCatching { CapsuleLyricModeSync.publish(context, providerMode == PROVIDER_MODE_SUPER_LYRIC) }
+        runCatching { CapsuleLyricModeSync.publish(context, ::capsuleLyricState) }
             .onFailure { log(Log.WARN, "Color lyric", "Could not publish capsule lyric mode", it) }
     }
+
+    private fun capsuleLyricState() = CapsuleLyricModeSync.State(
+        superLyricOnly = providerMode == PROVIDER_MODE_SUPER_LYRIC,
+        searchedPackages = boundPackages.takeIf { providerMode == PROVIDER_MODE_BUILTIN },
+    )
 
     private fun reportSuperLyricDelivery(status: String) {
         if (providerMode != PROVIDER_MODE_SUPER_LYRIC || superLyricDelivery == status) return
@@ -1311,6 +1316,7 @@ class UniversalModuleEntry : XposedModule() {
                                             .forEach { restoreExternalOverlay(it.sessionId) }
                                         persistBoundPackages(boundPackages)
                                         repository.updateBoundFilter(boundPackages, SystemClock.elapsedRealtime())
+                                        publishCapsuleLyricMode(context)
                                         publishSnapshot(context)
                                         StructuredDiagnostics.logInfo(
                                             DiagnosticEvent(
@@ -1503,7 +1509,7 @@ class UniversalModuleEntry : XposedModule() {
                 receiverRegistered = true
                 runCatching {
                     modeSyncReceiver = context to
-                        CapsuleLyricModeSync.registerSystem(context) { providerMode == PROVIDER_MODE_SUPER_LYRIC }
+                        CapsuleLyricModeSync.registerSystem(context, ::capsuleLyricState)
                 }.onFailure { log(Log.WARN, "Color lyric", "Could not register capsule lyric mode sync", it) }
                 UniversalDiagnostics.commandReceiverRegistered(true)
                 requestPlayerBindingsSync(context)
@@ -1924,6 +1930,7 @@ class UniversalModuleEntry : XposedModule() {
         persistBoundPackages(loaded)
         repository.updateBoundFilter(loaded, SystemClock.elapsedRealtime())
         UniversalDiagnostics.playerBindingsReloaded(loaded.size, "disk")
+        currentSystemContext()?.let(::publishCapsuleLyricMode)
         return true
     }
 
