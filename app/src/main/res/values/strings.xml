@@ -271,6 +271,7 @@
     <string name="update_latest_tag">Latest GitHub release: %1$s</string>
     <string name="update_view_release">View releases and downloads</string>
     <string name="support_group">QQ group</string>
+    <string name="support_telegram_channel">Telegram channel</string>
     <string name="copy_support_group">Copy group number</string>
     <string name="cos16_debug_enabled" tools:ignore="MissingTranslation">ColorOS 16 interface simulation on</string>
     <string name="cos16_debug_disabled" tools:ignore="MissingTranslation">ColorOS 16 interface simulation off</string>

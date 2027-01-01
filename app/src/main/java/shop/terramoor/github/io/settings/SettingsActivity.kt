@@ -20,6 +20,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -450,6 +451,7 @@ private const val APP_LIST_PERMISSION_CHECKED = "app_list_permission_checked"
 private const val ASTRAFLOW_OVERRIDE_ACCEPTED = "astraflow_override_accepted"
 private const val APP_LIST_PERMISSION = "com.android.permission.GET_INSTALLED_APPS"
 private const val SUPPORT_GROUP = "1102727864"
+private const val TELEGRAM_CHANNEL = "ColorLyricChannel"
 private const val ASTRAFLOW_PACKAGE = "com.astraflow.tool"
 
 @Composable
@@ -977,6 +979,14 @@ private fun AboutPage(
                 SupportGroupPreference(copySupportGroup)
             }
             item {
+                ArrowPreference(
+                    title = stringResource(R.string.support_telegram_channel),
+                    summary = "@$TELEGRAM_CHANNEL",
+                    startAction = { SupportChannelIcon(R.drawable.ic_support_telegram) },
+                    onClick = { openWeb("https://t.me/$TELEGRAM_CHANNEL") },
+                )
+            }
+            item {
                 BasicComponent(title = stringResource(R.string.troubleshoot), onClick = onTroubleshoot)
             }
             item {
@@ -1079,12 +1089,23 @@ private fun SupportGroupPreference(onCopy: () -> Unit) {
     BasicComponent(
         title = stringResource(R.string.support_group),
         summary = SUPPORT_GROUP,
+        startAction = { SupportChannelIcon(R.drawable.ic_support_qq) },
         endActions = {
             CopySupportGroupButton(copied) {
                 onCopy()
                 copied = true
             }
         },
+    )
+}
+
+@Composable
+private fun SupportChannelIcon(@DrawableRes icon: Int) {
+    Icon(
+        painter = painterResource(icon),
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
+        tint = if (COUITheme.colorScheme.isDark) Color.White else Color.Black,
     )
 }
 

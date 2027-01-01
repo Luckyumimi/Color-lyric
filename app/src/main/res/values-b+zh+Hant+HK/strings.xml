@@ -250,6 +250,7 @@
     <string name="update_latest_tag">GitHub 最新版本為 %1$s</string>
     <string name="update_view_release">查看版本及下載</string>
     <string name="support_group">QQ 群組</string>
+    <string name="support_telegram_channel">Telegram 頻道</string>
     <string name="copy_support_group">複製群組號碼</string>
     <string name="cos16_debug_enabled">已開啓 ColorOS 16 界面模擬</string>
     <string name="cos16_debug_disabled">已關閉 ColorOS 16 界面模擬</string>

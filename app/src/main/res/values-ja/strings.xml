@@ -125,6 +125,7 @@
     <string name="update_latest_tag">GitHub の最新版：%1$s</string>
     <string name="update_view_release">リリースとダウンロード</string>
     <string name="support_group">QQ グループ</string>
+    <string name="support_telegram_channel">Telegram チャンネル</string>
     <string name="copy_support_group">グループ番号をコピー</string>
     <string name="support_group_copied">コピーしました</string>
     <string name="open_link_failed">リンクを開けませんでした。ブラウザを確認してください。</string>

@@ -8,6 +8,12 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## 关于页 Telegram 频道（2027-01-01）
+
+- 「关于 → 支持」新增「Telegram 频道」，点击打开 Color lyric 的 Telegram 频道。
+- QQ 群和 Telegram 频道左侧显示各自的图标，浅色模式为黑色，深色模式为白色。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/SettingsActivity.kt:983`、`:1103`。
+
 ## ColorOS 15 与星流提示遮罩（2027-01-01）
 
 - 兼容性提示使用半透明黑色遮罩，底下的设置页可见，提示期间仍会拦截操作。ColorOS 15 提示保持不可关闭；星流提示仍可长按「我知道了」解除。
