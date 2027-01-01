@@ -8,6 +8,11 @@
 - 内容：只写功能行为、处理边界和用户可见结果。
 - 代码：每项末尾写对应源码路径和行号。
 
+## ColorOS 15 与星流提示遮罩（2027-01-01）
+
+- 兼容性提示使用半透明黑色遮罩，底下的设置页可见，提示期间仍会拦截操作。ColorOS 15 提示保持不可关闭；星流提示仍可长按「我知道了」解除。
+- 代码：`app/src/main/java/shop/terramoor/github/io/settings/SettingsActivity.kt:223`、`app/src/main/java/shop/terramoor/github/io/settings/SettingsDialog.kt:40`。
+
 ## 未检索的播放器直接使用原生胶囊（2026-12-31）
 
 - 「无同步歌词时」为「恢复默认」且歌词来源为内置在线检索时，不在「播放器」列表中的应用没有可用歌词就直接保持系统原生胶囊，不再先显示 4 秒歌名胶囊；元数据自带歌词或歌词稍后到达时照常显示歌词胶囊。

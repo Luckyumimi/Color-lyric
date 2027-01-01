@@ -1,11 +1,9 @@
 package shop.terramoor.github.io.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -25,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.Button
 import io.github.suqi8.coui.kmp.basic.ButtonDefaults
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
-import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.blur.MaterialBlurDefaults
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
@@ -35,11 +32,12 @@ import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
+import io.github.suqi8.coui.kmp.window.WindowDialog
 import kotlinx.coroutines.flow.collectLatest
 import shop.terramoor.github.io.R
 
 @Composable
-internal fun UnsupportedSettingsPage(
+internal fun UnsupportedSettingsDialog(
     @StringRes title: Int,
     @StringRes summary: Int,
     onLongPressAcknowledge: (() -> Unit)? = null,
@@ -72,37 +70,35 @@ internal fun UnsupportedSettingsPage(
             }
         }
     }
-    BackHandler { }
-    Scaffold(modifier = Modifier.fillMaxSize(), containerColor = COUITheme.colorScheme.background) {
-        OverlayDialog(
-            show = true,
-            title = stringResource(title),
-            titleColor = COUITheme.colorScheme.error,
-            summary = stringResource(summary),
-            onDismissRequest = {},
-        ) {
-            if (onLongPressAcknowledge != null) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
-                            .alpha(if (progress > 0f) 1f else 0f),
-                        progress = progress,
-                    )
-                    Button(
-                        onClick = {},
-                        modifier = Modifier.fillMaxWidth().semantics {
-                            onLongClick(label = acknowledgeLabel) {
-                                haptic(CouiHapticEffect.ShortTripleVibrate)
-                                acknowledge?.invoke()
-                                true
-                            }
-                        },
-                        interactionSource = interaction,
-                        pressScaleEnabled = true,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                    ) {
-                        Text(acknowledgeLabel, style = COUITheme.textStyles.buttonL)
-                    }
+    WindowDialog(
+        show = true,
+        title = stringResource(title),
+        titleColor = COUITheme.colorScheme.error,
+        summary = stringResource(summary),
+        enableWindowDim = true,
+        onDismissRequest = {},
+    ) {
+        if (onLongPressAcknowledge != null) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                        .alpha(if (progress > 0f) 1f else 0f),
+                    progress = progress,
+                )
+                Button(
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        onLongClick(label = acknowledgeLabel) {
+                            haptic(CouiHapticEffect.ShortTripleVibrate)
+                            acknowledge?.invoke()
+                            true
+                        }
+                    },
+                    interactionSource = interaction,
+                    pressScaleEnabled = true,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(acknowledgeLabel, style = COUITheme.textStyles.buttonL)
                 }
             }
         }

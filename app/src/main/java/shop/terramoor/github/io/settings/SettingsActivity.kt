@@ -163,25 +163,8 @@ class SettingsActivity : ComponentActivity() {
         }
         setContent {
             val themeController = remember { ThemeController(ColorSchemeMode.System) }
-            if (ColorOsCompat.isColorOs15) {
-                COUITheme(controller = themeController) {
-                    UnsupportedSettingsPage(R.string.cos15_unsupported_title, R.string.cos15_unsupported_summary)
-                }
-                return@setContent
-            }
-            if (astraFlowInstalled == true && !astraFlowOverrideAccepted) {
-                COUITheme(controller = themeController) {
-                    UnsupportedSettingsPage(
-                        R.string.astraflow_unsupported_title,
-                        R.string.astraflow_unsupported_summary,
-                        onLongPressAcknowledge = {
-                            onboarding.edit().putBoolean(ASTRAFLOW_OVERRIDE_ACCEPTED, true).apply()
-                            astraFlowOverrideAccepted = true
-                        },
-                    )
-                }
-                return@setContent
-            }
+            val colorOs15 = ColorOsCompat.isColorOs15
+            val astraFlowBlocked = astraFlowInstalled == true && !astraFlowOverrideAccepted
             val state by app.state.collectAsState()
             val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
                 if (uri != null) exportSettings(uri)
@@ -204,6 +187,7 @@ class SettingsActivity : ComponentActivity() {
                         System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime(),
                     firstInstall = firstInstall,
                     showLegacyProviderNotice = showLegacyProviderNotice,
+                    compatibilityBlocked = colorOs15 || astraFlowBlocked,
                     acknowledgeLegacyProviderNotice = {
                         onboarding.edit().putInt(LAST_STARTED_MAJOR_VERSION, currentMajor).apply()
                         showLegacyProviderNotice = false
@@ -235,6 +219,18 @@ class SettingsActivity : ComponentActivity() {
                     onExport = { export.launch("TerraMoor-settings.json") },
                     onImport = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )
+                if (colorOs15) {
+                    UnsupportedSettingsDialog(R.string.cos15_unsupported_title, R.string.cos15_unsupported_summary)
+                } else if (astraFlowBlocked) {
+                    UnsupportedSettingsDialog(
+                        R.string.astraflow_unsupported_title,
+                        R.string.astraflow_unsupported_summary,
+                        onLongPressAcknowledge = {
+                            onboarding.edit().putBoolean(ASTRAFLOW_OVERRIDE_ACCEPTED, true).apply()
+                            astraFlowOverrideAccepted = true
+                        },
+                    )
+                }
             }
         }
     }
@@ -464,6 +460,7 @@ private fun SettingsPage(
     installedSinceBoot: Boolean,
     firstInstall: Boolean,
     showLegacyProviderNotice: Boolean,
+    compatibilityBlocked: Boolean,
     acknowledgeLegacyProviderNotice: () -> Unit,
     hookEvidenceSince: Long,
     translationHelpHidden: Boolean,
@@ -772,8 +769,10 @@ private fun SettingsPage(
                         }
                     }
                 }
-                if (showLegacyProviderNotice) LegacyProviderUpgradeDialog(acknowledgeLegacyProviderNotice)
-                else restartDialog()
+                if (!compatibilityBlocked) {
+                    if (showLegacyProviderNotice) LegacyProviderUpgradeDialog(acknowledgeLegacyProviderNotice)
+                    else restartDialog()
+                }
             }
         }
     }
